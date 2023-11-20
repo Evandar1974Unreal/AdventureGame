@@ -1,0 +1,388 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Globals.generated.h"
+
+/**
+ *
+ */
+
+
+UENUM(BlueprintType)
+enum class E_ItemType : uint8
+{
+	IT_Equipment UMETA(DisplayName = "Equipment"),
+	IT_Curency UMETA(DisplayName = "Curency"),
+	IT_Consumable UMETA(DisplayName = "Consumable"),
+	IT_Misc UMETA(DisplayName = "Misc")
+};
+
+UENUM(BlueprintType)
+enum class E_Quality : uint8
+{
+	Q_Poor UMETA(DisplayName = "Poor"),
+	Q_Common UMETA(DisplayName = "Common"),
+	Q_Uncommon UMETA(DisplayName = "Uncommon"),
+	Q_Rare UMETA(DisplayName = "Rare"),
+	Q_Epic UMETA(DisplayName = "Epic"),
+	Q_Legendary UMETA(DisplayName = "Legendary")
+};
+
+UENUM(BlueprintType)
+enum class E_EquipmentType : uint8
+{
+	ET_Weapon UMETA(DisplayName = "Weapon"),
+	ET_Armor UMETA(DisplayName = "Armor"),
+	ET_Accessory UMETA(DisplayName = "Accessory"),
+	ET_Module UMETA(DisplayName = "Module"),
+	ET_Upgrade UMETA(DisplayName = "Upgrade"),
+	ET_Misc UMETA(DisplayName = "Misc")
+};
+
+UENUM(BlueprintType)
+enum class E_EquipmentSlot : uint8
+{
+	ES_Head UMETA(DisplayName = "Head"),
+	ES_Neck UMETA(DisplayName = "Neck"),
+	ES_Torso UMETA(DisplayName = "Torso"),
+	ES_LeftShoulder UMETA(DisplayName = "Left Shoulder"),
+	ES_RightShoulder UMETA(DisplayName = "Right Shoulder"),
+	ES_Pelvis UMETA(DisplayName = "Pelvis"),
+	ES_Belly UMETA(DisplayName = "Belly"),
+	ES_LeftUpperArm UMETA(DisplayName = "Left Upper Arm"),
+	ES_RightUpperArm UMETA(DisplayName = "Right Upper Arm"),
+	ES_LeftLowerArm UMETA(DisplayName = "Left Lower Arm"),
+	ES_RightLowerArm UMETA(DisplayName = "Right Lower Arm"),
+	ES_LeftHand UMETA(DisplayName = "Left Hand"),
+	ES_RightHand UMETA(DisplayName = "Right Hand"),
+	ES_LeftUpperLeg UMETA(DisplayName = "Left Upper Leg"),
+	ES_RightUpperLeg UMETA(DisplayName = "Right Upper Leg"),
+	ES_LeftLowerLeg UMETA(DisplayName = "Left Lower Leg"),
+	ES_RightLowerLeg UMETA(DisplayName = "Right Lower Leg"),
+	ES_LeftFoot UMETA(DisplayName = "Left Foot"),
+	ES_RightFoot UMETA(DisplayName = "Right Foot"),
+	ES_LeftToes UMETA(DisplayName = "Left Toes"),
+	ES_RightToes UMETA(DisplayName = "Right Toes"),
+	ES_Weapon UMETA(DisplayName = "Weapon"),
+	ES_Accessory UMETA(DisplayName = "Accessory"),
+	ES_Module UMETA(DisplayName = "Module"),
+	ES_Upgrade UMETA(DisplayName = "Upgrade"),
+	ES_Misc UMETA(DisplayName = "Misc"),
+	ES_TotalCount UMETA(Hidden)
+};
+ENUM_RANGE_BY_COUNT(E_EquipmentSlot, E_EquipmentSlot::ES_TotalCount)
+
+UENUM(BlueprintType)
+enum class E_EquipmentSlotType : uint8
+{
+	EST_Head UMETA(DisplayName = "Head"),
+	EST_Neck UMETA(DisplayName = "Neck"),
+	EST_Torso UMETA(DisplayName = "Torso"),
+	EST_LeftShoulder UMETA(DisplayName = "Left Shoulder"),
+	EST_RightShoulder UMETA(DisplayName = "Right Shoulder"),
+	EST_Pelvis UMETA(DisplayName = "Pelvis"),
+	EST_Belly UMETA(DisplayName = "Belly"),
+	EST_LeftUpperArm UMETA(DisplayName = "Left Upper Arm"),
+	EST_RightUpperArm UMETA(DisplayName = "Right Upper Arm"),
+	EST_LeftLowerArm UMETA(DisplayName = "Left Lower Arm"),
+	EST_RightLowerArm UMETA(DisplayName = "Right Lower Arm"),
+	EST_LeftHand UMETA(DisplayName = "Left Hand"),
+	EST_RightHand UMETA(DisplayName = "Right Hand"),
+	EST_LeftUpperLeg UMETA(DisplayName = "Left Upper Leg"),
+	EST_RightUpperLeg UMETA(DisplayName = "Right Upper Leg"),
+	EST_LeftLowerLeg UMETA(DisplayName = "Left Lower Leg"),
+	EST_RightLowerLeg UMETA(DisplayName = "Right Lower Leg"),
+	EST_LeftFoot UMETA(DisplayName = "Left Foot"),
+	EST_RightFoot UMETA(DisplayName = "Right Foot"),
+	EST_LeftToes UMETA(DisplayName = "Left Toes"),
+	EST_RightToes UMETA(DisplayName = "Right Toes"),
+	EST_Weapon UMETA(DisplayName = "Weapon"),
+	EST_Accessory UMETA(DisplayName = "Accessory"),
+	EST_Module UMETA(DisplayName = "Module"),
+	EST_Upgrade UMETA(DisplayName = "Upgrade"),
+	EST_Misc UMETA(DisplayName = "Misc")
+};
+
+USTRUCT(BlueprintType)
+struct F_ToolTipInfo
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	class UTexture2D* Icon;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Name = "None";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FString Description;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_ItemType Type;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_Quality Quality;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_EquipmentSlot Slot;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Damage;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Armor;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Health;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Energy;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Speed;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Value;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Weight;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bStackable;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 StackSize;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 MaxStackSize;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Level;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Durability;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float MaxDurability;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Charges;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 MaxCharges;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Range;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float FireRate;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Accuracy;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float ReloadSpeed;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int MagazineSize;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int MaxAmmo;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FString AmmoType;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int AmmoPerShot;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float EnergyPerShot;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float EnergyPerSecond;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float EnergyPerUse;
+};
+
+USTRUCT(BlueprintType)
+struct F_QualityColours
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor poor = FLinearColor(0.3f, 0.3f, 0.3f, 1.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor Common = FLinearColor(1.0f, 1.0f, 1.0f, 1.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor Uncommon = FLinearColor(0.12f, 1.0f, 0.0f, 1.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor Rare = FLinearColor(0.0f, 0.44f, 0.87f, 1.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor Epic = FLinearColor(0.64f, 0.21f, 0.93f, 1.0f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FLinearColor Legendary = FLinearColor(1.0f, 0.5f, 0.0f, 1.0f);
+};
+
+USTRUCT(BlueprintType)
+struct F_LootList
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName ID;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bUnique;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 MinAmount;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 MaxAmount;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float DropChance;
+};
+
+USTRUCT(BlueprintType)
+struct F_ItemInformation
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName ID;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Name;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	UTexture2D* Icon;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_ItemType Type;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_Quality Quality;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Amount;
+
+};
+
+USTRUCT(BlueprintType)
+struct F_Item
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName ID;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Amount;
+};
+
+USTRUCT(BlueprintType)
+struct F_InventoryItem
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName ID;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	class UTexture2D* Icon;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Name;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FString Description;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_Quality Quality;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_ItemType ItemType;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Amount;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bStackable;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 MaxStackSize;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bIsDropable;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	class UStaticMesh* WordlMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Health;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Duration;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	class AWeaponActor* Weapon;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	class UStaticMesh* EquipmentMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_EquipmentType EquipmentType;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_EquipmentSlotType EquipmentSlot;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Damage;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Armor;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Strength;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Dexterity;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Intelligence;
+
+
+};
+
+USTRUCT(BlueprintType)
+struct F_EquipmentSockets
+{
+	GENERATED_BODY()
+	F_EquipmentSockets()
+	{
+		Head = "head";
+		Torso = "spine_03";
+		L_LowerLeg = "calf_l";
+		L_UpperLeg = "thigh_l";
+		L_Foot = "foot_l";
+		L_Hand = "hand_l";
+		L_UpperArm = "upperarm_l";
+		L_LowerArm = "lowerarm_l";
+		R_LowerLeg = "calf_r";
+		R_UpperLeg = "thigh_r";
+		R_Foot = "foot_r";
+		R_Hand = "hand_r";
+		R_UpperArm = "upperarm_r";
+		R_LowerArm = "lowerarm_r";
+		R_Clavicle = "clavicle_r";
+		L_Clavicle = "clavicle_l";
+		Pelvis = "pelvis";
+		Belly = "spine_01";
+		Neck = "neck_01";
+		L_Toes = "ball_l";
+		R_Toes = "ball_r";
+		MainHand = "hand_r";
+	}
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Head = "head";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Torso = "spine_03";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName L_LowerLeg = "calf_l";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName L_UpperLeg = "thigh_l";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName L_Foot = "foot_l";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName L_Hand = "hand_l";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName L_UpperArm = "upperarm_l";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName L_LowerArm = "lowerarm_l";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName R_LowerLeg = "calf_r";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName R_UpperLeg = "thigh_r";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName R_Foot = "foot_r";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName R_Hand = "hand_r";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName R_UpperArm = "upperarm_r";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName R_LowerArm = "lowerarm_r";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName L_Clavicle = "clavicle_l";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName R_Clavicle = "clavicle_r";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Belly = "spine_01";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Neck = "neck_01";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName R_Toes = "ball_r";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName L_Toes = "ball_l";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Pelvis = "pelvis";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName MainHand = "hand_r";
+};
+
+USTRUCT(BlueprintType)
+struct F_ContainerInfo
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Name;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	uint8 SlotsPerRow;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	bool bIsStorageContainer;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 StorageInventorySize;
+};

@@ -1,0 +1,46 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "Hotbar.generated.h"
+
+/**
+ * 
+ */
+UCLASS()
+class TESTPROJECT_API UHotbar : public UUserWidget
+{
+	GENERATED_BODY()
+	public:
+		class UCanvasPanel* CanvasPanel;
+		class UBorder* Border;
+		class UUniformGridPanel* UniformGridPanel;
+		class UHotbarSlot* HotbarSlot_0;
+		class UHotbarSlot* HotbarSlot_1;
+		class UHotbarSlot* HotbarSlot_2;
+		class UHotbarSlot* HotbarSlot_3;
+		class UHotbarSlot* HotbarSlot_4;
+		class UHotbarSlot* HotbarSlot_5;
+		class UHotbarSlot* HotbarSlot_6;
+		class UHotbarSlot* HotbarSlot_7;
+
+		bool bIsHotbarlocked;
+
+		TArray<class UHotbarSlot*> HotbarSlots;
+
+		UHotbar(const FObjectInitializer& ObjectInitializer);
+protected:
+	void NativeConstruct() override;
+
+
+	void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;
+
+
+	bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+
+
+	FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+
+};
