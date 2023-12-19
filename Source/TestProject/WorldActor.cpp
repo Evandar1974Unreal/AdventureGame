@@ -47,13 +47,13 @@ void AWorldActor::Server_InitiallizeItemDate()
 
 void AWorldActor::OnRep_WorldMesh()
 {
-	StaticMesh->SetStaticMesh(WorldMesh);
+	StaticMesh->SetStaticMesh(WorldMesh->GetStaticMesh());
 }
 
 void AWorldActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	throw std::logic_error("The method or operation is not implemented.");
+
 }
 
 bool AWorldActor::OnActorUsed_Implementation(APlayerController* PlayerController)

@@ -2,7 +2,7 @@
 
 
 #include "Inventory.h"
-
+#include "GameFramework/PlayerController.h"
 UInventory::UInventory(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
 
@@ -16,6 +16,7 @@ FString UInventory::GetCurrencyText()
 void UInventory::NativeConstruct()
 {
 	Super::NativeConstruct();
+
 	
 }
 

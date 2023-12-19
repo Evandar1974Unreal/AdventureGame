@@ -3,3 +3,7 @@
 
 #include "DragWidget.h"
 
+UDragWidget::UDragWidget(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
+{
+
+}

@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/DataTable.h"
 #include "Globals.generated.h"
 
 /**
@@ -105,6 +106,53 @@ enum class E_EquipmentSlotType : uint8
 	EST_Misc UMETA(DisplayName = "Misc")
 };
 
+
+UENUM(BlueprintType)
+enum class E_Classes : uint8
+{
+	C_Soldier UMETA(DisplayName = "Soldier"),
+	C_Scout UMETA(DisplayName = "Scout"),
+	C_Sniper UMETA(DisplayName = "Sniper"),
+	C_Medic UMETA(DisplayName = "Medic"),
+	C_Tech UMETA(DisplayName = "Tech"),
+	C_Engineer UMETA(DisplayName = "Engineer"),
+	C_Berserker UMETA(DisplayName = "Berserker"),
+	C_Psychic UMETA(DisplayName = "Psychic"),
+	C_Hacker UMETA(DisplayName = "Hacker"),
+	C_Saboteur UMETA(DisplayName = "Saboteur"),
+	C_Spy UMETA(DisplayName = "Spy"),
+	C_Marksman UMETA(DisplayName = "Marksman"),
+	C_Scientist UMETA(DisplayName = "Scientist"),
+	C_Cyborg UMETA(DisplayName = "Cyborg"),
+	C_Mutant UMETA(DisplayName = "Mutant"),
+	C_Monster UMETA(DisplayName = "Monster"),
+	C_Alien UMETA(DisplayName = "Alien"),
+	C_Robot UMETA(DisplayName = "Robot"),
+	C_Mech UMETA(DisplayName = "Mech"),
+	C_Drone UMETA(DisplayName = "Drone"),
+	C_Vehicle UMETA(DisplayName = "Vehicle"),
+	C_Mount UMETA(DisplayName = "Mount"),
+	C_Pet UMETA(DisplayName = "Pet"),
+	C_Companion UMETA(DisplayName = "Companion"),
+	C_Familiar UMETA(DisplayName = "Familiar"),
+	C_Summon UMETA(DisplayName = "Summon"),
+	C_Spirit UMETA(DisplayName = "Spirit"),
+	C_Ghost UMETA(DisplayName = "Ghost"),
+	C_Demon UMETA(DisplayName = "Demon"),
+	C_Angel UMETA(DisplayName = "Angel"),
+	C_God UMETA(DisplayName = "God"),
+	C_Deity UMETA(DisplayName = "Deity"),
+	C_Divine UMETA(DisplayName = "Divine"),
+	C_DemiGod UMETA(DisplayName = "DemiGod"),
+	C_Ascended UMETA(DisplayName = "Ascended"),
+	C_ElderGod UMETA(DisplayName = "ElderGod"),
+	C_OldOne UMETA(DisplayName = "OldOne"),
+	C_Ancient UMETA(DisplayName = "Ancient"),
+	C_Prime UMETA(DisplayName = "Prime"),
+	C_Apex UMETA(DisplayName = "Apex"),
+	C_Absolute UMETA(Hidden)
+};
+
 USTRUCT(BlueprintType)
 struct F_ToolTipInfo
 {
@@ -119,9 +167,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_ItemType Type;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_EquipmentType EquipmentType;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_Quality Quality;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_EquipmentSlot Slot;
+	E_EquipmentSlotType EquipmentSlot;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float Duration;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float Damage;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -174,6 +226,12 @@ public:
 	float EnergyPerSecond;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float EnergyPerUse;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Strength;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Dexterity;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	int32 Intelligence;
 };
 
 USTRUCT(BlueprintType)
@@ -281,7 +339,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_EquipmentType EquipmentType;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_EquipmentSlotType EquipmentSlot;
+	E_EquipmentSlot EquipmentSlot;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_EquipmentSlotType EquipmentSlotType;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float Damage;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -386,3 +446,70 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 StorageInventorySize;
 };
+
+USTRUCT(BlueprintType)
+struct F_NPCItems : public FTableRowBase
+{	
+	GENERATED_BODY()
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Head;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Neck;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Torso;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName LeftUpperArm;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName LeftLowerArm;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName LeftHand;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName RightUpperArm;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName RightLowerArm;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName RightHand;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName LeftUpperLeg;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName LeftLowerLeg;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName LeftFoot;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName LeftToes;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName RightUpperLeg;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName RightLowerLeg;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName RightFoot;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName RightToes;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName L_Clavicle;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName R_Clavicle;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Pelvis;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName Belly;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName MainHand;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FName OffHand;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	TArray<F_Item> Inventory;
+
+
+};
+
+template <typename T>
+static void SetArrayElement(T item, TArray<T>& item_array, int32 index)
+{
+	if (item_array.Num() - 1 < index)
+		item_array.SetNum(index);
+
+	item_array[index]= item;
+}
+

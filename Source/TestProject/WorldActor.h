@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Globals.h"
+#include "UsableActor.h"
 #include "GameFramework/Actor.h"
 #include "WorldActor.generated.h"
 
@@ -29,7 +30,7 @@ public:
 	bool bStartWithPhysicsEnabled;
 	F_InventoryItem InventoryItem;
 	UPROPERTY(Replicated, ReplicatedUsing = OnRep_WorldMesh)
-	class UStaticMesh* WorldMesh;
+	class UStaticMeshComponent* WorldMesh;
 	bool bIsSinglePlayer;
 
 

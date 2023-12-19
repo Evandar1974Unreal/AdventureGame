@@ -19,19 +19,31 @@ class TESTPROJECT_API UContainer : public UUserWidget
 	UContainer(const FObjectInitializer& ObjectInitializer);
 public:
 
-
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class UCanvasPanel * CanvasPanel;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class UBorder* OuterBorder;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class USizeBox* SizeBox;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class UVerticalBox* VerticalBox;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class UBorder* TitleBorder;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class UTextBlock* Title;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class UButton* CloseButton;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class UTextBlock* CloseButtonText;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class USpacer* TopSpacer;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class USizeBox* ContainerSize;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class UScrollBox* ScrollBox;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class UGridPanel* GridPanel;
+	UPROPERTY(BindWidget, BlueprintReadWrite, Category = "Container")
 	class USpacer* BottomSpacer;
 
 	ESlateVisibility* ContainerVisibility;

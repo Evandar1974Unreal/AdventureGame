@@ -3,3 +3,7 @@
 
 #include "HudLayout.h"
 
+UHudLayout::UHudLayout(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
+{
+
+}

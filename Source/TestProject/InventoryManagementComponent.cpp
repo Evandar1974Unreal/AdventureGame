@@ -3,6 +3,7 @@
 
 #include "InventoryManagementComponent.h"
 #include "InventoryComponent.h"
+#include "EquipmentInventoryComponent.h"
 #include "InventoryLayout.h"
 #include "Inventory.h"
 #include "InventoryInterface.h"
@@ -803,7 +804,7 @@ void UInventoryManagementComponent::DropItem(UInventoryComponent* Inventory, int
 		if (bIsSinglePlayer)
 		{
 			FVector Torque = FVector(FMath::RandRange(-100, 100), FMath::RandRange(-100, 100), FMath::RandRange(-100, 100));
-			DroppedItem->StaticMesh->AddTorqueInDegrees(Torque);
+			DroppedItem->WorldMesh->AddTorqueInDegrees(Torque);
 		}
 		RemoveItem(LocalInventory, LocalIndex);
 		return;
@@ -1528,7 +1529,7 @@ int32 UInventoryManagementComponent::ItemFreeStackSpace(F_InventoryItem Item)
 
 E_EquipmentSlotType UInventoryManagementComponent::ItemEquipSlot(F_InventoryItem Item)
 {
-	return Item.EquipmentSlot;
+	return Item.EquipmentSlotType;
 }
 
 bool UInventoryManagementComponent::ItemIsDroppable(F_InventoryItem Item)

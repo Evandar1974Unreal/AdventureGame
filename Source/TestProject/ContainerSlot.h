@@ -8,28 +8,43 @@
 #include "ContainerSlot.generated.h"
 
 /**
- * 
+ *
  */
 UCLASS()
 class TESTPROJECT_API UContainerSlot : public UUserWidget
 {
 	GENERATED_BODY()
-	
+
 public:
 	UContainerSlot(const FObjectInitializer& ObjectInitializer);
 
+	UPROPERTY(Meta = (BindWidget))
 	class UCanvasPanel* CanvasPanel;
+	UPROPERTY(Meta = (BindWidget))
+	class UHorizontalBox* HorizontalBox;
+	UPROPERTY(Meta = (BindWidget))
+	class UCanvasPanel* IconBox;
+	UPROPERTY(Meta = (BindWidget))
 	class USizeBox* SizeBox;
-	class UOverlay* Overlay;
-	class UImage* Background;
-	class UBorderSlot* BorderSlot;
+	UPROPERTY(Meta = (BindWidget))
+	class UBorder* Border;
+	UPROPERTY(Meta = (BindWidget))
 	class UButton* Button;
+	UPROPERTY(Meta = (BindWidget))
 	class UImage* Icon;
-	class UBorderSlot* ItemBorder;
+	UPROPERTY(Meta = (BindWidget))
+	class USizeBox* ItemSizeBox;
+	UPROPERTY(Meta = (BindWidget))
+	class UBorder* ItemBorder;
+	UPROPERTY(Meta = (BindWidget))
 	class UTextBlock* ItemCount;
+	UPROPERTY(Meta = (BindWidget))
 	class UCanvasPanel* NameBox;
+	UPROPERTY(Meta = (BindWidget))
 	class USizeBox* NameSizeBox;
+	UPROPERTY(Meta = (BindWidget))
 	class UBorder* NameBorder;
+	UPROPERTY(Meta = (BindWidget))
 	class UTextBlock* NameText;
 
 
@@ -40,12 +55,18 @@ public:
 	bool bIsRightButtonDown;
 	F_ItemInformation ItemInformation;
 
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	class UTexture2D* BackgroundIcon;
+
 	ESlateVisibility GetBorderVisibility();
 	FString GetAmmountText();
 	FLinearColor* GetBorderColor();
-	ESlateVisibility GetBackgroundVisibility();
+	ESlateVisibility GetNameVisibility();
+	FString GetNameText();
 	class UToolTip* GetToolTipWidget();
 	FSlateBrush* GetIconBrush();
+
 
 
 	void NativeConstruct() override;

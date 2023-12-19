@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "HotbarSlot.h"
 #include "Hotbar.generated.h"
 
 /**
@@ -14,16 +15,27 @@ class TESTPROJECT_API UHotbar : public UUserWidget
 {
 	GENERATED_BODY()
 	public:
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UCanvasPanel* CanvasPanel;
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UBorder* Border;
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UUniformGridPanel* UniformGridPanel;
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UHotbarSlot* HotbarSlot_0;
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UHotbarSlot* HotbarSlot_1;
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UHotbarSlot* HotbarSlot_2;
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UHotbarSlot* HotbarSlot_3;
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UHotbarSlot* HotbarSlot_4;
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UHotbarSlot* HotbarSlot_5;
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UHotbarSlot* HotbarSlot_6;
+		UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 		class UHotbarSlot* HotbarSlot_7;
 
 		bool bIsHotbarlocked;

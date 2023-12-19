@@ -17,9 +17,9 @@ public:
 	AUsableActor();
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
-	USceneComponent* Root;
+	class USceneComponent* Root;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
-	UStaticMeshComponent* StaticMesh;
+	class UStaticMeshComponent* StaticMesh;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
 	bool bIsUsable;

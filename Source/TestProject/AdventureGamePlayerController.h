@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "HUDInterface.h"
+#include "InputCoreClasses.h"
 #include "GameFramework/PlayerController.h"
 #include "AdventureGamePlayerController.generated.h"
 
@@ -16,6 +17,8 @@ class TESTPROJECT_API AAdventureGamePlayerController : public APlayerController,
 	GENERATED_BODY()
 	
 public:
+	AAdventureGamePlayerController();
+
 	void UIClearHotbarItem_Implementation(int32 Slot) override;
 
 
@@ -87,12 +90,12 @@ public:
 
 	void UIUseInventoryItem_Implementation(int32 Slot) override;
 
-
 	void InputAxisForward(float AxisValue);
 	void InputAxisRight(float AxisValue);
 	void InputAxisTurn(float AxisValue);
 	void InputAxisLookUp(float AxisValue);
 	void InputActionJump();
+	void InputActionStopJump();
 	void InputActionSprint();
 	void InputActionOpenCloseInventoryEquipment();
 	void InputActionOpenCloseInventory();
@@ -100,6 +103,7 @@ public:
     void InputActionUsable();
 	void InputActionViewChange();
 	void InputActionSplitItems();
+	void InputActionStopSplitItems();
 	void InputActionHotbarSlot1();
 	void InputActionHotbarSlot2();
 	void InputActionHotbarSlot3();
@@ -109,11 +113,13 @@ public:
 	void InputActionHotbarSlot7();
 	void InputActionHotbarSlot8();
 	void IputActionRMBSteer();
+	void InputActionStopRMBSteer();
 
 	//testing
 	void TestActionIncreaseInventorySize();
 	void TestActionDecreaseInventorySize();
 
+	void SetupInputComponent() override;
 
 	UFUNCTION(Client, Reliable)
 	void Client_GetUsableActorFocus();
@@ -141,9 +147,11 @@ public:
 	void InitializePlayer();
 	bool ServerSethealth(int32 Amount, float Duration);
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enhanced Input")
+	class UEnhancedInputComponent* InputMapping;
 
-
-
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
+	class UItemList* ItemList;
 
 	class UInventoryManagementComponent* InventoryManagementComponent;
 	class UEquipmentInventoryComponent* PlayerInventoryComponent;
@@ -152,7 +160,7 @@ public:
 	bool bIsMouseOverUI;
 	bool bIsShiftKeyDown;
 	bool bIsMovementLocked;
-	bool bIsrightMouseButtonDown;
+	bool bIsRightMouseButtonDown;
 
 	bool bIsNewFocus;
 	AActor* LastUsableActor;
@@ -169,17 +177,19 @@ public:
 	bool bIsPoisoned;
 
 	class UHudLayout* HudReference;
-	class ADroidCharacter* CharacterReference;
+	class AAdventureGameCharacter* CharacterReference;
 	UPROPERTY(EditAnywhere, Replicated, ReplicatedUsing = OnRep_IsThirdPerson)
 	bool bIsThirdPersonView;
 	
+
+
 
 	void Tick(float DeltaSeconds) override;
 
 	UFUNCTION()
 	void OnRep_IsThirdPerson();
 
-
+	class UClassStartingEquipment* ClassStartingEquipment;
 
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

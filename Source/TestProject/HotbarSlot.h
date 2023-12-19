@@ -15,23 +15,32 @@ class TESTPROJECT_API UHotbarSlot : public UUserWidget
 {
 	GENERATED_BODY()
 public:
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UCanvasPanel* CanvasPanel;
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class USizeBox* SizeBox;
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UOverlay* Overlay;
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UBorder* Border;
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UButton* Button;
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UImage* Icon;
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UBorder* ItemBorder;
-	class UTextBlock* ItemCount;
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
+	class UTextBlock* Number;
 
 	UHotbarSlot(const FObjectInitializer& ObjectInitializer);
 
 	F_ItemInformation ItemInformation;
 	int32 HotbarNumber;
+	UPROPERTY(EditAnywhere,BlueprintReadWrite)
 	UTexture2D* BackgroundIcon;
 
 
-	FString GetAmmountText();
+	FText GetNumberText();
 	UWidget* GetToolTipWidget();
 	FSlateBrush* GetIconBrush();
 

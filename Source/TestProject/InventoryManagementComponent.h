@@ -158,7 +158,7 @@ public:
 
 
 	//ui functions
-private:
+
 	UFUNCTION(BlueprintCallable, Category = "UserInterface|Private|HUD")
 	void OpenInventoryWindow();
 	UFUNCTION(BlueprintCallable, Category = "UserInterface|Private|HUD")

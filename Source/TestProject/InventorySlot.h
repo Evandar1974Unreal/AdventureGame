@@ -17,18 +17,28 @@ class TESTPROJECT_API UInventorySlot : public UUserWidget
 
 	UInventorySlot(const FObjectInitializer& ObjectInitializer);
 public:
+	UPROPERTY(Meta = (BindWidget))
 	class UCanvasPanel* CanvasPanel;
+	UPROPERTY(Meta = (BindWidget))
 	class USizeBox* SizeBox;
+	UPROPERTY(Meta = (BindWidget))
 	class UOverlay* Overlay;
+	UPROPERTY(Meta = (BindWidget))
 	class UImage* Background;
-	class UBorderSlot* BorderSlot;
+	UPROPERTY(Meta = (BindWidget))
+	class UBorder* BorderSlot;
+	UPROPERTY(Meta = (BindWidget))
 	class UButton* Button;
+	UPROPERTY(Meta = (BindWidget))
 	class UImage* Icon;
-	class UBorderSlot* ItemBorder;
+	UPROPERTY(Meta = (BindWidget))
+	class UBorder* ItemBorder;
+	UPROPERTY(Meta = (BindWidget))
 	class UTextBlock* ItemCount;
 
 
 	class APlayerController* ControllerReference;
+	UPROPERTY(BlueprintReadWrite,VisibleAnywhere)
 	int32 Index;
 	bool bIsHovered;
 	bool bIsRightButtonDown;
