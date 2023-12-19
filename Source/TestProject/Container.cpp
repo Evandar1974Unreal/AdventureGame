@@ -38,7 +38,7 @@ void UContainer::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 void UContainer::NativeConstruct()
 {
 	Super::NativeConstruct();
-	
+	ControllerReference = GetOwningPlayer();
 }
 
 bool UContainer::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
