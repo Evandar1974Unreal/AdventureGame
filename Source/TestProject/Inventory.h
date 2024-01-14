@@ -17,25 +17,50 @@ class TESTPROJECT_API UInventory : public UUserWidget
 public:
 	UInventory(const FObjectInitializer& ObjectInitializer);
 
+	UPROPERTY(meta = (BindWidget))
 	class UCanvasPanel* CanvasPanel;
+	UPROPERTY(meta = (BindWidget))
 	class UBorder* OuterBorder;
+	UPROPERTY(meta = (BindWidget))
 	class USizeBox* InventorySizeBox;
+	UPROPERTY(meta = (BindWidget))
 	class UVerticalBox* VerticalBox;
+	UPROPERTY(meta = (BindWidget))
 	class UBorder* TitleBorder;
+	UPROPERTY(meta = (BindWidget))
 	class UHorizontalBox* TitleBox;
+	UPROPERTY(meta = (BindWidget))
 	class UTextBlock* Title;
+	UPROPERTY(meta = (BindWidget))
 	class UButton* CloseButton;
+	UPROPERTY(meta = (BindWidget))
 	class UTextBlock* CloseButtonText;
+	UPROPERTY(meta = (BindWidget))
 	class USpacer* TopSpacer;
+	UPROPERTY(meta = (BindWidget))
 	class USizeBox* InventorySize;
+	UPROPERTY(meta = (BindWidget))
 	class UScrollBox* ScrollBox;
+	UPROPERTY(meta = (BindWidget))
 	UUniformGridPanel* InventoryGridPanel;
+	UPROPERTY(meta = (BindWidget))
 	class USpacer* BottomSpacer;
+	UPROPERTY(meta = (BindWidget))
 	class USizeBox* GoldSizeBox;
+	UPROPERTY(meta = (BindWidget))
 	class UCanvasPanel* GoldCanvasPanel;
+	UPROPERTY(meta = (BindWidget))
 	class UTextBlock* GoldText;
+	UPROPERTY(meta = (BindWidget))
 	class UImage* GoldImage;
 
+
+	class APlayerController* ControllerReference;
+	ESlateVisibility InventoryVisable;
+	FVector2D InventoryOffset;
+	bool bIsWindowLocked;
+
+	void OnClickedCloseButton();
 
 	FString GetCurrencyText();
 protected:

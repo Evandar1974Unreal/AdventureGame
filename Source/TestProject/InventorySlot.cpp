@@ -15,37 +15,90 @@ UInventorySlot::UInventorySlot(const FObjectInitializer& ObjectInitializer) : Su
 
 ESlateVisibility UInventorySlot::GetBorderVisibility()
 {
-	ESlateVisibility LocalVisibility = ESlateVisibility::Visible;
-	return LocalVisibility;
+	return ItemInformation.Icon->IsValidLowLevel() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden;
 }
 
 FString UInventorySlot::GetAmmountText()
 {
-	FString Text = FString();
-	return Text;
+	return ItemInformation.Amount <= 1 ? FString() : FString::FromInt(ItemInformation.Amount);
 }
 
 FLinearColor* UInventorySlot::GetBorderColor()
 {
 	FLinearColor* Color = new FLinearColor();
+	F_QualityColours QualityColor = F_QualityColours();
+	switch (ItemInformation.Quality)
+	{
+	case E_Quality::Q_Poor:
+		*Color = QualityColor.poor;
+		break;
+	case E_Quality::Q_Common:
+		*Color = QualityColor.Common;
+		break;
+	case E_Quality::Q_Uncommon:
+		*Color = QualityColor.Uncommon;
+		break;
+	case E_Quality::Q_Rare:
+		*Color = QualityColor.Rare;
+		break;
+	case E_Quality::Q_Epic:
+		*Color = QualityColor.Epic;
+		break;
+	case E_Quality::Q_Legendary:
+		*Color = QualityColor.Legendary;
+		break;
+	default:
+		*Color = QualityColor.poor;
+		break;
+	}
 	return Color;
 }
 
 ESlateVisibility UInventorySlot::GetBackgroundVisibility()
 {
-	ESlateVisibility LocalVisibility = ESlateVisibility::Visible;
-	return LocalVisibility;
+	return Index >= uint8(E_EquipmentSlot::ES_TotalCount) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden;
 }
 
 UUserWidget* UInventorySlot::GetToolTipWidget()
 {
 	UToolTip* Widget = CreateWidget<UToolTip>(this, UToolTip::StaticClass());
+	if (!ItemInformation.Icon->IsValidLowLevel()) return Widget;
+
+	IHUDInterface* HUDInterface = Cast<IHUDInterface>(ControllerReference);
+	if (HUDInterface)
+	{
+		F_InventoryItem item;
+		HUDInterface->UIGetToolTipInfo(ItemInformation.ID, item);
+		F_ToolTipInfo* Info = new F_ToolTipInfo();
+		Info->Name = item.Name;
+		Info->Description = item.Description;
+		Info->Icon = item.Icon;
+		Info->Quality = ItemInformation.Quality;
+		Info->Type = ItemInformation.Type;
+		Info->bStackable = item.bStackable;
+		Info->MaxStackSize = item.MaxStackSize;
+		Info->Health = item.Health;
+		Info->Duration = item.Duration;
+		Info->Damage = item.Damage;
+		Info->Armor = item.Armor;
+		Info->Strength = item.Strength;
+		Info->Dexterity = item.Dexterity;
+		Info->Intelligence = item.Intelligence;
+		Info->EquipmentType = item.EquipmentType;
+		Info->EquipmentSlot = item.EquipmentSlotType;
+		Widget->ItemToolTipInfo = *Info;
+
+	}
 	return Widget;
 }
 
 FSlateBrush* UInventorySlot::GetIconBrush()
 {
 	FSlateBrush* Brush = new FSlateBrush();
+	UTexture2D* texture = ItemInformation.Icon->IsValidLowLevel() ? ItemInformation.Icon : BackgroundIcon;
+	Brush->SetResourceObject(texture);
+	Brush->ImageSize = FVector2D(64, 64);
+	Brush->DrawAs = ESlateBrushDrawType::Image;
 	return Brush;
 }
 
@@ -159,6 +212,6 @@ FReply UInventorySlot::NativeOnMouseButtonUp(const FGeometry& InGeometry, const 
 FReply UInventorySlot::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseMove(InGeometry, InMouseEvent);
-	bIsHovered = ItemInformation.Icon->IsValidLowLevel()? true : false;
+	bIsHovered = ItemInformation.Icon->IsValidLowLevel() ? true : false;
 	return FReply::Unhandled();
 }

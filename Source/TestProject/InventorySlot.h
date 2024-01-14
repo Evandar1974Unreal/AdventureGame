@@ -40,6 +40,8 @@ public:
 	class APlayerController* ControllerReference;
 	UPROPERTY(BlueprintReadWrite,VisibleAnywhere)
 	int32 Index;
+	UPROPERTY(BlueprintReadWrite,VisibleAnywhere)
+	class UTexture2D* BackgroundIcon;
 	bool bIsHovered;
 	bool bIsRightButtonDown;
 	F_ItemInformation ItemInformation;

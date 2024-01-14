@@ -50,15 +50,16 @@ public:
 	UPROPERTY(Meta = (BindWidget), BlueprintReadWrite, Category = "Container")
 	class USpacer* BottomSpacer;
 
-	ESlateVisibility* ContainerVisibility;
+	ESlateVisibility ContainerVisibility;
+	FVector2D DragWindOffset;
 	bool bIsStorageContainer;
 	FName ContainerName;
 	TArray<UContainerSlot*> ContainerSlots;
 	bool bIsWindowLocked;
 	class APlayerController* ControllerReference;
+	class IHUDInterface* HUDInterfaceReference;
 
-
-
+	FString GetTileText();
 
 protected:
 	void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;

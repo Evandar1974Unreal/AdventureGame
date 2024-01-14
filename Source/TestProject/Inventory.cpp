@@ -2,8 +2,23 @@
 
 
 #include "Inventory.h"
+#include "InventorySlot.h"
+#include "ToolTip.h"
+#include "DraggedItem.h"
+#include "DragItem.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Engine/Texture2D.h"
+#include "HUDInterface.h"
+#include "Container.h"
+#include "ContainerSlot.h"
+#include "Components/Button.h"
 #include "GameFramework/PlayerController.h"
 UInventory::UInventory(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
+{
+
+}
+
+void UInventory::OnClickedCloseButton()
 {
 
 }
@@ -17,6 +32,8 @@ void UInventory::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	ControllerReference = GetOwningPlayer();
+	CloseButton->OnClicked.AddDynamic(this, &UContainer::OnClickedCloseButton);
 	
 }
 
