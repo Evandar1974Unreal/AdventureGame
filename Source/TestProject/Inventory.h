@@ -44,8 +44,6 @@ public:
 	UPROPERTY(meta = (BindWidget))
 	UUniformGridPanel* InventoryGridPanel;
 	UPROPERTY(meta = (BindWidget))
-	class USpacer* BottomSpacer;
-	UPROPERTY(meta = (BindWidget))
 	class USizeBox* GoldSizeBox;
 	UPROPERTY(meta = (BindWidget))
 	class UCanvasPanel* GoldCanvasPanel;

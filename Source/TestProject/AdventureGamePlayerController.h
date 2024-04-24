@@ -167,7 +167,10 @@ public:
 	float MaxUseDistance;
 
 	FName Name;
+
+	UPROPERTY(EditAnywhere, Replicated)
 	float Health;
+	UPROPERTY(EditAnywhere, Replicated)
 	int32 MaxHealth;
 
 	float HealthTick;

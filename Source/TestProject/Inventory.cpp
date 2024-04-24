@@ -13,6 +13,7 @@
 #include "ContainerSlot.h"
 #include "Components/Button.h"
 #include "GameFramework/PlayerController.h"
+#include "AdventureGamePlayerController.h"
 UInventory::UInventory(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
 
@@ -20,7 +21,11 @@ UInventory::UInventory(const FObjectInitializer& ObjectInitializer) : Super(Obje
 
 void UInventory::OnClickedCloseButton()
 {
-
+	AAdventureGamePlayerController* PC = Cast<AAdventureGamePlayerController>(ControllerReference);
+	if (PC)
+	{
+		PC->UICloseInventory();
+	}
 }
 
 FString UInventory::GetCurrencyText()
@@ -33,7 +38,7 @@ void UInventory::NativeConstruct()
 	Super::NativeConstruct();
 
 	ControllerReference = GetOwningPlayer();
-	CloseButton->OnClicked.AddDynamic(this, &UContainer::OnClickedCloseButton);
+	CloseButton->OnClicked.AddDynamic(this, &UInventory::OnClickedCloseButton);
 	
 }
 
@@ -58,11 +63,19 @@ FReply UInventory::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FP
 void UInventory::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
-	
+	AAdventureGamePlayerController * PC = Cast<AAdventureGamePlayerController>(ControllerReference);
+	if (PC)
+	{
+		PC->UISetIsMouseOverUI(true);
+	}
 }
 
 void UInventory::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseLeave(InMouseEvent);
-	
+	AAdventureGamePlayerController * PC = Cast<AAdventureGamePlayerController>(ControllerReference);
+	if (PC)
+	{
+		PC->UISetIsMouseOverUI(false);
+	}
 }

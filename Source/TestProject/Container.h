@@ -61,7 +61,7 @@ public:
 
 	FString GetTileText();
 
-protected:
+
 	void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;
 
 
