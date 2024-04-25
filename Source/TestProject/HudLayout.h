@@ -17,14 +17,14 @@ public:
 	UHudLayout(const FObjectInitializer& ObjectInitializer);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HudLayout", meta = (BindWidget))
-	class UCanvasPanel* CanvasPanel = nullptr;
+	class UCanvasPanel* CanvasPanel;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HudLayout", meta = (BindWidget))
-	class UInventoryLayout* Inventory = nullptr;
+	class UInventoryLayout* Inventory;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HudLayout", meta = (BindWidget))
-	class UTextBlock* Controlls = nullptr;
+	class UTextBlock* Controlls;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HudLayout", meta = (BindWidget))
-	class UInteractiveText* InteractiveText = nullptr;
+	class UInteractiveText* InteractiveText;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HudLayout", meta = (BindWidget))
-	class UPlayerFrame* PlayerFrame = nullptr;
+	class UPlayerFrame* PlayerFrame;
 
 };

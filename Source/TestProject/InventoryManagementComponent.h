@@ -292,7 +292,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Manager|Public")
 	void InitialzeInventoryManager(UEquipmentInventoryComponent* CurrentPlayerInventory);
 	UFUNCTION(BlueprintCallable, Category = "Manager|Public")
-	void InitializeInventoryManagerUI(UInventoryLayout * InventoryLayout);
+	void InitializeInventoryManagerUI(UInventoryLayout* InventoryLayout);
 	UFUNCTION(BlueprintCallable, Category = "Manager|Public")
 	void TryToAddItemToInventory(F_InventoryItem Item, UInventoryComponent* Inventory, bool& bSuccess, F_InventoryItem& OutItem);
 	UFUNCTION(BlueprintCallable, Category = "Manager|Public")

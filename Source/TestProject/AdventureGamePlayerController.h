@@ -90,6 +90,40 @@ public:
 
 	void UIUseInventoryItem_Implementation(int32 Slot) override;
 
+
+
+	virtual void BeginPlay() override;
+
+	virtual void SetupInputComponent() override;
+
+		/** MappingContext */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+		class UInputMappingContext* DefaultMappingContext;
+
+	/** Jump Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+		class UInputAction* JumpAction;
+
+	/** Move Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+		class UInputAction* MoveAction;
+
+	/** Look Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+		class UInputAction* LookAction;
+
+	UFUNCTION()
+	void Move(const FInputActionValue& Value);
+
+	UFUNCTION()
+	void Look(const FInputActionValue& Value);
+
+	UFUNCTION()
+	void Jump();
+
+	UFUNCTION()
+	void StopJumping();
+
 	void InputAxisForward(float AxisValue);
 	void InputAxisRight(float AxisValue);
 	void InputAxisTurn(float AxisValue);
@@ -119,7 +153,7 @@ public:
 	void TestActionIncreaseInventorySize();
 	void TestActionDecreaseInventorySize();
 
-	void SetupInputComponent() override;
+	//void SetupInputComponent() override;
 
 	UFUNCTION(Client, Reliable)
 	void Client_GetUsableActorFocus();
@@ -147,8 +181,6 @@ public:
 	void InitializePlayer();
 	bool ServerSethealth(int32 Amount, float Duration);
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Enhanced Input")
-	class UEnhancedInputComponent* InputMapping;
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	class UItemList* ItemList;
@@ -197,7 +229,7 @@ public:
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
-	void BeginPlay() override;
+
 	FTimerHandle RegenHealthTimerHandle;
 	FTimerHandle TickTimerHandle;
 

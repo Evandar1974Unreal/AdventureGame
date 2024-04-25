@@ -26,7 +26,8 @@ protected:
 public:	
 	// Called every frame
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
-	class ADroidCharacter* DroidCharacter;
+
+	class AAdventureGameCharacter* DroidCharacter;
 	class AWeaponActor* LocalWeapon;
 	class UStaticMesh* LocalEquipmentMesh;
 	F_EquipmentSockets sockets;

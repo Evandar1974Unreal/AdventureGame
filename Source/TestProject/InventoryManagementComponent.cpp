@@ -31,7 +31,8 @@ UInventoryManagementComponent::UInventoryManagementComponent()
 	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
 	// off to improve performance if you don't need them.
 	PrimaryComponentTick.bCanEverTick = true;
-
+	PlayerInventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("PlayerInventory"));
+	ContainerInventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("ContainerInventory"));
 	// ...
 }
 
@@ -39,7 +40,7 @@ UInventoryManagementComponent::UInventoryManagementComponent()
 void UInventoryManagementComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	throw std::logic_error("The method or operation is not implemented.");
+
 }
 
 // Called when the game starts
@@ -187,7 +188,7 @@ void UInventoryManagementComponent::Client_CloseEquipment_Implementation()
 
 void UInventoryManagementComponent::Client_LoadInventory_Implementation()
 {
-	LoadInventory();
+	//LoadInventory();
 }
 
 void UInventoryManagementComponent::Client_ClearInventorySlotItems_Implementation()

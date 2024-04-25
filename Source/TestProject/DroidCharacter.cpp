@@ -17,7 +17,7 @@
 //////////////////////////////////////////////////////////////////////////
 // ATestProjectCharacter
 
-ADroidCharacter::ADroidCharacter()
+ADroidCharacter::ADroidCharacter(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer.SetDefaultSubobjectClass<UCharacterMovementComponent>(CharacterMovementComponentName))
 {
 	// Set size for collision capsule
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);

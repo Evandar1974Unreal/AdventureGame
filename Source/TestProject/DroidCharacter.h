@@ -18,7 +18,7 @@ class ADroidCharacter : public ACharacter
 
 
 public:
-	ADroidCharacter();
+	ADroidCharacter(const FObjectInitializer& ObjectInitializer);
 	
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

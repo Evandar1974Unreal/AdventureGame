@@ -3,7 +3,7 @@
 #include "EquipmentInventoryComponent.h"
 #include "Globals.h"
 #include "UObject/Class.h"
-#include "DroidCharacter.h"
+#include "AdventureGameCharacter.h"
 #include "WeaponActor.h"
 
 
