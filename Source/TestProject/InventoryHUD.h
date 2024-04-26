@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "Templates/SharedPointer.h"
 #include "InventoryHUD.generated.h"
 
 /**
@@ -16,14 +17,25 @@ class TESTPROJECT_API AInventoryHUD : public AHUD
 	
 	
 public:
-	void ReceiveDrawHUD(int32 SizeX, int32 SizeY);
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "HUD")
+	TSubclassOf<UUserWidget> HudLayout;
 
-	class UHudLayout* HudLayout = nullptr;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crosshair")
-	class UTexture2D* Crosshair = nullptr;
+	class UTexture2D* Crosshair;
 	bool bIsCrosshairHidden = false;
 
+	class UHudLayout* HudLayoutInstance;
+
+	void DrawHUD() override;
+
+
+	void PreInitializeComponents() override;
+
 protected:
+
+
+
 	void BeginPlay() override;
 
 };

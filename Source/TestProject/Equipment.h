@@ -276,13 +276,15 @@ public:
 
 #pragma endregion
 
+	UEquipment(const FObjectInitializer& ObjectInitializer);
 	
-	APlayerController* ControllerReference;
-	ESlateVisibility EquipmentsVisibility;
+	class AAdventureGamePlayerController* ControllerReference;
+	class UHUDInterface* HUDInterfaceReference;
+	ESlateVisibility EquipmentVisibility = ESlateVisibility::Visible;
 	bool bIsWindowLocked;
 
-
-	static bool CloseButtonClicked;
+	UFUNCTION(BlueprintCallable)
+	void OnCloseButtonClicked();
 
 	void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;
 
@@ -295,9 +297,31 @@ public:
 
 	void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;
 
+	FString GetDamageText();
+	FString GetArmourText();
+	FString GetStrengthText();
+	FString GetDexterityText();
+	FString GetIntelligenceText();
+
+
 	
+
+
+
 
 protected:
 	void NativeConstruct() override;
+
+
+	bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+
+
+	bool NativeOnDragOver(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+
+
+	void NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+
+
+	FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 };

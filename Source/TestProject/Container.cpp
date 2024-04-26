@@ -44,27 +44,25 @@ FReply UContainer::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FP
 void UContainer::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
-	AAdventureGamePlayerController* PC = Cast<AAdventureGamePlayerController>(ControllerReference);
-	if (PC)
+	if (ControllerReference->Implements<UHUDInterface>())
 	{
-		PC->UISetIsMouseOverUI(true);
+		IHUDInterface::Execute_UISetIsMouseOverUI(ControllerReference, true);
 	}	
 }
 
 void UContainer::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseLeave(InMouseEvent);
-	AAdventureGamePlayerController* PC = Cast<AAdventureGamePlayerController>(ControllerReference);
-	if (PC)
+	if (ControllerReference->Implements<UHUDInterface>())
 	{
-		PC->UISetIsMouseOverUI(false);
+		IHUDInterface::Execute_UISetIsMouseOverUI(ControllerReference, false);
 	}
 }
 
 void UContainer::NativeConstruct()
 {
 	Super::NativeConstruct();
-	ControllerReference = GetOwningPlayer();	
+	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
 	CloseButton->OnClicked.AddDynamic(this, &UContainer::OnCloseButtonClicked);
 }
 
@@ -81,10 +79,9 @@ bool UContainer::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent&
 
 void UContainer::OnCloseButtonClicked()
 {
-	AAdventureGamePlayerController* PC = Cast<AAdventureGamePlayerController>(ControllerReference);
-	if (PC)
+	if (ControllerReference->Implements<UHUDInterface>())
 	{
-		PC->UICloseContainer();
+		IHUDInterface::Execute_UICloseContainer(ControllerReference);
 	}
 }
 

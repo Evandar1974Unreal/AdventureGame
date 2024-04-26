@@ -14,6 +14,7 @@
 #include "Components/Button.h"
 #include "GameFramework/PlayerController.h"
 #include "AdventureGamePlayerController.h"
+#include "DragWidget.h"
 UInventory::UInventory(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
 
@@ -21,10 +22,9 @@ UInventory::UInventory(const FObjectInitializer& ObjectInitializer) : Super(Obje
 
 void UInventory::OnClickedCloseButton()
 {
-	AAdventureGamePlayerController* PC = Cast<AAdventureGamePlayerController>(ControllerReference);
-	if (PC)
+	if (ControllerReference->Implements<UHUDInterface>())
 	{
-		PC->UICloseInventory();
+		IHUDInterface::Execute_UICloseInventory(ControllerReference);
 	}
 }
 
@@ -36,8 +36,7 @@ FString UInventory::GetCurrencyText()
 void UInventory::NativeConstruct()
 {
 	Super::NativeConstruct();
-
-	ControllerReference = GetOwningPlayer();
+	ControllerReference =Cast<AAdventureGamePlayerController>(GetOwningPlayer());
 	CloseButton->OnClicked.AddDynamic(this, &UInventory::OnClickedCloseButton);
 	
 }
@@ -45,37 +44,48 @@ void UInventory::NativeConstruct()
 void UInventory::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
 {
 	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
-	
+	InventoryOffset = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
+	UDragWidget* DragOperation = NewObject<UDragWidget>();
+	DragOperation->WidgetToDrag = this;
+	DragOperation->DragOffset = InventoryOffset;
+	DragOperation->DefaultDragVisual = this;
+	RemoveFromParent();
+	OutOperation = DragOperation;
 }
 
 bool UInventory::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
-	return true;
+	UDragItem* DraggedItem = Cast<UDragItem>(InOperation);
+	if (DraggedItem)
+	{
+		return InventoryVisable == ESlateVisibility::Visible;
+	}
+	return false;
 }
 
 FReply UInventory::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
-	return FReply::Handled();
+	FEventReply ReplyResult = UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton);
+	return bIsWindowLocked ? FReply::Handled() : ReplyResult.NativeReply;
+
 }
 
 void UInventory::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
-	AAdventureGamePlayerController * PC = Cast<AAdventureGamePlayerController>(ControllerReference);
-	if (PC)
+	if (ControllerReference->Implements<UHUDInterface>())
 	{
-		PC->UISetIsMouseOverUI(true);
+		IHUDInterface::Execute_UISetIsMouseOverUI(ControllerReference, true);
 	}
 }
 
 void UInventory::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseLeave(InMouseEvent);
-	AAdventureGamePlayerController * PC = Cast<AAdventureGamePlayerController>(ControllerReference);
-	if (PC)
+	if (ControllerReference->Implements<UHUDInterface>())
 	{
-		PC->UISetIsMouseOverUI(false);
+		IHUDInterface::Execute_UISetIsMouseOverUI(ControllerReference, false);
 	}
 }

@@ -56,8 +56,8 @@ public:
 	FName ContainerName;
 	TArray<UContainerSlot*> ContainerSlots;
 	bool bIsWindowLocked;
-	class APlayerController* ControllerReference;
-	class IHUDInterface* HUDInterfaceReference;
+	class AAdventureGamePlayerController* ControllerReference;
+
 
 	FString GetTileText();
 
@@ -78,7 +78,7 @@ public:
 
 
 	bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
-
+	UFUNCTION(BlueprintCallable, Category = "Container")
 	void OnCloseButtonClicked();
 
 	FString GetTitleText();

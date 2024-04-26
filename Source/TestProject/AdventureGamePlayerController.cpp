@@ -32,11 +32,12 @@ void AAdventureGamePlayerController::UIClearHotbarItem_Implementation(int32 Slot
 
 void AAdventureGamePlayerController::UICloseContainer_Implementation()
 {
-	InventoryManagementComponent->Client_CloseInventory();
+	InventoryManagementComponent->Client_CloseContainer();
 }
 
 void AAdventureGamePlayerController::UICloseEquipment_Implementation()
 {
+	UE_LOG(LogTemp, Warning, TEXT("UICloseEquipment_Implementation"));
 	InventoryManagementComponent->Client_CloseEquipment();
 }
 
@@ -189,77 +190,13 @@ void AAdventureGamePlayerController::StopJumping()
 	}
 }
 
-void AAdventureGamePlayerController::InputAxisForward(float AxisValue)
-{
-	if (bIsMovementLocked) { return; }
-	if (CharacterReference->IsValidLowLevel())
-	{
-		FRotator rot = GetControlRotation();
-		FRotator rot2(0, rot.Yaw, 0);
-		FVector forward = FRotationMatrix(rot2).GetUnitAxis(EAxis::X);
-		CharacterReference->AddMovementInput(forward, AxisValue);
-		if (AxisValue != 0 && InventoryManagementComponent->bContainerOpen)
-		{
-			InventoryManagementComponent->Server_CloseContainer();
-		}
-	}
-}
 
-void AAdventureGamePlayerController::InputAxisRight(float AxisValue)
-{
-	if (bIsMovementLocked) { return; }
-	if (CharacterReference->IsValidLowLevel())
-	{
-		FRotator rot = GetControlRotation();
-		FRotator rot2(0, rot.Yaw, 0);
-		FVector right = FRotationMatrix(rot2).GetUnitAxis(EAxis::Y);
-		CharacterReference->AddMovementInput(right, AxisValue);
-		if (AxisValue != 0 && InventoryManagementComponent->bContainerOpen)
-		{
-			InventoryManagementComponent->Server_CloseContainer();
-		}
-	}
-}
-
-void AAdventureGamePlayerController::InputAxisTurn(float AxisValue)
-{
-	if (!CharacterReference->IsValidLowLevel()) { return; }
-	if (!bIsRightMouseButtonDown) { return; }
-	CharacterReference->AddControllerYawInput(AxisValue);
-
-}
-
-void AAdventureGamePlayerController::InputAxisLookUp(float AxisValue)
-{
-	if (!CharacterReference->IsValidLowLevel()) { return; }
-	if (!bIsRightMouseButtonDown) { return; }
-	CharacterReference->AddControllerPitchInput(AxisValue);
-}
-
-void AAdventureGamePlayerController::InputActionJump()
-{
-	if (bIsMovementLocked) { return; }
-	if (CharacterReference->IsValidLowLevel())
-	{
-		//CharacterReference->Jump();
-	}
-}
-
-void AAdventureGamePlayerController::InputActionStopJump()
-{
-	if (bIsMovementLocked) { return; }
-	if (CharacterReference->IsValidLowLevel())
-	{
-		//CharacterReference->StopJumping();
-	}
-}
-
-void AAdventureGamePlayerController::InputActionSprint()
+void AAdventureGamePlayerController::Sprint()
 {
 
 }
 
-void AAdventureGamePlayerController::InputActionOpenCloseInventoryEquipment()
+void AAdventureGamePlayerController::OpenCloseInventoryEquipment()
 {
 	if (InventoryManagementComponent->bInventoryOpen)
 	{
@@ -271,7 +208,7 @@ void AAdventureGamePlayerController::InputActionOpenCloseInventoryEquipment()
 	InventoryManagementComponent->Client_OpenEquipment();
 }
 
-void AAdventureGamePlayerController::InputActionOpenCloseInventory()
+void AAdventureGamePlayerController::OpenCloseInventory()
 {
 	if (InventoryManagementComponent->bInventoryOpen)
 	{
@@ -281,7 +218,7 @@ void AAdventureGamePlayerController::InputActionOpenCloseInventory()
 	InventoryManagementComponent->Client_OpenInventory();
 }
 
-void AAdventureGamePlayerController::InputActionOpenCloseEquipment()
+void AAdventureGamePlayerController::OpenCloseEquipment()
 {
 	if (InventoryManagementComponent->bEquipmentOpen)
 	{
@@ -291,119 +228,86 @@ void AAdventureGamePlayerController::InputActionOpenCloseEquipment()
 	InventoryManagementComponent->Client_OpenEquipment();
 }
 
-void AAdventureGamePlayerController::InputActionUsable()
+void AAdventureGamePlayerController::Usable()
 {
 	Server_OnActorUsed();
 }
 
-void AAdventureGamePlayerController::InputActionViewChange()
+void AAdventureGamePlayerController::ViewChange()
 {
 	Server_SetThirdPerson(!bIsThirdPersonView);
 }
 
-void AAdventureGamePlayerController::InputActionSplitItems()
+void AAdventureGamePlayerController::SplitItems()
 {
 	bIsShiftKeyDown = true;
 }
 
-void AAdventureGamePlayerController::InputActionStopSplitItems()
+void AAdventureGamePlayerController::StopSplitItems()
 {
 	bIsShiftKeyDown = false;
 }
 
-void AAdventureGamePlayerController::InputActionHotbarSlot1()
+void AAdventureGamePlayerController::HotbarSlot1()
 {
 	InventoryManagementComponent->Client_UseHotbarSlot(0);
 }
 
-void AAdventureGamePlayerController::InputActionHotbarSlot2()
+void AAdventureGamePlayerController::HotbarSlot2()
 {
 	InventoryManagementComponent->Client_UseHotbarSlot(1);
 }
 
-void AAdventureGamePlayerController::InputActionHotbarSlot3()
+void AAdventureGamePlayerController::HotbarSlot3()
 {
 	InventoryManagementComponent->Client_UseHotbarSlot(2);
 }
 
-void AAdventureGamePlayerController::InputActionHotbarSlot4()
+void AAdventureGamePlayerController::HotbarSlot4()
 {
 	InventoryManagementComponent->Client_UseHotbarSlot(3);
 }
 
-void AAdventureGamePlayerController::InputActionHotbarSlot5()
+void AAdventureGamePlayerController::HotbarSlot5()
 {
 	InventoryManagementComponent->Client_UseHotbarSlot(4);
 }
 
-void AAdventureGamePlayerController::InputActionHotbarSlot6()
+void AAdventureGamePlayerController::HotbarSlot6()
 {
 	InventoryManagementComponent->Client_UseHotbarSlot(5);
 }
 
-void AAdventureGamePlayerController::InputActionHotbarSlot7()
+void AAdventureGamePlayerController::HotbarSlot7()
 {
 	InventoryManagementComponent->Client_UseHotbarSlot(6);
 }
 
-void AAdventureGamePlayerController::InputActionHotbarSlot8()
+void AAdventureGamePlayerController::HotbarSlot8()
 {
 	InventoryManagementComponent->Client_UseHotbarSlot(7);
 }
 
-void AAdventureGamePlayerController::IputActionRMBSteer()
+void AAdventureGamePlayerController::RMBSteer()
 {
 	bIsRightMouseButtonDown = true;
 }
 
-void AAdventureGamePlayerController::InputActionStopRMBSteer()
+void AAdventureGamePlayerController::StopRMBSteer()
 {
 	bIsRightMouseButtonDown = false;
 }
 
-void AAdventureGamePlayerController::TestActionIncreaseInventorySize()
+void AAdventureGamePlayerController::IncreaseInventorySize()
 {
 	InventoryManagementComponent->Server_IncreaseInventorySize(1);
 }
 
-void AAdventureGamePlayerController::TestActionDecreaseInventorySize()
+void AAdventureGamePlayerController::DecreaseInventorySize()
 {
 	InventoryManagementComponent->Server_DecreaseInventorySize(1);
 }
 
-//void AAdventureGamePlayerController::SetupInputComponent()
-//{
-//	
-//	
-//	Super::SetupInputComponent();
-//
-//	InputComponent->BindAction("OpenCloseInventoryEquipment", IE_Pressed, this, &AAdventureGamePlayerController::InputActionOpenCloseInventoryEquipment);
-//	InputComponent->BindAction("OpenCloseInventory", IE_Pressed, this, &AAdventureGamePlayerController::InputActionOpenCloseInventory);
-//	InputComponent->BindAction("OpenCloseEquipment", IE_Pressed, this, &AAdventureGamePlayerController::InputActionOpenCloseEquipment);
-//	InputComponent->BindAction("Usable", IE_Pressed, this, &AAdventureGamePlayerController::InputActionUsable);
-//	InputComponent->BindAction("ViewChange", IE_Pressed, this, &AAdventureGamePlayerController::InputActionViewChange);
-//	InputComponent->BindAction("SplitItems", IE_Pressed, this, &AAdventureGamePlayerController::InputActionSplitItems);
-//	InputComponent->BindAction("SplitItems", IE_Released, this, &AAdventureGamePlayerController::InputActionStopSplitItems);
-//	InputComponent->BindAction("HotbarSlot1", IE_Pressed, this, &AAdventureGamePlayerController::InputActionHotbarSlot1);
-//	InputComponent->BindAction("HotbarSlot2", IE_Pressed, this, &AAdventureGamePlayerController::InputActionHotbarSlot2);
-//	InputComponent->BindAction("HotbarSlot3", IE_Pressed, this, &AAdventureGamePlayerController::InputActionHotbarSlot3);
-//	InputComponent->BindAction("HotbarSlot4", IE_Pressed, this, &AAdventureGamePlayerController::InputActionHotbarSlot4);
-//	InputComponent->BindAction("HotbarSlot5", IE_Pressed, this, &AAdventureGamePlayerController::InputActionHotbarSlot5);
-//	InputComponent->BindAction("HotbarSlot6", IE_Pressed, this, &AAdventureGamePlayerController::InputActionHotbarSlot6);
-//	InputComponent->BindAction("HotbarSlot7", IE_Pressed, this, &AAdventureGamePlayerController::InputActionHotbarSlot7);
-//	InputComponent->BindAction("HotbarSlot8", IE_Pressed, this, &AAdventureGamePlayerController::InputActionHotbarSlot8);
-//	InputComponent->BindAction("RMBSteer", IE_Pressed, this, &AAdventureGamePlayerController::IputActionRMBSteer);
-//	InputComponent->BindAction("RMBSteer", IE_Released, this, &AAdventureGamePlayerController::InputActionStopRMBSteer);
-//	InputComponent->BindAction("IncreaseInventorySize", IE_Pressed, this, &AAdventureGamePlayerController::TestActionIncreaseInventorySize);
-//	InputComponent->BindAction("DecreaseInventorySize", IE_Pressed, this, &AAdventureGamePlayerController::TestActionDecreaseInventorySize);
-//	InputComponent->BindAxis("Forward", this, &AAdventureGamePlayerController::InputAxisForward);
-//	InputComponent->BindAxis("Right", this, &AAdventureGamePlayerController::InputAxisRight);
-//	InputComponent->BindAxis("Turn", this, &AAdventureGamePlayerController::InputAxisTurn);
-//	InputComponent->BindAxis("LookUp", this, &AAdventureGamePlayerController::InputAxisLookUp);
-//	InputComponent->BindAction("Jump", IE_Pressed, this, &AAdventureGamePlayerController::InputActionJump);
-//	InputComponent->BindAction("Jump", IE_Released, this, &AAdventureGamePlayerController::InputActionStopJump);
-//
-//}
 
 void AAdventureGamePlayerController::Client_GetUsableActorFocus_Implementation()
 {
@@ -701,26 +605,42 @@ void AAdventureGamePlayerController::GetUsableActorFocus()
 
 void AAdventureGamePlayerController::InitializePlayer()
 {
+	//initialize player ans setup character reference
 	APawn* LocalPawn = GetPawn();
 	CharacterReference = Cast<AAdventureGameCharacter>(LocalPawn);
+
+	//server initialize inventory
 	PlayerInventoryComponent->DroidCharacter = CharacterReference;
 
+	//Setup References
 	InventoryManagementComponent->InitialzeInventoryManager(PlayerInventoryComponent);
-	InventoryManagementComponent->Server_InitInventory();
 	
-	AInventoryHUD* Hud = Cast<AInventoryHUD>(GetHUD());
-	HudReference = Hud->HudLayout;
+	//initialize empty inventory
+	InventoryManagementComponent->Server_InitInventory();
+
+	//initialize hud
+
 	bShowMouseCursor = true;
 	SetInputMode(FInputModeGameAndUI());
-
-	if (HudReference->IsValidLowLevel())
+	AInventoryHUD* Hud = Cast<AInventoryHUD>(UGameplayStatics::GetPlayerController(GetWorld(), 0)->GetHUD());
+	HudReference = Hud->HudLayoutInstance;
+	if (!HudReference)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("HUD is not valid"));
+	}
+	if (HudReference)
 	{
 		InventoryManagementComponent->InitializeInventoryManagerUI(HudReference->Inventory);
 	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("HUD Reference is not valid"));
+	}
 	InventoryManagementComponent->Client_LoadInventory();
-
 	Server_SetThirdPerson(!bIsThirdPersonView);
 	bIsMovementLocked = false;
+
+	
 }
 
 bool AAdventureGamePlayerController::ServerSethealth(int32 Amount, float Duration)
@@ -779,6 +699,7 @@ void AAdventureGamePlayerController::BeginPlay()
 	DisableInput(this);
 	InitializePlayer();
 	EnableInput(this);
+
 }
 
 void AAdventureGamePlayerController::SetupInputComponent()
@@ -795,7 +716,44 @@ void AAdventureGamePlayerController::SetupInputComponent()
 		//Moving
 		EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::Move);
 
+		//Sprinting
+		EnhancedInputComponent->BindAction(SprintAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::Sprint);
+
 		//Looking
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::Look);
+
+		//View Change
+		EnhancedInputComponent->BindAction(ViewChangeAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::ViewChange);
+
+		//Interacting
+		EnhancedInputComponent->BindAction(UsableAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::Usable);
+
+		//Inventory
+		EnhancedInputComponent->BindAction(OpenCloseInventoryEquipmentAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::OpenCloseInventoryEquipment);
+		EnhancedInputComponent->BindAction(OpenCloseInventoryAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::OpenCloseInventory);
+		EnhancedInputComponent->BindAction(OpenCloseEquipmentAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::OpenCloseEquipment);
+
+		//Inventory Management
+		EnhancedInputComponent->BindAction(SplitItemsAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::SplitItems);
+		EnhancedInputComponent->BindAction(SplitItemsAction, ETriggerEvent::Completed, this, &AAdventureGamePlayerController::StopSplitItems);
+
+		//Hotbar
+		EnhancedInputComponent->BindAction(HotbarSlot1Action, ETriggerEvent::Started, this, &AAdventureGamePlayerController::HotbarSlot1);
+		EnhancedInputComponent->BindAction(HotbarSlot2Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot2);
+		EnhancedInputComponent->BindAction(HotbarSlot3Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot3);
+		EnhancedInputComponent->BindAction(HotbarSlot4Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot4);
+		EnhancedInputComponent->BindAction(HotbarSlot5Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot5);
+		EnhancedInputComponent->BindAction(HotbarSlot6Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot6);
+		EnhancedInputComponent->BindAction(HotbarSlot7Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot7);
+		EnhancedInputComponent->BindAction(HotbarSlot8Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot8);
+
+		//RMB Steer
+		EnhancedInputComponent->BindAction(RMBSteerAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::RMBSteer);
+		EnhancedInputComponent->BindAction(RMBSteerAction, ETriggerEvent::Completed, this, &AAdventureGamePlayerController::StopRMBSteer);
+
+		//Debug
+		EnhancedInputComponent->BindAction(TestActionIncreaseInventorySizeAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::IncreaseInventorySize);
+		EnhancedInputComponent->BindAction(TestActionDecreaseInventorySizeAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::DecreaseInventorySize);
+
 	}
 }

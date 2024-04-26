@@ -9,13 +9,13 @@
 #include "AdventureGamePlayerController.generated.h"
 
 /**
- * 
+ *
  */
 UCLASS()
 class TESTPROJECT_API AAdventureGamePlayerController : public APlayerController, public IHUDInterface
 {
 	GENERATED_BODY()
-	
+
 public:
 	AAdventureGamePlayerController();
 
@@ -96,21 +96,98 @@ public:
 
 	virtual void SetupInputComponent() override;
 
-		/** MappingContext */
+	/** MappingContext */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
-		class UInputMappingContext* DefaultMappingContext;
+	class UInputMappingContext* DefaultMappingContext;
 
 	/** Jump Input Action */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
-		class UInputAction* JumpAction;
+	class UInputAction* JumpAction;
 
 	/** Move Input Action */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
-		class UInputAction* MoveAction;
+	class UInputAction* MoveAction;
 
 	/** Look Input Action */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
-		class UInputAction* LookAction;
+	class UInputAction* LookAction;
+
+	/** Sprint Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* SprintAction;
+
+	/** OpenCloseInventoryEquipment Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* OpenCloseInventoryEquipmentAction;
+
+	/** OpenCloseInventory Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* OpenCloseInventoryAction;
+
+	/** OpenCloseEquipment Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* OpenCloseEquipmentAction;
+
+	/** Usable Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* UsableAction;
+
+	/** ViewChange Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* ViewChangeAction;
+
+	/** SplitItems Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* SplitItemsAction;
+
+
+
+	/** HotbarSlot1 Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* HotbarSlot1Action;
+
+	/** HotbarSlot2 Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* HotbarSlot2Action;
+
+	/** HotbarSlot3 Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* HotbarSlot3Action;
+
+	/** HotbarSlot4 Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* HotbarSlot4Action;
+
+	/** HotbarSlot5 Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* HotbarSlot5Action;
+
+	/** HotbarSlot6 Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* HotbarSlot6Action;
+
+	/** HotbarSlot7 Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* HotbarSlot7Action;
+
+	/** HotbarSlot8 Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* HotbarSlot8Action;
+
+	/** RMBSteer Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* RMBSteerAction;
+
+
+	/** TestActionIncreaseInventorySize Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* TestActionIncreaseInventorySizeAction;
+
+	/** TestActionDecreaseInventorySize Input Action */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = Input, meta = (AllowPrivateAccess = "true"))
+	class UInputAction* TestActionDecreaseInventorySizeAction;
+
+
 
 	UFUNCTION()
 	void Move(const FInputActionValue& Value);
@@ -124,34 +201,28 @@ public:
 	UFUNCTION()
 	void StopJumping();
 
-	void InputAxisForward(float AxisValue);
-	void InputAxisRight(float AxisValue);
-	void InputAxisTurn(float AxisValue);
-	void InputAxisLookUp(float AxisValue);
-	void InputActionJump();
-	void InputActionStopJump();
-	void InputActionSprint();
-	void InputActionOpenCloseInventoryEquipment();
-	void InputActionOpenCloseInventory();
-	void InputActionOpenCloseEquipment();
-    void InputActionUsable();
-	void InputActionViewChange();
-	void InputActionSplitItems();
-	void InputActionStopSplitItems();
-	void InputActionHotbarSlot1();
-	void InputActionHotbarSlot2();
-	void InputActionHotbarSlot3();
-	void InputActionHotbarSlot4();
-	void InputActionHotbarSlot5();
-	void InputActionHotbarSlot6();
-	void InputActionHotbarSlot7();
-	void InputActionHotbarSlot8();
-	void IputActionRMBSteer();
-	void InputActionStopRMBSteer();
+	void Sprint();
+	void OpenCloseInventoryEquipment();
+	void OpenCloseInventory();
+	void OpenCloseEquipment();
+	void Usable();
+	void ViewChange();
+	void SplitItems();
+	void StopSplitItems();
+	void HotbarSlot1();
+	void HotbarSlot2();
+	void HotbarSlot3();
+	void HotbarSlot4();
+	void HotbarSlot5();
+	void HotbarSlot6();
+	void HotbarSlot7();
+	void HotbarSlot8();
+	void RMBSteer();
+	void StopRMBSteer();
 
 	//testing
-	void TestActionIncreaseInventorySize();
-	void TestActionDecreaseInventorySize();
+	void IncreaseInventorySize();
+	void DecreaseInventorySize();
 
 	//void SetupInputComponent() override;
 
@@ -215,7 +286,7 @@ public:
 	class AAdventureGameCharacter* CharacterReference;
 	UPROPERTY(EditAnywhere, Replicated, ReplicatedUsing = OnRep_IsThirdPerson)
 	bool bIsThirdPersonView;
-	
+
 
 
 

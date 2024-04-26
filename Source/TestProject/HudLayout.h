@@ -27,4 +27,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HudLayout", meta = (BindWidget))
 	class UPlayerFrame* PlayerFrame;
 
+protected:
+	void NativeConstruct() override;
+
 };

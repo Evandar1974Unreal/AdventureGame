@@ -63,12 +63,10 @@ UUserWidget* UInventorySlot::GetToolTipWidget()
 {
 	UToolTip* Widget = CreateWidget<UToolTip>(this, UToolTip::StaticClass());
 	if (!ItemInformation.Icon->IsValidLowLevel()) return Widget;
-
-	IHUDInterface* HUDInterface = Cast<IHUDInterface>(ControllerReference);
-	if (HUDInterface)
+	if (HudInterfaceReference)
 	{
 		F_InventoryItem item;
-		HUDInterface->UIGetToolTipInfo(ItemInformation.ID, item);
+		IHUDInterface::Execute_UIGetToolTipInfo(this, ItemInformation.ID, item);
 		F_ToolTipInfo* Info = new F_ToolTipInfo();
 		Info->Name = item.Name;
 		Info->Description = item.Description;
@@ -106,6 +104,7 @@ void UInventorySlot::NativeConstruct()
 {
 	Super::NativeConstruct();
 	ControllerReference = GetOwningPlayer();
+	HudInterfaceReference = Cast<UHUDInterface>(ControllerReference);
 
 }
 
@@ -129,10 +128,10 @@ void UInventorySlot::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (!bIsHovered) { bIsRightButtonDown = false; return; }
 	if (!bIsRightButtonDown) { return; }
 	bIsRightButtonDown = false;
-	bIsHovered = false;
-	IHUDInterface* Interface = Cast<IHUDInterface>(ControllerReference);
-	if (Interface == nullptr) { return; }
-	Interface->UIUseInventoryItem(Index);
+	bIsHovered = false;	
+	if (HudInterfaceReference == nullptr) { return; }
+	IHUDInterface::Execute_UIUseInventoryItem(this, Index);
+	
 
 }
 
@@ -156,40 +155,39 @@ bool UInventorySlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEv
 	UDragItem* Operation = Cast<UDragItem>(InOperation);
 	if (Operation == nullptr) { return false; }
 	int32 localDragedSlotIndex = Operation->Index;
-	IHUDInterface* Interface = Cast<IHUDInterface>(ControllerReference);
 	if (Operation->bIsDraggedFromInventory)
 	{
 		if (localDragedSlotIndex < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
-			if (Interface == nullptr) { return false; }
-			Interface->UIUnequipInventoryItem(localDragedSlotIndex, Index);
+			if (HudInterfaceReference == nullptr) { return false; }
+			IHUDInterface::Execute_UIUnequipInventoryItem(this, localDragedSlotIndex, Index);
 			return true;
 		}
 		if (Index < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
-			if (Interface == nullptr) { return false; }
-			Interface->UIEquipInventoryItem(localDragedSlotIndex, Index);
+			if (HudInterfaceReference == nullptr) { return false; }
+			IHUDInterface::Execute_UIEquipInventoryItem(this, localDragedSlotIndex, Index);
 			return true;
 		}
-		if (Interface == nullptr) { return false; }
+		if (HudInterfaceReference == nullptr) { return false; }
 		bool bIsShiftKeyDown;
-		Interface->UIGetIsShiftKeyDown(bIsShiftKeyDown);
+		IHUDInterface::Execute_UIGetIsShiftKeyDown(this, bIsShiftKeyDown);
 		if (bIsShiftKeyDown)
 		{
-			Interface->UISplitInventoryItem(localDragedSlotIndex, Index, 1);
+			IHUDInterface::Execute_UISplitInventoryItem(this, localDragedSlotIndex, Index, 1);
 			return true;
 		}
-		Interface->UIMoveInventoryItem(localDragedSlotIndex, Index);
+		IHUDInterface::Execute_UIMoveInventoryItem(this, localDragedSlotIndex, Index);
 		return true;
 	}
 	if (Operation->bIsDraggedFromContainer)
 	{
 		if (Index < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
-			Interface->UIEquipFromContainer(localDragedSlotIndex, Index);
+			IHUDInterface::Execute_UIEquipFromContainer(this, localDragedSlotIndex, Index);
 			return true;
 		}
-		Interface->UITakeContainerItem(localDragedSlotIndex, Index);
+		IHUDInterface::Execute_UITakeContainerItem(this,localDragedSlotIndex, Index);
 	}
 	return false;
 }

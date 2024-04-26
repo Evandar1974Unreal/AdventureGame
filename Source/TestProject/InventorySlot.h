@@ -38,12 +38,16 @@ public:
 
 
 	class APlayerController* ControllerReference;
+	class UHUDInterface* HudInterfaceReference;
+
 	UPROPERTY(BlueprintReadWrite,VisibleAnywhere)
 	int32 Index;
 	UPROPERTY(BlueprintReadWrite,VisibleAnywhere)
 	class UTexture2D* BackgroundIcon;
 	bool bIsHovered;
 	bool bIsRightButtonDown;
+
+
 	F_ItemInformation ItemInformation;
 
 	ESlateVisibility GetBorderVisibility();

@@ -53,11 +53,12 @@ public:
 	class UImage* GoldImage;
 
 
-	class APlayerController* ControllerReference;
+	class AAdventureGamePlayerController* ControllerReference;
+
 	ESlateVisibility InventoryVisable;
 	FVector2D InventoryOffset;
 	bool bIsWindowLocked;
-
+	UFUNCTION(BlueprintCallable)
 	void OnClickedCloseButton();
 
 	FString GetCurrencyText();

@@ -7,3 +7,9 @@ UHudLayout::UHudLayout(const FObjectInitializer& ObjectInitializer) : Super(Obje
 {
 
 }
+
+void UHudLayout::NativeConstruct()
+{
+	Super::NativeConstruct();
+	
+}
