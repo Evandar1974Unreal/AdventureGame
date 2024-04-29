@@ -8,6 +8,8 @@
 #include "DragWidget.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
+#include "Components/Image.h"
+#include "Components/TextBlock.h"
 #include "AdventureGamePlayerController.h"
 #include "Blueprint/SlateBlueprintLibrary.h"
 
@@ -75,54 +77,54 @@ void UEquipment::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 	}
 }
 
-FString UEquipment::GetDamageText()
+FText UEquipment::GetDamageText()
 {
 	int32 Gold, Dmg = 0, Arm, Str, Dex, Int, InvSize = 0;	
 	if (ControllerReference->Implements<UHUDInterface>())
 	{
 		IHUDInterface::Execute_UIGetPlayerStats(ControllerReference, Gold, Dmg, Arm, Str, Dex, Int, InvSize);
 	}
-	return FString::Printf(TEXT("%d Damage"), Dmg);
+	return FText::FromString(FString::Printf(TEXT("%d Damage"), Dmg));
 }
 
-FString UEquipment::GetArmourText()
+FText UEquipment::GetArmourText()
 {
 	int32 Gold, Dmg, Arm = 0, Str, Dex, Int, InvSize = 0;
 	if (ControllerReference->Implements<UHUDInterface>())
 	{
 		IHUDInterface::Execute_UIGetPlayerStats(ControllerReference, Gold, Dmg, Arm, Str, Dex, Int, InvSize);
 	}
-	return FString::Printf(TEXT("%d Armour"), Arm);
+	return FText::FromString(FString::Printf(TEXT("%d Armour"), Arm));
 }
 
-FString UEquipment::GetStrengthText()
+FText UEquipment::GetStrengthText()
 {
 	int32 Gold, Dmg, Arm, Str = 0, Dex, Int, InvSize = 0;
 	if (ControllerReference->Implements<UHUDInterface>())
 	{
 		IHUDInterface::Execute_UIGetPlayerStats(ControllerReference, Gold, Dmg, Arm, Str, Dex, Int, InvSize);
 	}
-	return FString::Printf(TEXT("%d Strength"), Str);
+	return FText::FromString(FString::Printf(TEXT("%d Strength"), Str));
 }
 
-FString UEquipment::GetDexterityText()
+FText UEquipment::GetDexterityText()
 {
 	int32 Gold, Dmg, Arm, Str, Dex = 0, Int, InvSize = 0;
 	if (ControllerReference->Implements<UHUDInterface>())
 	{
 		IHUDInterface::Execute_UIGetPlayerStats(ControllerReference, Gold, Dmg, Arm, Str, Dex, Int, InvSize);
 	}
-	return FString::Printf(TEXT("%d Dexterity"), Dex);
+	return FText::FromString(FString::Printf(TEXT("%d Dexterity"), Dex));
 }
 
-FString UEquipment::GetIntelligenceText()
+FText UEquipment::GetIntelligenceText()
 {
 	int32 Gold, Dmg, Arm, Str, Dex, Int = 0, InvSize = 0;
 	if (ControllerReference->Implements<UHUDInterface>())
 	{
 		IHUDInterface::Execute_UIGetPlayerStats(ControllerReference, Gold, Dmg, Arm, Str, Dex, Int, InvSize);
 	}
-	return FString::Printf(TEXT("%d Inteligence"), Int);
+	return FText::FromString(FString::Printf(TEXT("%d Inteligence"), Int));
 }
 
 
@@ -134,36 +136,33 @@ void UEquipment::NativeConstruct()
 	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
 	CloseButton->OnClicked.AddDynamic(this, &UEquipment::OnCloseButtonClicked);
 	Damage->TextDelegate.BindUFunction(this, "GetDamageText");
+	Damage->SynchronizeProperties();
 	Armour->TextDelegate.BindUFunction(this, "GetArmourText");
+	Armour->SynchronizeProperties();
 	Strength->TextDelegate.BindUFunction(this, "GetStrengthText");
+	Strength->SynchronizeProperties();
 	Dexterity->TextDelegate.BindUFunction(this, "GetDexterityText");
+	Dexterity->SynchronizeProperties();
 	Intelligence->TextDelegate.BindUFunction(this, "GetIntelligenceText");
+	Intelligence->SynchronizeProperties();
 
 }
 
 bool UEquipment::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Item Dropped a"));
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 	auto DraggedWidget = Cast<UUserWidget>(InOperation->Payload);
 	if (DraggedWidget)
 	{
-		DraggedWidget->AddToViewport();		
-		UE_LOG(LogTemp, Warning, TEXT("Item Dropped b"));
+
 		return EquipmentVisibility == ESlateVisibility::Visible;
 	}
-	if (UDraggedItem* DraggedItem = Cast<UDraggedItem>(InOperation->Payload))
-	{
-		//UE_LOG(LogTemp, Warning, TEXT("Item Dropped b"));
-		//return EquipmentVisibility == ESlateVisibility::Visible;
-	}
 	return false;
-
 }
 
 bool UEquipment::NativeOnDragOver(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Item Dragged Over"));
+	
 	Super::NativeOnDragOver(InGeometry, InDragDropEvent, InOperation);
 
 	return false;
@@ -172,7 +171,6 @@ bool UEquipment::NativeOnDragOver(const FGeometry& InGeometry, const FDragDropEv
 void UEquipment::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
 	Super::NativeOnDragCancelled(InDragDropEvent, InOperation);
-	UE_LOG(LogTemp, Warning, TEXT("Item Drag Cancelled"));
 	auto DraggedWidget = Cast<UDragWidget>(InOperation);
 	if (DraggedWidget)
 	{
@@ -183,20 +181,10 @@ void UEquipment::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UD
 		FVector2D pixelPosition;
 		FVector2D ViewPosition;
 		USlateBlueprintLibrary::AbsoluteToViewport(this, ssp, pixelPosition, ViewPosition);
-		UE_LOG(LogTemp, Warning, TEXT("Item Drag Cancelled %s offset %s View %s pixel %s offset %s"), *event, *ssp.ToString(), *ViewPosition.ToString(), *pixelPosition.ToString(), *offset.ToString());
-	
 		UUserWidget* DisplayWidget = Cast<UUserWidget>(InOperation->Payload);
-
 		DisplayWidget->AddToViewport();
 		DisplayWidget->SetPositionInViewport(pixelPosition);
-		UE_LOG(LogTemp, Warning, TEXT("Item Dropped b"));
 	}
 }
 
-FReply UEquipment::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
-{
-	Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
-	UE_LOG(LogTemp, Warning, TEXT("Mouse Button Up"));
-	return FReply::Handled();
 
-}

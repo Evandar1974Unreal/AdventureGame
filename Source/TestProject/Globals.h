@@ -159,79 +159,79 @@ struct F_ToolTipInfo
 	GENERATED_BODY()
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	class UTexture2D* Icon;
+	class UTexture2D* Icon = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FName Name = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FString Description;
+	FString Description = "";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_ItemType Type;
+	E_ItemType Type = E_ItemType::IT_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_EquipmentType EquipmentType;
+	E_EquipmentType EquipmentType =  E_EquipmentType::ET_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_Quality Quality;
+	E_Quality Quality = E_Quality::Q_Common;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_EquipmentSlotType EquipmentSlot;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Duration;
+	float Duration = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Damage;
+	float Damage = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Armor;
+	float Armor = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Health;
+	float Health = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Energy;
+	float Energy = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Speed;
+	float Speed = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Value;
+	float Value = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Weight;
+	float Weight = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	bool bStackable;
+	bool bStackable = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 StackSize;
+	int32 StackSize =1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 MaxStackSize;
+	int32 MaxStackSize=1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Level;
+	int32 Level=1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Durability;
+	float Durability = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float MaxDurability;
+	float MaxDurability = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Charges;
+	int32 Charges = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 MaxCharges;
+	int32 MaxCharges = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Range;
+	float Range = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float FireRate;
+	float FireRate = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Accuracy;
+	float Accuracy = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float ReloadSpeed;
+	float ReloadSpeed = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int MagazineSize;
+	int MagazineSize = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int MaxAmmo;
+	int MaxAmmo = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FString AmmoType;
+	FString AmmoType = "none";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int AmmoPerShot;
+	int AmmoPerShot = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float EnergyPerShot;
+	float EnergyPerShot = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float EnergyPerSecond;
+	float EnergyPerSecond = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float EnergyPerUse;
+	float EnergyPerUse = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Strength;
+	int32 Strength = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Dexterity;
+	int32 Dexterity = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Intelligence;
+	int32 Intelligence = 0;
 };
 
 USTRUCT(BlueprintType)
@@ -276,17 +276,17 @@ struct F_ItemInformation
 	GENERATED_BODY()
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FName ID;
+	FName ID = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FName Name;
+	FName Name = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	UTexture2D* Icon;
+	UTexture2D* Icon = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_ItemType Type;
+	E_ItemType Type = E_ItemType::IT_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_Quality Quality;
+	E_Quality Quality = E_Quality::Q_Common;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Amount;
+	int32 Amount = 1;
 
 };
 

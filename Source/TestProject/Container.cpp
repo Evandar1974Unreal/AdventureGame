@@ -7,6 +7,7 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
 #include "AdventureGamePlayerController.h"
+#include <Blueprint/SlateBlueprintLibrary.h>
 
 UContainer::UContainer(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
@@ -28,6 +29,7 @@ void UContainer::NativeOnDragDetected(const FGeometry& InGeometry, const FPointe
 	DragOperation->WidgetToDrag = this;
 	DragOperation->DragOffset = DragWindOffset;
 	DragOperation->DefaultDragVisual = this;
+	DragOperation->Payload = this;
 	RemoveFromParent();
 	OutOperation = DragOperation;
 		
@@ -89,4 +91,24 @@ FString UContainer::GetTitleText()
 {
 	FString TitleText = "";
 	return TitleText;
+}
+
+
+
+void UContainer::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+{
+	Super::NativeOnDragCancelled(InDragDropEvent, InOperation);
+	auto DraggedWidget = Cast<UDragWidget>(InOperation);
+	if (DraggedWidget)
+	{
+		FString event = *InDragDropEvent.ToText().ToString();
+		FVector2D offset = DraggedWidget->DragOffset;
+		FVector2D ssp = InDragDropEvent.GetScreenSpacePosition();
+		FVector2D pixelPosition;
+		FVector2D ViewPosition;
+		USlateBlueprintLibrary::AbsoluteToViewport(this, ssp, pixelPosition, ViewPosition);
+		UUserWidget* DisplayWidget = Cast<UUserWidget>(InOperation->Payload);
+		DisplayWidget->AddToViewport();
+		DisplayWidget->SetPositionInViewport(pixelPosition);
+	}
 }

@@ -12,9 +12,12 @@
 #include "Container.h"
 #include "ContainerSlot.h"
 #include "Components/Button.h"
+#include "Components/TextBlock.h"
+#include "Components/CanvasPanel.h"
 #include "GameFramework/PlayerController.h"
 #include "AdventureGamePlayerController.h"
 #include "DragWidget.h"
+#include <Blueprint/SlateBlueprintLibrary.h>
 UInventory::UInventory(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
 
@@ -28,16 +31,34 @@ void UInventory::OnClickedCloseButton()
 	}
 }
 
-FString UInventory::GetCurrencyText()
+FText UInventory::GetCurrencyText()
 {
-	return "0";
+	int32 Gold = 0, Dmg = 0, Arm, Str, Dex, Int, InvSize = 0;
+	if (ControllerReference->Implements<UHUDInterface>())
+	{
+		IHUDInterface::Execute_UIGetPlayerStats(ControllerReference, Gold, Dmg, Arm, Str, Dex, Int, InvSize);
+	}
+	return FText::FromString(FString::Printf(TEXT("%d Gold"), Gold));
+}
+
+
+
+ESlateVisibility UInventory::GetInventoryVisibility()
+{
+	return InventoryVisable;
 }
 
 void UInventory::NativeConstruct()
 {
 	Super::NativeConstruct();
-	ControllerReference =Cast<AAdventureGamePlayerController>(GetOwningPlayer());
+	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
 	CloseButton->OnClicked.AddDynamic(this, &UInventory::OnClickedCloseButton);
+
+	GoldText->TextDelegate.BindUFunction(this, "GetCurrencyText");
+	GoldText->SynchronizeProperties();
+
+	CanvasPanel->VisibilityDelegate.BindUFunction(this, "GetInventoryVisibility");
+	CanvasPanel->SynchronizeProperties();
 	
 }
 
@@ -49,6 +70,7 @@ void UInventory::NativeOnDragDetected(const FGeometry& InGeometry, const FPointe
 	DragOperation->WidgetToDrag = this;
 	DragOperation->DragOffset = InventoryOffset;
 	DragOperation->DefaultDragVisual = this;
+	DragOperation->Payload = this;
 	RemoveFromParent();
 	OutOperation = DragOperation;
 }
@@ -87,5 +109,24 @@ void UInventory::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 	if (ControllerReference->Implements<UHUDInterface>())
 	{
 		IHUDInterface::Execute_UISetIsMouseOverUI(ControllerReference, false);
+	}
+}
+
+void UInventory::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+{
+	Super::NativeOnDragCancelled(InDragDropEvent, InOperation);
+	auto DraggedWidget = Cast<UDragWidget>(InOperation);
+	if (DraggedWidget)
+	{
+
+		FString event = *InDragDropEvent.ToText().ToString();
+		FVector2D offset = DraggedWidget->DragOffset;
+		FVector2D ssp = InDragDropEvent.GetScreenSpacePosition();
+		FVector2D pixelPosition;
+		FVector2D ViewPosition;
+		USlateBlueprintLibrary::AbsoluteToViewport(this, ssp, pixelPosition, ViewPosition);
+		UUserWidget* DisplayWidget = Cast<UUserWidget>(InOperation->Payload);
+		DisplayWidget->AddToViewport();
+		DisplayWidget->SetPositionInViewport(pixelPosition);
 	}
 }

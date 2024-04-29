@@ -44,7 +44,7 @@ public:
 	bool GetIsActorUsable_Implementation() override;
 
 
-	FString GetUseActionText_Implementation() override;
+	FText GetUseActionText_Implementation() override;
 
 
 	bool OnActorUsed_Implementation(APlayerController* PlayerController) override;

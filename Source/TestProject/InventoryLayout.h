@@ -30,5 +30,15 @@ public:
 	class UEquipment* Equipment;
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UContainer* Container;
+
 	TArray<class UInventorySlot*> InventorySlots;	
+
+
+
+protected:
+	void NativeConstruct() override;
+
+
+	void NativeOnInitialized() override;
+
 };

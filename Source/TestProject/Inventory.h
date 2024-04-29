@@ -17,39 +17,39 @@ class TESTPROJECT_API UInventory : public UUserWidget
 public:
 	UInventory(const FObjectInitializer& ObjectInitializer);
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UCanvasPanel* CanvasPanel;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UBorder* OuterBorder;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class USizeBox* InventorySizeBox;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UVerticalBox* VerticalBox;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UBorder* TitleBorder;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UHorizontalBox* TitleBox;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UTextBlock* Title;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UButton* CloseButton;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UTextBlock* CloseButtonText;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class USpacer* TopSpacer;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class USizeBox* InventorySize;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UScrollBox* ScrollBox;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	UUniformGridPanel* InventoryGridPanel;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class USizeBox* GoldSizeBox;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UCanvasPanel* GoldCanvasPanel;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UTextBlock* GoldText;
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UImage* GoldImage;
 
 
@@ -58,10 +58,15 @@ public:
 	ESlateVisibility InventoryVisable;
 	FVector2D InventoryOffset;
 	bool bIsWindowLocked;
+
 	UFUNCTION(BlueprintCallable)
 	void OnClickedCloseButton();
+	UFUNCTION(BlueprintCallable)
+	FText GetCurrencyText();
+	UFUNCTION(BlueprintCallable)
+	ESlateVisibility GetInventoryVisibility();
 
-	FString GetCurrencyText();
+
 protected:
 	void NativeConstruct() override;
 
@@ -79,5 +84,8 @@ protected:
 
 
 	void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;
+
+
+	void NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 };

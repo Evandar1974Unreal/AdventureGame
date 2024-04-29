@@ -297,11 +297,16 @@ public:
 
 	void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;
 
-	FString GetDamageText();
-	FString GetArmourText();
-	FString GetStrengthText();
-	FString GetDexterityText();
-	FString GetIntelligenceText();
+	UFUNCTION(BlueprintCallable)
+	FText GetDamageText();
+	UFUNCTION(BlueprintCallable)
+	FText GetArmourText();
+	UFUNCTION(BlueprintCallable)
+	FText GetStrengthText();
+	UFUNCTION(BlueprintCallable)
+	FText GetDexterityText();
+	UFUNCTION(BlueprintCallable)
+	FText GetIntelligenceText();
 
 
 	
@@ -322,6 +327,6 @@ protected:
 	void NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 
-	FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+
 
 };

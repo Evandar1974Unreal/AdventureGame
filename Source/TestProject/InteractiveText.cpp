@@ -11,18 +11,28 @@ UInteractiveText::UInteractiveText(const FObjectInitializer& ObjectInitializer) 
 
 }
 
-ESlateVisibility UInteractiveText::GetVisibility() const
+ESlateVisibility UInteractiveText::GetTextVisibility()
 {
 	if (InventoryManagementReference->bContainerOpen)
 	{
 		return ESlateVisibility::Hidden;
 	}
-	return Visibility;
+	return TextVisibility;
+}
+
+FText UInteractiveText::GetMessage()
+{
+	return Message;
 }
 
 void UInteractiveText::NativeConstruct()
 {
 	Super::NativeConstruct();
 	AAdventureGamePlayerController* PC = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
-	InventoryManagementReference = PC->InventoryManagementComponent;	
+	InventoryManagementReference = PC->InventoryManagementComponent;
+
+	CanvasPanel->VisibilityDelegate.BindUFunction(this, "GetTextVisibility");
+	CanvasPanel->SynchronizeProperties();
+	InteractiveText->TextDelegate.BindUFunction(this, "GetMessage");
+	InteractiveText->SynchronizeProperties();
 }

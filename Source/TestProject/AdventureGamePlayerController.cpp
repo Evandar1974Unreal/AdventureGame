@@ -21,6 +21,7 @@
 #include "Globals.h"
 #include "Blueprint/UserWidget.h"
 #include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h" 
 
 #include "MovementInterface.h"
 
@@ -73,13 +74,13 @@ void AAdventureGamePlayerController::UIGetIsShiftKeyDown_Implementation(bool& Is
 
 void AAdventureGamePlayerController::UIGetPlayerStats_Implementation(int32& Gold, int32& Damage, int32& Armour, int32& Strength, int32& Dexterity, int32& Inteligence, int32& InventorySize)
 {
-	Gold = InventoryManagementComponent->Gold;
+	Gold = InventoryManagementComponent->Curency;
 	Damage = InventoryManagementComponent->Damage;
 	Armour = InventoryManagementComponent->Armour;
 	Strength = InventoryManagementComponent->Strength;
 	Dexterity = InventoryManagementComponent->Dexterity;
 	Inteligence = InventoryManagementComponent->Intelligence;
-	InventorySize = InventoryManagementComponent->InventorySize;
+	InventorySize = InventoryManagementComponent->InventoryCapacity;
 }
 
 void AAdventureGamePlayerController::UIGetToolTipInfo_Implementation(FName ItemID, F_InventoryItem& InventoryItem)
@@ -152,7 +153,7 @@ void AAdventureGamePlayerController::UIUseInventoryItem_Implementation(int32 Slo
 	InventoryManagementComponent->Server_UseInventoryItem(Slot);
 }
 
-AAdventureGamePlayerController::AAdventureGamePlayerController()
+AAdventureGamePlayerController::AAdventureGamePlayerController(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
 	PlayerInventoryComponent = CreateDefaultSubobject<UEquipmentInventoryComponent>(TEXT("PlayerInventoryComponent"));
 	InventoryManagementComponent = CreateDefaultSubobject<UInventoryManagementComponent>(TEXT("InventoryManagementComponent"));
@@ -315,47 +316,53 @@ void AAdventureGamePlayerController::Client_GetUsableActorFocus_Implementation()
 	if (usableActor != LastUsableActor)
 	{
 		bIsNewFocus = true;
-		if (LastUsableActor->IsValidLowLevel())
+		if (LastUsableActor != nullptr)
 		{
-			IUsableActorInterface* usableActorInterface = Cast<IUsableActorInterface>(LastUsableActor);
-			usableActorInterface->EndOutlineFocus();
-			LastUsableActor = nullptr;
-			SetInteractText("");
-			HideInteractText();
+			if (UKismetSystemLibrary::DoesImplementInterface(LastUsableActor, UUsableActorInterface::StaticClass()))
+			{
+				IUsableActorInterface::Execute_EndOutlineFocus(LastUsableActor);
+				LastUsableActor = nullptr;
+				SetInteractText(FText::FromString(""));
+				HideInteractText();
+			}
 		}
 
 	}
-	if (usableActor->IsValidLowLevel())
+	if (usableActor != nullptr)
 	{
 		LastUsableActor = usableActor;
 		if (bIsNewFocus)
 		{
-			IUsableActorInterface* usableActorInterface = Cast<IUsableActorInterface>(usableActor);
-			usableActorInterface->BeginOutlineFocus();
-			bIsNewFocus = false;
-			SetInteractText(usableActorInterface->GetUseActionText());
-			ShowInteractText();
+			if (UKismetSystemLibrary::DoesImplementInterface(usableActor, UUsableActorInterface::StaticClass()))
+			{
+				IUsableActorInterface::Execute_BeginOutlineFocus(usableActor);
+				bIsNewFocus = false;
+				SetInteractText(IUsableActorInterface::Execute_GetUseActionText(usableActor));
+				ShowInteractText();
+			}
 		}
 	}
 	else
 	{
-		SetInteractText("");
+		SetInteractText(FText::FromString(""));
 		HideInteractText();
 
 	}
-	if (LastUsableActor->IsValidLowLevel())
+	if (LastUsableActor != nullptr)
 	{
-		IUsableActorInterface* usableActorInterface = Cast<IUsableActorInterface>(LastUsableActor);
-		if (!usableActorInterface->GetIsActorUsable())
+		if (UKismetSystemLibrary::DoesImplementInterface(LastUsableActor, UUsableActorInterface::StaticClass()))
 		{
-			usableActorInterface->EndOutlineFocus();
-			if (InventoryManagementComponent->CurrentContainer == LastUsableActor)
+			if (IUsableActorInterface::Execute_GetIsActorUsable(LastUsableActor))
 			{
-				InventoryManagementComponent->Server_CloseContainer();
+				IUsableActorInterface::Execute_EndOutlineFocus(LastUsableActor);
+				if (InventoryManagementComponent->CurrentContainer == LastUsableActor)
+				{
+					InventoryManagementComponent->Server_CloseContainer();
+				}
+				SetInteractText(FText::FromString(""));
+				HideInteractText();
+				return;
 			}
-			SetInteractText("");
-			HideInteractText();
-			return;
 		}
 	}
 }
@@ -365,17 +372,28 @@ void AAdventureGamePlayerController::Server_OnActorUsed_Implementation()
 	if (!HasAuthority()) { return; }
 	{
 		AActor* usableActor = GetUsableActor();
-		if (usableActor->IsValidLowLevel())
+		if (usableActor != nullptr)
 		{
-			IUsableActorInterface* usableActorInterface = Cast<IUsableActorInterface>(usableActor);
-			usableActorInterface->OnActorUsed(this);
+			if (UKismetSystemLibrary::DoesImplementInterface(usableActor, UUsableActorInterface::StaticClass()))
+			{
+				IUsableActorInterface::Execute_OnActorUsed(usableActor, this);
+			}
 		}
 	}
 }
 
 void AAdventureGamePlayerController::Server_SetThirdPerson_Implementation(bool bIsThirdPerson)
 {
-	bIsThirdPersonView = bIsThirdPerson;
+	UE_LOG(LogTemp, Warning, TEXT("Server_SetThirdPerson_Implementation"));
+	if (HasAuthority())
+	{
+		bIsThirdPersonView = bIsThirdPerson;
+		OnRep_IsThirdPerson();
+	}
+	else
+	{
+		Server_SetThirdPerson(bIsThirdPerson);
+	}
 }
 
 void AAdventureGamePlayerController::Server_StopRegenHealth_Implementation()
@@ -398,6 +416,7 @@ void AAdventureGamePlayerController::Server_RegenHealth_Implementation()
 
 void AAdventureGamePlayerController::SetPlayerViewMode(bool bIsThirdPerson)
 {
+	UE_LOG(LogTemp, Warning, TEXT("SetPlayerViewMode"));
 	if (bIsThirdPerson)
 	{
 		CharacterReference->bUseControllerRotationYaw = false;
@@ -414,16 +433,15 @@ void AAdventureGamePlayerController::SetPlayerViewMode(bool bIsThirdPerson)
 	CharacterReference->CameraBoom->TargetArmLength = 0;
 }
 
-void AAdventureGamePlayerController::SetInteractText(FString Text)
+void AAdventureGamePlayerController::SetInteractText(FText Text)
 {
 	HudReference->InteractiveText->Message = Text;
 }
 
-FString AAdventureGamePlayerController::GetActorActionText(AUsableActor* UsableActor)
+FText AAdventureGamePlayerController::GetActorActionText(AUsableActor* UsableActor)
 {
-	FString ReturnText = UsableActor->Action + " " + UsableActor->Name;
-
-	return ReturnText;
+	FText NewText = FText::FromString(FString::Printf(TEXT("%s %s"), *UsableActor->Action.ToString(), *FText::FromName(UsableActor->ActorName).ToString()));
+	return NewText;
 }
 
 void AAdventureGamePlayerController::ShowInteractText()
@@ -506,7 +524,7 @@ void AAdventureGamePlayerController::ServerLoadPlayerItems()
 				}
 			}
 		}
-		PlayerInventoryComponent->LoadInventoryItems(LocalInventoryItems, InventoryManagementComponent->InventorySize);
+		PlayerInventoryComponent->LoadInventoryItems(LocalInventoryItems, InventoryManagementComponent->InventoryCapacity);
 		return;
 	}
 	InventoryManagementComponent->Server_InitInventory();
@@ -516,12 +534,11 @@ void AAdventureGamePlayerController::OnActorUsed()
 {
 	if (!HasAuthority()) { return; }
 	AActor* LocalActor = GetUsableActor();
-	if (LocalActor->IsValidLowLevel())
+	if (LocalActor != nullptr)
 	{
-		IUsableActorInterface* LocalInterface = Cast<IUsableActorInterface>(LocalActor);
-		if (LocalInterface)
+		if (UKismetSystemLibrary::DoesImplementInterface(LocalActor, UUsableActorInterface::StaticClass()))
 		{
-			LocalInterface->OnActorUsed(this);
+			IUsableActorInterface::Execute_OnActorUsed(LocalActor, this);
 		}
 	}
 }
@@ -540,8 +557,7 @@ AActor* AAdventureGamePlayerController::GetUsableActor()
 	TraceParams->AddIgnoredActors(ActorsToIgnore);
 	GetWorld()->LineTraceSingleByChannel(HitResult, TraceStart, TraceEnd, ECC_Visibility, *TraceParams);
 	AActor* LocalActor = HitResult.GetActor();
-	IUsableActorInterface* LocalInterface = Cast<IUsableActorInterface>(LocalActor);
-	if (LocalInterface)
+	if(UKismetSystemLibrary::DoesImplementInterface(LocalActor, UUsableActorInterface::StaticClass()))	
 	{
 		return LocalActor;
 	}
@@ -554,51 +570,50 @@ void AAdventureGamePlayerController::GetUsableActorFocus()
 	if (LocalActor != LastUsableActor)
 	{
 		bIsNewFocus = true;
-		IUsableActorInterface* LocalInterface = Cast<IUsableActorInterface>(LastUsableActor);
-		if (LocalInterface)
+		if(UKismetSystemLibrary::DoesImplementInterface(LastUsableActor, UUsableActorInterface::StaticClass()))
 		{
-			LocalInterface->EndOutlineFocus();
+			IUsableActorInterface::Execute_EndOutlineFocus(LastUsableActor);
 			LastUsableActor = nullptr;
-			SetInteractText("");
+			SetInteractText(FText::FromString(""));
 			HideInteractText();
 		}
 
 	}
-	if (LocalActor->IsValidLowLevel())
+	if (LocalActor != nullptr)
 	{
 		LastUsableActor = LocalActor;
 		if (bIsNewFocus)
 		{
-			IUsableActorInterface* LocalInterface = Cast<IUsableActorInterface>(LocalActor);
-			if (LocalInterface)
+			if (UKismetSystemLibrary::DoesImplementInterface(LocalActor, UUsableActorInterface::StaticClass()))
 			{
 				bIsNewFocus = false;
-				LocalInterface->BeginOutlineFocus();
-				SetInteractText(LocalInterface->GetUseActionText());
+				IUsableActorInterface::Execute_BeginOutlineFocus(LocalActor);
+				SetInteractText(IUsableActorInterface::Execute_GetUseActionText(LocalActor));
 				ShowInteractText();
 			}
-
 		}
 	}
 	else
 	{
-		SetInteractText("");
+		SetInteractText(FText::FromString(""));
 		HideInteractText();
 	}
-	if (LastUsableActor->IsValidLowLevel())
+	if (LastUsableActor != nullptr)
 	{
-		IUsableActorInterface* LocalInterface = Cast<IUsableActorInterface>(LastUsableActor);
-		if (!LocalInterface->GetIsActorUsable())
+		if (UKismetSystemLibrary::DoesImplementInterface(LastUsableActor, UUsableActorInterface::StaticClass()))
 		{
-			LocalInterface->EndOutlineFocus();
-			if (InventoryManagementComponent->CurrentContainer == LastUsableActor)
+			if (!IUsableActorInterface::Execute_GetIsActorUsable(LastUsableActor))
 			{
-				InventoryManagementComponent->Server_CloseContainer();
+				IUsableActorInterface::Execute_EndOutlineFocus(LastUsableActor);
+				if (InventoryManagementComponent->CurrentContainer == LastUsableActor)
+				{
+					InventoryManagementComponent->Server_CloseContainer();
+				}
+				SetInteractText(FText::FromString(""));
+				HideInteractText();
 			}
-			SetInteractText("");
-			HideInteractText();
-
 		}
+
 	}
 
 }
@@ -680,12 +695,14 @@ void AAdventureGamePlayerController::Tick(float DeltaSeconds)
 
 void AAdventureGamePlayerController::OnRep_IsThirdPerson()
 {
+	UE_LOG(LogTemp, Warning, TEXT("Replicated"));
 	SetPlayerViewMode(bIsThirdPersonView);
 }
 
 void AAdventureGamePlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION_NOTIFY(AAdventureGamePlayerController, bIsThirdPersonView, COND_None, REPNOTIFY_Always);
 }
 
 void AAdventureGamePlayerController::BeginPlay()
@@ -710,7 +727,7 @@ void AAdventureGamePlayerController::SetupInputComponent()
 	if (UEnhancedInputComponent* EnhancedInputComponent = CastChecked<UEnhancedInputComponent>(InputComponent)) {
 
 		//Jumping
-		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::Jump);
+		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::Jump);
 		EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &AAdventureGamePlayerController::StopJumping);
 
 		//Moving
@@ -723,10 +740,10 @@ void AAdventureGamePlayerController::SetupInputComponent()
 		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::Look);
 
 		//View Change
-		EnhancedInputComponent->BindAction(ViewChangeAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::ViewChange);
+		EnhancedInputComponent->BindAction(ViewChangeAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::ViewChange);
 
 		//Interacting
-		EnhancedInputComponent->BindAction(UsableAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::Usable);
+		EnhancedInputComponent->BindAction(UsableAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::Usable);
 
 		//Inventory
 		EnhancedInputComponent->BindAction(OpenCloseInventoryEquipmentAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::OpenCloseInventoryEquipment);
@@ -734,26 +751,26 @@ void AAdventureGamePlayerController::SetupInputComponent()
 		EnhancedInputComponent->BindAction(OpenCloseEquipmentAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::OpenCloseEquipment);
 
 		//Inventory Management
-		EnhancedInputComponent->BindAction(SplitItemsAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::SplitItems);
+		EnhancedInputComponent->BindAction(SplitItemsAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::SplitItems);
 		EnhancedInputComponent->BindAction(SplitItemsAction, ETriggerEvent::Completed, this, &AAdventureGamePlayerController::StopSplitItems);
 
 		//Hotbar
 		EnhancedInputComponent->BindAction(HotbarSlot1Action, ETriggerEvent::Started, this, &AAdventureGamePlayerController::HotbarSlot1);
-		EnhancedInputComponent->BindAction(HotbarSlot2Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot2);
-		EnhancedInputComponent->BindAction(HotbarSlot3Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot3);
-		EnhancedInputComponent->BindAction(HotbarSlot4Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot4);
-		EnhancedInputComponent->BindAction(HotbarSlot5Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot5);
-		EnhancedInputComponent->BindAction(HotbarSlot6Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot6);
-		EnhancedInputComponent->BindAction(HotbarSlot7Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot7);
-		EnhancedInputComponent->BindAction(HotbarSlot8Action, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::HotbarSlot8);
+		EnhancedInputComponent->BindAction(HotbarSlot2Action, ETriggerEvent::Started, this, &AAdventureGamePlayerController::HotbarSlot2);
+		EnhancedInputComponent->BindAction(HotbarSlot3Action, ETriggerEvent::Started, this, &AAdventureGamePlayerController::HotbarSlot3);
+		EnhancedInputComponent->BindAction(HotbarSlot4Action, ETriggerEvent::Started, this, &AAdventureGamePlayerController::HotbarSlot4);
+		EnhancedInputComponent->BindAction(HotbarSlot5Action, ETriggerEvent::Started, this, &AAdventureGamePlayerController::HotbarSlot5);
+		EnhancedInputComponent->BindAction(HotbarSlot6Action, ETriggerEvent::Started, this, &AAdventureGamePlayerController::HotbarSlot6);
+		EnhancedInputComponent->BindAction(HotbarSlot7Action, ETriggerEvent::Started, this, &AAdventureGamePlayerController::HotbarSlot7);
+		EnhancedInputComponent->BindAction(HotbarSlot8Action, ETriggerEvent::Started, this, &AAdventureGamePlayerController::HotbarSlot8);
 
 		//RMB Steer
-		EnhancedInputComponent->BindAction(RMBSteerAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::RMBSteer);
+		EnhancedInputComponent->BindAction(RMBSteerAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::RMBSteer);
 		EnhancedInputComponent->BindAction(RMBSteerAction, ETriggerEvent::Completed, this, &AAdventureGamePlayerController::StopRMBSteer);
 
 		//Debug
-		EnhancedInputComponent->BindAction(TestActionIncreaseInventorySizeAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::IncreaseInventorySize);
-		EnhancedInputComponent->BindAction(TestActionDecreaseInventorySizeAction, ETriggerEvent::Triggered, this, &AAdventureGamePlayerController::DecreaseInventorySize);
+		EnhancedInputComponent->BindAction(TestActionIncreaseInventorySizeAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::IncreaseInventorySize);
+		EnhancedInputComponent->BindAction(TestActionDecreaseInventorySizeAction, ETriggerEvent::Started, this, &AAdventureGamePlayerController::DecreaseInventorySize);
 
 	}
 }

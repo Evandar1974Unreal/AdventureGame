@@ -22,9 +22,12 @@ protected:
 	FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 public:
-	FString GetNameText();
+	UFUNCTION(BlueprintCallable)
+	FText GetNameText();
+	UFUNCTION(BlueprintCallable)
 	float GetHealthPercent();
-	FString GetHealthText();
+	UFUNCTION(BlueprintCallable)
+	FText GetHealthText();
 
 	class AAdventureGamePlayerController* ControllerReference;
 	FVector2D DragOffset;

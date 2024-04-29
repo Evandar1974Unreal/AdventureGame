@@ -61,9 +61,9 @@ bool AWorldActor::OnActorUsed_Implementation(APlayerController* PlayerController
 	return false;
 }
 
-FString AWorldActor::GetUseActionText_Implementation()
+FText AWorldActor::GetUseActionText_Implementation()
 {
-	return FString();
+	return FText();
 }
 
 bool AWorldActor::GetIsActorUsable_Implementation()

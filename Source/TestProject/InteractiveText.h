@@ -19,25 +19,33 @@ class TESTPROJECT_API UInteractiveText : public UUserWidget
 	GENERATED_BODY()
 	UInteractiveText(const FObjectInitializer& ObjectInitializer);
 	public:
-		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText")
-		class UCanvasPanel* CanvasPanel = nullptr;
-		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText")
-		class UHorizontalBox* HorizontalBox = nullptr;
-		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText")
+		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText", meta = (BindWidget))
+		class UCanvasPanel* CanvasPanel;
+		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText", meta = (BindWidget))
+		class UHorizontalBox* HorizontalBox;
+		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText", meta = (BindWidget))
 		class UTextBlock* TextBlock1 = nullptr;
-		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText")
+		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText", meta = (BindWidget))
 		class UTextBlock* TextBlock2 = nullptr;
-		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText")
+		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText", meta = (BindWidget))
 		class UTextBlock* TextBlock3 = nullptr;
-		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText")
+		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText", meta = (BindWidget))
 		class UTextBlock* InteractiveText = nullptr;
 
-		
-		ESlateVisibility GetVisibility() const;
+		UFUNCTION(BlueprintCallable, Category = "InteractiveText")
+		ESlateVisibility GetTextVisibility();
+		UFUNCTION(BlueprintCallable, Category = "InteractiveText")
+		FText GetMessage();
 
-		FString Message;
+
+		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText")
+		FText Message;
+
+		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText")
 		class UInventoryManagementComponent* InventoryManagementReference = nullptr;
-		ESlateVisibility Visibility = ESlateVisibility::Hidden;
+
+		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InteractiveText")
+		ESlateVisibility TextVisibility = ESlateVisibility::Hidden;
 
 protected:
 	void NativeConstruct() override;

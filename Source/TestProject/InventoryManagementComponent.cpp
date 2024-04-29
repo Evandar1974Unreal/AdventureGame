@@ -188,7 +188,7 @@ void UInventoryManagementComponent::Client_CloseEquipment_Implementation()
 
 void UInventoryManagementComponent::Client_LoadInventory_Implementation()
 {
-	//LoadInventory();
+	LoadInventory();
 }
 
 void UInventoryManagementComponent::Client_ClearInventorySlotItems_Implementation()
@@ -318,8 +318,11 @@ void UInventoryManagementComponent::CloseContainerWindow()
 #pragma region Inventory
 void UInventoryManagementComponent::LoadInventory()
 {
+	UE_LOG(LogTemp, Warning, TEXT("Loading Inventory"));
+
 	InventoryUI->Inventory->InventoryGridPanel->ClearChildren();
-	CreateInventorySlots(InventorySize, InventorySlotsPerRow);
+
+	CreateInventorySlots(InventoryCapacity, InventorySlotsPerRow);
 	Server_RefeshInventorySlots();
 }
 
@@ -333,10 +336,12 @@ void UInventoryManagementComponent::CreateInventorySlots(int32 RequiredInventory
 	uint8 LocalLoopMaxCount = FMathf::Max(FMathf::Ceil(LocalInventorySize / LocalMaxRowSize) - 1, 0);
 	for (uint8 i = 0; i < LocalLoopMaxCount; i++)
 	{
-		for (uint8 j = 0; j < LocalMaxRowSize - 1; j++)
+		
+		for (uint8 j = 0; j <= LocalMaxRowSize - 1; j++)
 		{
 			AddInventorySlot(i, j, LocalSlotNumber);
 			LocalSlotNumber++;
+			UE_LOG(LogTemp, Warning, TEXT("SlotNumber: %d"), LocalSlotNumber);
 			LocalLoopCount++;
 			if (LocalLoopCount >= LocalInventorySize) { return; }
 		}
@@ -417,11 +422,17 @@ void UInventoryManagementComponent::DecreaseInventorySlots(int32 Amount)
 
 void UInventoryManagementComponent::AddInventorySlot(int32 Row, int32 Column, int32 Index)
 {
+	if(InventorySlotStyle == nullptr) 
+	{
+		UE_LOG(LogTemp, Warning, TEXT("InventorySlotStyle is nullptr"));
+		return; 
+	}
 	int32 LocalRow = Row;
 	int32 LocalColumn = Column;
 	UInventorySlot* LocalSlotReference;
 	if (InventoryUI->InventorySlots.Num() < Index)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("InventorySlots if: %d"), InventoryUI->InventorySlots.Num());
 		LocalSlotReference = InventoryUI->InventorySlots[Index];
 		LocalSlotReference->ItemInformation = F_ItemInformation();
 		UPanelSlot* slot = InventoryUI->Inventory->InventoryGridPanel->AddChild(LocalSlotReference);
@@ -430,7 +441,9 @@ void UInventoryManagementComponent::AddInventorySlot(int32 Row, int32 Column, in
 		gridSlot->SetColumn(LocalColumn);
 		return;
 	}
-	LocalSlotReference = NewObject<UInventorySlot>(this, UInventorySlot::StaticClass());
+	UE_LOG(LogTemp, Warning, TEXT("InventorySlots: %d"), InventoryUI->InventorySlots.Num());
+	
+	LocalSlotReference = NewObject<UInventorySlot>(this, InventorySlotStyle);
 	InventoryUI->InventorySlots.Add(LocalSlotReference);
 	UPanelSlot* slot = InventoryUI->Inventory->InventoryGridPanel->AddChild(LocalSlotReference);
 	UUniformGridSlot* gridSlot = Cast<UUniformGridSlot>(slot);
@@ -834,7 +847,7 @@ void UInventoryManagementComponent::HasItem(UInventoryComponent* Inventory, FNam
 
 void UInventoryManagementComponent::AddGold(int32 amount)
 {
-	Gold += amount;
+	Curency += amount;
 }
 
 void UInventoryManagementComponent::SplitItem(UInventoryComponent* Inventory, int32 Index, UInventoryComponent* ToInventory, int32 NewIndex, int32 Amount)
@@ -885,7 +898,7 @@ void UInventoryManagementComponent::IncreaseInventorySize(UInventoryComponent* I
 	IncreaseInventorySize(Inventory, Amount);
 	if (PlayerInventory != Inventory) { return; }
 	Client_IncreaseInventorySlots(Amount);
-	InventorySize = Amount + InventorySize;
+	InventoryCapacity = Amount + InventoryCapacity;
 }
 
 void UInventoryManagementComponent::DecreaseInventorySize(UInventoryComponent* Inventory, int32 Amount)
@@ -908,13 +921,13 @@ void UInventoryManagementComponent::DecreaseInventorySize(UInventoryComponent* I
 			{
 				DecreaseInventorySize(LocalInventory, LocalAmount);
 				Client_DecreaseInventorySlots(LocalAmount);
-				InventorySize = InventorySize - LocalAmount;
+				InventoryCapacity = InventoryCapacity - LocalAmount;
 				return;
 			}
 		}
 	}
 	DecreaseInventorySize(LocalInventory, LocalAmount);
-	InventorySize = InventorySize - LocalAmount;
+	InventoryCapacity = InventoryCapacity - LocalAmount;
 }
 
 bool UInventoryManagementComponent::CheckSlotsForItems(UInventoryComponent* Inventory, int32 Amount)
@@ -972,7 +985,7 @@ void UInventoryManagementComponent::OpenContainer(AActor* Container)
 	ContainerInfo.Name = Name;
 	ContainerInfo.SlotsPerRow = SlotsPerRow;
 	ContainerInfo.bIsStorageContainer = bIsStorageContainer;
-	ContainerInfo.StorageInventorySize = InventorySize;
+	ContainerInfo.StorageInventorySize = InventoryCapacity;
 	InventoryInterface->GetContainerInventory(ContainerInventory);
 	for (int32 i = 0; i < ContainerInventory->Inventory.Num(); i++)
 	{

@@ -31,5 +31,5 @@ public:
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
 	bool GetIsActorUsable();
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
-	FString GetUseActionText();
+	FText GetUseActionText();
 };

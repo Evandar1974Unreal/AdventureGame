@@ -36,33 +36,41 @@ public:
 	UPROPERTY(Meta = (BindWidget))
 	class UTextBlock* ItemCount;
 
+	class AAdventureGamePlayerController* ControllerReference;
 
-	class APlayerController* ControllerReference;
-	class UHUDInterface* HudInterfaceReference;
-
-	UPROPERTY(BlueprintReadWrite,VisibleAnywhere)
+	UPROPERTY(BlueprintReadWrite,EditAnywhere)
 	int32 Index;
-	UPROPERTY(BlueprintReadWrite,VisibleAnywhere)
+	UPROPERTY(BlueprintReadWrite,EditAnywhere)
 	class UTexture2D* BackgroundIcon;
 	bool bIsHovered;
 	bool bIsRightButtonDown;
 
-
+	UPROPERTY(BlueprintReadWrite,EditAnywhere)
 	F_ItemInformation ItemInformation;
 
+	UFUNCTION(BlueprintCallable)
 	ESlateVisibility GetBorderVisibility();
-	FString GetAmmountText();
-	FLinearColor* GetBorderColor();
+	UFUNCTION(BlueprintCallable)
+	FText GetAmmountText();
+	UFUNCTION(BlueprintCallable)
+	FLinearColor GetBorderColor();
+	UFUNCTION(BlueprintCallable)
 	ESlateVisibility GetBackgroundVisibility();
+	UFUNCTION(BlueprintCallable)
 	UUserWidget* GetToolTipWidget();
-	FSlateBrush* GetIconBrush();
+	UFUNCTION(BlueprintCallable)
+	FSlateBrush GetIconBrush();
 
 
 
 
+
+
+
+	
 
 protected:
-	void NativeConstruct() override;
+
 
 
 	void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
@@ -87,5 +95,8 @@ protected:
 
 
 	FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+
+
+	void NativeOnInitialized() override;
 
 };

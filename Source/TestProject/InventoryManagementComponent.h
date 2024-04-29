@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Globals.h"
 #include "Components/ActorComponent.h"
+#include "InventorySlot.h"
 #include "InventoryManagementComponent.generated.h"
 
 
@@ -16,44 +17,41 @@ class TESTPROJECT_API UInventoryManagementComponent : public UActorComponent
 public:
 	// Sets default values for this component's properties
 	UInventoryManagementComponent();
-	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Inventory")
-	int32 InventorySize;
-	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Inventory")
-	int32 Gold;
-	
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
 	class UInventoryLayout* InventoryUI;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
-	bool bInventoryOpen;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
-	bool bContainerOpen;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
-	bool bEquipmentOpen;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
-	uint8 InventorySlotsPerRow;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	TSubclassOf<UInventorySlot> InventorySlotStyle;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	bool bInventoryOpen = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	bool bContainerOpen = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	bool bEquipmentOpen = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	uint8 InventorySlotsPerRow =6;
+
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Game")
+	int32 InventoryCapacity = 44;
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Game")
+	int32 Curency = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game")
-	int32 InventoryCapacity;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game")
-	int32 Curency;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game")
-	bool bIsSinglePlayer;
+	bool bIsSinglePlayer = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game")
 	AActor* CurrentContainer;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game")
-	int32 Damage;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game")
-	int32 Armour;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game")
-	int32 Strength;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game")
-	int32 Dexterity;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game")
-	int32 Intelligence;
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Game")
+	int32 Damage =0;
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Game")
+	int32 Armour =0;
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Game")
+	int32 Strength =0;
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Game")
+	int32 Dexterity =0;
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Game")
+	int32 Intelligence =0;
 
-
+	
 
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

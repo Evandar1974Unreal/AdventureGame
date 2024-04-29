@@ -42,13 +42,13 @@ FReply UPlayerFrame::NativeOnMouseButtonDown(const FGeometry& InGeometry, const 
 	
 }
 
-FString UPlayerFrame::GetNameText()
+FText UPlayerFrame::GetNameText()
 {
 	if (ControllerReference->IsValidLowLevel())
 	{
-		return ControllerReference->Name.ToString().ToUpper();
+		return FText::FromString(ControllerReference->Name.ToString().ToUpper());
 	}
-	return FString(" ");
+	return FText::FromString(FString(" "));
 }
 
 float UPlayerFrame::GetHealthPercent()
@@ -60,12 +60,12 @@ float UPlayerFrame::GetHealthPercent()
 	return 1.0f;
 }
 
-FString UPlayerFrame::GetHealthText()
+FText UPlayerFrame::GetHealthText()
 {
 	if (ControllerReference->IsValidLowLevel())
 	{
-		return FString::Printf(TEXT("%d/%d"), FMath::RoundToInt(ControllerReference->Health), ControllerReference->MaxHealth);
+		return FText::FromString(FString::Printf(TEXT("%d/%d"), FMath::RoundToInt(ControllerReference->Health), ControllerReference->MaxHealth));
 	}
-	return FString(" ");
+	return FText::FromString(FString(" "));
 	
 }

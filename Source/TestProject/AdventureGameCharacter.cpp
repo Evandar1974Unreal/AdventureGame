@@ -22,6 +22,7 @@ void AAdventureGameCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	PlayerController = Cast<APlayerController>(GetController());
+	
 	PlayerController->EnableInput(PlayerController);
 }
 
@@ -60,9 +61,10 @@ void AAdventureGameCharacter::Move_Implementation(const struct FInputActionValue
 
 void AAdventureGameCharacter::Look_Implementation(const FInputActionValue& Value)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Look"));
 	// input is a Vector2D
 	FVector2D LookAxisVector = Value.Get<FVector2D>();
-
+	Look(Value);
 	if (Controller != nullptr)
 	{
 		// add yaw and pitch input to controller

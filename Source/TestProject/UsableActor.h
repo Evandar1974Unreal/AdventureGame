@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "UsableActorInterface.h"
 #include "GameFramework/Actor.h"
+#include "Globals.h"
 #include "UsableActor.generated.h"
 
 UCLASS()
@@ -21,16 +22,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
 	class UStaticMeshComponent* StaticMesh;
 
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
+	bool bIsUsable = true;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
-	bool bIsUsable;
+	FText Action;
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
+	FName ActorName;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, ReplicatedUsing = OnRep_WasUsed, Category = "UsableActor")
+	bool bWasUsed = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
-	FString Action;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
-	FString Name;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
-	bool bWasUsed;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UsableActor")
-	class USoundCue* UseSound;
+	class USoundCue* UsedSound;
 
 protected:
 	// Called when the game starts or when spawned
@@ -39,6 +40,11 @@ protected:
 public:	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
+
+	UFUNCTION()
+	void OnRep_WasUsed();
+
+	bool OnWasUsed();
 
 public:
 	void OnConstruction(const FTransform& Transform) override;
@@ -53,9 +59,12 @@ public:
 	bool GetIsActorUsable_Implementation() override;
 
 
-	FString GetUseActionText_Implementation() override;
+	FText GetUseActionText_Implementation() override;
 
 
 	bool OnActorUsed_Implementation(APlayerController* PlayerController) override;
+
+
+	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 };

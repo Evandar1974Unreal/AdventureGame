@@ -249,6 +249,25 @@ void UToolTip::NativeConstruct()
 {
 
 	Super::NativeConstruct();
+	ItemName->TextDelegate.BindUFunction(this, "GetNameText");
+	ItemName->ColorAndOpacityDelegate.BindUFunction(this, "GetBorderColour");
+	Type->TextDelegate.BindUFunction(this, "GetTypeText");
+	Damage->TextDelegate.BindUFunction(this, "GetDamageText");
+	Damage->VisibilityDelegate.BindUFunction(this, "GetDamageVisibility");
+	Armour->TextDelegate.BindUFunction(this, "GetArmourText");
+	Armour->VisibilityDelegate.BindUFunction(this, "GetArmourVisibility");
+	Strength->TextDelegate.BindUFunction(this, "GetStrengthText");
+	Strength->VisibilityDelegate.BindUFunction(this, "GetStrengthVisibility");
+	Dexterity->TextDelegate.BindUFunction(this, "GetDexterityText");
+	Dexterity->VisibilityDelegate.BindUFunction(this, "GetDexterityVisibility");
+	Intelligence->TextDelegate.BindUFunction(this, "GetIntelligenceText");
+	Intelligence->VisibilityDelegate.BindUFunction(this, "GetIntelligenceVisibility");
+	Use->TextDelegate.BindUFunction(this, "GetUseText");
+	Use->VisibilityDelegate.BindUFunction(this, "GetUseVisibility");
+	Description->TextDelegate.BindUFunction(this, "GetDescriptionText");
+	Description->VisibilityDelegate.BindUFunction(this, "GetDescriptionVisibility");
+	StackSize->TextDelegate.BindUFunction(this, "GetStackSizeText");
+	StackSize->VisibilityDelegate.BindUFunction(this, "GetStackSizeVisibility");
 
 }
 

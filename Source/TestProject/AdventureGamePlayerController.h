@@ -17,7 +17,7 @@ class TESTPROJECT_API AAdventureGamePlayerController : public APlayerController,
 	GENERATED_BODY()
 
 public:
-	AAdventureGamePlayerController();
+	AAdventureGamePlayerController(const FObjectInitializer& ObjectInitializer);
 
 	void UIClearHotbarItem_Implementation(int32 Slot) override;
 
@@ -206,6 +206,7 @@ public:
 	void OpenCloseInventory();
 	void OpenCloseEquipment();
 	void Usable();
+	UFUNCTION()
 	void ViewChange();
 	void SplitItems();
 	void StopSplitItems();
@@ -240,9 +241,11 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_RegenHealth();
 
+	UFUNCTION()
 	void SetPlayerViewMode(bool bIsThirdPerson);
-	void SetInteractText(FString Text);
-	FString GetActorActionText(class AUsableActor* UsableActor);
+	
+	void SetInteractText(FText Text);
+	FText GetActorActionText(class AUsableActor* UsableActor);
 	void ShowInteractText();
 	void HideInteractText();
 	void ServerLoadPlayerItems();
@@ -256,25 +259,33 @@ public:
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	class UItemList* ItemList;
 
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	class UInventoryManagementComponent* InventoryManagementComponent;
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	class UEquipmentInventoryComponent* PlayerInventoryComponent;
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	float BaseTurnRate;
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	float BaseLookUpRate;
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	bool bIsMouseOverUI;
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	bool bIsShiftKeyDown;
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	bool bIsMovementLocked;
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	bool bIsRightMouseButtonDown;
 
 	bool bIsNewFocus;
 	AActor* LastUsableActor;
 	float MaxUseDistance;
 
-	FName Name;
+	FName Name = "Mark";
 
 	UPROPERTY(EditAnywhere, Replicated)
-	float Health;
+	float Health = 100;
 	UPROPERTY(EditAnywhere, Replicated)
-	int32 MaxHealth;
+	int32 MaxHealth = 100;
 
 	float HealthTick;
 	int32 RegenTickCount;
@@ -284,8 +295,8 @@ public:
 
 	class UHudLayout* HudReference;
 	class AAdventureGameCharacter* CharacterReference;
-	UPROPERTY(EditAnywhere, Replicated, ReplicatedUsing = OnRep_IsThirdPerson)
-	bool bIsThirdPersonView;
+	UPROPERTY(BlueprintReadWrite, ReplicatedUsing = OnRep_IsThirdPerson)
+	bool bIsThirdPersonView = false;
 
 
 
