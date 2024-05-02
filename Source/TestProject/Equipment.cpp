@@ -130,6 +130,11 @@ FText UEquipment::GetIntelligenceText()
 
 
 
+ESlateVisibility UEquipment::GetEquipmentVisibility()
+{
+	return EquipmentVisibility;
+}
+
 void UEquipment::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -145,6 +150,8 @@ void UEquipment::NativeConstruct()
 	Dexterity->SynchronizeProperties();
 	Intelligence->TextDelegate.BindUFunction(this, "GetIntelligenceText");
 	Intelligence->SynchronizeProperties();
+	CanvasPanel->VisibilityDelegate.BindUFunction(this, "GetEquipmentVisibility");
+	CanvasPanel->SynchronizeProperties();
 
 }
 
@@ -174,7 +181,6 @@ void UEquipment::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UD
 	auto DraggedWidget = Cast<UDragWidget>(InOperation);
 	if (DraggedWidget)
 	{
-
 		FString event = *InDragDropEvent.ToText().ToString();
 		FVector2D offset = DraggedWidget->DragOffset;
 		FVector2D ssp = InDragDropEvent.GetScreenSpacePosition();

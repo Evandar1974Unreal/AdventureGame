@@ -6,7 +6,9 @@
 #include "Globals.h"
 #include "Components/ActorComponent.h"
 #include "InventorySlot.h"
+#include "ContainerSlot.h"
 #include "InventoryManagementComponent.generated.h"
+
 
 
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
@@ -22,6 +24,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
 	TSubclassOf<UInventorySlot> InventorySlotStyle;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	TSubclassOf<UContainerSlot> ContainerSlotStyle;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
 	bool bInventoryOpen = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")

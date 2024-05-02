@@ -55,7 +55,8 @@ public:
 
 	class AAdventureGamePlayerController* ControllerReference;
 
-	ESlateVisibility InventoryVisable;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory")
+	ESlateVisibility InventoryVisable = ESlateVisibility::Hidden;
 	FVector2D InventoryOffset;
 	bool bIsWindowLocked;
 

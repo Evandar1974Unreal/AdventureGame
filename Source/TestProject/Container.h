@@ -9,7 +9,7 @@
 #include "Container.generated.h"
 
 /**
- * 
+ *
  */
 UCLASS()
 class TESTPROJECT_API UContainer : public UUserWidget
@@ -20,7 +20,7 @@ class TESTPROJECT_API UContainer : public UUserWidget
 public:
 
 	UPROPERTY(Meta = (BindWidget), BlueprintReadWrite, Category = "Container")
-	class UCanvasPanel * CanvasPanel;
+	class UCanvasPanel* CanvasPanel;
 	UPROPERTY(Meta = (BindWidget), BlueprintReadWrite, Category = "Container")
 	class UBorder* OuterBorder;
 	UPROPERTY(Meta = (BindWidget), BlueprintReadWrite, Category = "Container")
@@ -50,16 +50,26 @@ public:
 	UPROPERTY(Meta = (BindWidget), BlueprintReadWrite, Category = "Container")
 	class USpacer* BottomSpacer;
 
-	ESlateVisibility ContainerVisibility;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Container")
+	ESlateVisibility ContainerVisibility = ESlateVisibility::Hidden;
 	FVector2D DragWindOffset;
-	bool bIsStorageContainer;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Container")
+	bool bIsStorageContainer = true;
 	FName ContainerName;
+
 	TArray<UContainerSlot*> ContainerSlots;
+
 	bool bIsWindowLocked;
 	class AAdventureGamePlayerController* ControllerReference;
 
+	UFUNCTION()
+	FText GetTitleText();
 
-	FString GetTileText();
+	UFUNCTION()
+	ESlateVisibility GetContainerVisibility();
+
+
 
 
 	void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;
@@ -81,7 +91,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Container")
 	void OnCloseButtonClicked();
 
-	FString GetTitleText();
 
 
 protected:

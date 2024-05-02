@@ -12,6 +12,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Net/UnrealNetwork.h"
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -86,6 +87,28 @@ ADroidCharacter::ADroidCharacter(const FObjectInitializer& ObjectInitializer) : 
 void ADroidCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ADroidCharacter, HeadMesh);
+	DOREPLIFETIME(ADroidCharacter, TorsoMesh);
+	DOREPLIFETIME(ADroidCharacter, LLowerArmMesh);
+	DOREPLIFETIME(ADroidCharacter, RLowerArmMesh);
+	DOREPLIFETIME(ADroidCharacter, LUpperArmMesh);
+	DOREPLIFETIME(ADroidCharacter, RUpperArmMesh);
+	DOREPLIFETIME(ADroidCharacter, LLowerLegMesh);
+	DOREPLIFETIME(ADroidCharacter, RLowerLegMesh);
+	DOREPLIFETIME(ADroidCharacter, LUpperLegMesh);
+	DOREPLIFETIME(ADroidCharacter, RUpperLegMesh);
+	DOREPLIFETIME(ADroidCharacter, LFootMesh);
+	DOREPLIFETIME(ADroidCharacter, RFootMesh);
+	DOREPLIFETIME(ADroidCharacter, LHandMesh);
+	DOREPLIFETIME(ADroidCharacter, RHandMesh);
+	DOREPLIFETIME(ADroidCharacter, BellyMesh);
+	DOREPLIFETIME(ADroidCharacter, PelvisMesh);
+	DOREPLIFETIME(ADroidCharacter, NeckMesh);
+	DOREPLIFETIME(ADroidCharacter, LToesMesh);
+	DOREPLIFETIME(ADroidCharacter, RToesMesh);
+	DOREPLIFETIME(ADroidCharacter, LClavicleMesh);
+	DOREPLIFETIME(ADroidCharacter, RClavicleMesh);
+
 
 }
 

@@ -257,13 +257,13 @@ void UInventoryManagementComponent::Client_ClearContainerSlotItem_Implementation
 #pragma region HUD
 void UInventoryManagementComponent::OpenInventoryWindow()
 {
-	InventoryUI->Inventory->SetVisibility(ESlateVisibility::Visible);
+	InventoryUI->Inventory->InventoryVisable = ESlateVisibility::Visible;
 	bInventoryOpen = true;
 }
 
 void UInventoryManagementComponent::CloseInventoryWindow()
 {
-	InventoryUI->Inventory->SetVisibility(ESlateVisibility::Hidden);
+	InventoryUI->Inventory->InventoryVisable = ESlateVisibility::Hidden;
 	bInventoryOpen = false;
 	uint8 byte = (uint8)E_EquipmentSlot::ES_TotalCount;
 	auto LastIndex = InventoryUI->InventorySlots.Num() - 1;
@@ -277,13 +277,13 @@ void UInventoryManagementComponent::CloseInventoryWindow()
 
 void UInventoryManagementComponent::OpenEquipmentWindow()
 {
-	InventoryUI->Equipment->SetVisibility(ESlateVisibility::Visible);
+	InventoryUI->Equipment->EquipmentVisibility = ESlateVisibility::Visible;
 	bEquipmentOpen = true;
 }
 
 void UInventoryManagementComponent::CloseEquipmentWindow()
 {
-	InventoryUI->Equipment->SetVisibility(ESlateVisibility::Hidden);
+	InventoryUI->Equipment->EquipmentVisibility = ESlateVisibility::Hidden;
 	bEquipmentOpen = false;
 	auto LastIndex = InventoryUI->InventorySlots.Num() - 1;
 	for (uint8 i = 0; i < LastIndex; i++)
@@ -296,13 +296,13 @@ void UInventoryManagementComponent::CloseEquipmentWindow()
 
 void UInventoryManagementComponent::OpenContainerWindow()
 {
-	InventoryUI->Container->SetVisibility(ESlateVisibility::Visible);
+	InventoryUI->Container->ContainerVisibility = ESlateVisibility::Visible;
 	bContainerOpen = true;
 }
 
 void UInventoryManagementComponent::CloseContainerWindow()
 {
-	InventoryUI->Container->SetVisibility(ESlateVisibility::Hidden);
+	InventoryUI->Container->ContainerVisibility = ESlateVisibility::Hidden;
 	bContainerOpen = false;
 	int32 LastIndex = InventoryUI->Container->ContainerSlots.Num() - 1;
 
@@ -336,7 +336,7 @@ void UInventoryManagementComponent::CreateInventorySlots(int32 RequiredInventory
 	uint8 LocalLoopMaxCount = FMathf::Max(FMathf::Ceil(LocalInventorySize / LocalMaxRowSize) - 1, 0);
 	for (uint8 i = 0; i < LocalLoopMaxCount; i++)
 	{
-		
+
 		for (uint8 j = 0; j <= LocalMaxRowSize - 1; j++)
 		{
 			AddInventorySlot(i, j, LocalSlotNumber);
@@ -422,10 +422,10 @@ void UInventoryManagementComponent::DecreaseInventorySlots(int32 Amount)
 
 void UInventoryManagementComponent::AddInventorySlot(int32 Row, int32 Column, int32 Index)
 {
-	if(InventorySlotStyle == nullptr) 
+	if (InventorySlotStyle == nullptr)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("InventorySlotStyle is nullptr"));
-		return; 
+		return;
 	}
 	int32 LocalRow = Row;
 	int32 LocalColumn = Column;
@@ -442,7 +442,7 @@ void UInventoryManagementComponent::AddInventorySlot(int32 Row, int32 Column, in
 		return;
 	}
 	UE_LOG(LogTemp, Warning, TEXT("InventorySlots: %d"), InventoryUI->InventorySlots.Num());
-	
+
 	LocalSlotReference = NewObject<UInventorySlot>(this, InventorySlotStyle);
 	InventoryUI->InventorySlots.Add(LocalSlotReference);
 	UPanelSlot* slot = InventoryUI->Inventory->InventoryGridPanel->AddChild(LocalSlotReference);
@@ -490,10 +490,15 @@ void UInventoryManagementComponent::LoadContainerSlots(F_ContainerInfo Container
 	{
 		CreateContainerSlots(LocalItemInformation.Num(), ContainerProperties.SlotsPerRow);
 	}
-	for (int32 i = 0; i < LocalItemInformation.Num(); i++)
+	if (LocalItemInformation.Num() > 0)
 	{
-		SetContainerSlotItem(i, LocalItemInformation[i]);
+		for (int32 i = 0; i < LocalItemInformation.Num(); i++)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Item: %s"), *LocalItemInformation[i].Name.ToString());
+			SetContainerSlotItem(i, LocalItemInformation[i]);
+		}
 	}
+	UE_LOG(LogTemp, Warning, TEXT("OpenContainerWindow"));
 	OpenContainerWindow();
 }
 
@@ -506,12 +511,14 @@ void UInventoryManagementComponent::CreateContainerSlots(int32 ContainerSize, ui
 	bool bIsStorageContainer = InventoryUI->Container->bIsStorageContainer;
 	int32 LocalSlotsPerRow = SlotsPerRow;
 	int32 LastIndex = FMathf::Max(FMathf::Ceil(LocalContainerSize / LocalSlotsPerRow) - 1, 0);
+	UE_LOG(LogTemp, Warning, TEXT("LastIndex: %d"), LastIndex);
 	for (int32 i = 0; i <= LastIndex; i++)
 	{
-		for (int32 j = 0; j < LocalSlotsPerRow - 1; j++)
+		for (int32 j = 0; j <= LocalSlotsPerRow - 1; j++)
 		{
 			AddContainerSlot(i, j, LocalLoopCount, bIsStorageContainer);
 			LocalLoopCount++;
+			UE_LOG(LogTemp, Warning, TEXT("LocalLoopCount: %d"), LocalLoopCount);
 			if (LocalLoopCount == LocalContainerSize) { break; }
 		}
 	}
@@ -528,7 +535,8 @@ void UInventoryManagementComponent::SetContainerSlotItem(int32 Index, F_ItemInfo
 	int32 LocalIndex = Index;
 	InventoryUI->Container->ContainerSlots[LocalIndex]->ItemInformation = Item;
 	if (InventoryUI->Container->bIsStorageContainer) { return; }
-	if (Item.Icon->IsValidLowLevel()) { return; }
+	UE_LOG(LogTemp, Warning, TEXT("Hiding Slot"));
+	if (Item.Icon != nullptr) { return; }
 	InventoryUI->Container->GridPanel->GetChildAt(LocalIndex)->SetVisibility(ESlateVisibility::Collapsed);
 }
 
@@ -547,8 +555,7 @@ void UInventoryManagementComponent::SetViewersContainerSlot(int32 Index, F_ItemI
 	TArray<APlayerState*> LocalViewers;
 	if (CurrentContainer->Implements<UInventoryInterface>())
 	{
-		IInventoryInterface* LocalInventoryInterface = Cast<IInventoryInterface>(CurrentContainer);
-		LocalInventoryInterface->GetPlayersViewing(LocalViewers);
+		IInventoryInterface::Execute_GetPlayersViewing(CurrentContainer, LocalViewers);
 	}
 	if (LocalViewers.Num() <= 0) { return; }
 	for (int32 i = 0; i < LocalViewers.Num(); i++)
@@ -565,10 +572,9 @@ void UInventoryManagementComponent::ClearViewersContainerSlot(int32 Index)
 {
 	int32 LocalIndex = Index;
 	TArray<APlayerState*> LocalViewers;
-	IInventoryInterface* LocalInventoryInterface;
+
 	if (!CurrentContainer->Implements<UInventoryInterface>()) { return; }
-	LocalInventoryInterface = Cast<IInventoryInterface>(CurrentContainer);
-	LocalInventoryInterface->GetPlayersViewing(LocalViewers);
+	IInventoryInterface::Execute_GetPlayersViewing(CurrentContainer, LocalViewers);
 
 	for (int32 i = 0; i < LocalViewers.Num(); i++)
 	{
@@ -578,11 +584,11 @@ void UInventoryManagementComponent::ClearViewersContainerSlot(int32 Index)
 			LocalPlayerController->InventoryManagementComponent->Client_ClearContainerSlotItem(LocalIndex);
 		}
 	}
-	if (LocalInventoryInterface->GetCanStoreItems()) { return; }
+	if (IInventoryInterface::Execute_GetCanStoreItems(CurrentContainer)) { return; }
 	UInventoryComponent* LocalInventory;
-	LocalInventoryInterface->GetContainerInventory(LocalInventory);
+	IInventoryInterface::Execute_GetContainerInventory(CurrentContainer, LocalInventory);
 	if (LocalInventory->GetInventoryItemCount() > 0) { return; }
-	LocalInventoryInterface->ContainerLooted();
+	IInventoryInterface::Execute_ContainerLooted(CurrentContainer);
 
 
 
@@ -593,16 +599,17 @@ void UInventoryManagementComponent::ClearViewersContainerSlot(int32 Index)
 void UInventoryManagementComponent::AddContainerSlot(int32 Row, int32 Column, int32 Slot, bool bIsStorage)
 {
 	bool LocalbIsStorage = bIsStorage;
-	int32 LocalRow = Row;
-	int32 LocalColumn = Column;
 	UContainerSlot* LocalSlotReference;
+	LocalSlotReference = NewObject<UContainerSlot>(this, ContainerSlotStyle);
 
-	LocalSlotReference = NewObject<UContainerSlot>(this, UContainerSlot::StaticClass());
 	UPanelSlot* slot = InventoryUI->Container->GridPanel->AddChild(LocalSlotReference);
-	UUniformGridSlot* gridSlot = Cast<UUniformGridSlot>(slot);
-	gridSlot->SetRow(LocalRow);
-	gridSlot->SetColumn(LocalColumn);
+
+	UGridSlot* gridSlot = Cast<UGridSlot>(slot);
+	gridSlot->SetRow(Row);
+	gridSlot->SetColumn(Column);
+
 	int32 LocalIndex = InventoryUI->Container->ContainerSlots.Add(LocalSlotReference);
+
 	InventoryUI->Container->ContainerSlots[LocalIndex]->bIsStorageSlot = LocalbIsStorage;
 }
 
@@ -818,7 +825,7 @@ void UInventoryManagementComponent::DropItem(UInventoryComponent* Inventory, int
 		if (bIsSinglePlayer)
 		{
 			FVector Torque = FVector(FMath::RandRange(-100, 100), FMath::RandRange(-100, 100), FMath::RandRange(-100, 100));
-			DroppedItem->WorldMesh->AddTorqueInDegrees(Torque);
+			DroppedItem->StaticMesh->AddTorqueInDegrees(Torque);
 		}
 		RemoveItem(LocalInventory, LocalIndex);
 		return;
@@ -954,44 +961,52 @@ void UInventoryManagementComponent::UseContainer(AActor* Container)
 {
 	if (Container->Implements<UInventoryInterface>())
 	{
-
-		CurrentContainer == Container ? OpenContainer(Container) : Server_CloseContainer();
+		CurrentContainer == Container ? Server_CloseContainer() : OpenContainer(Container);
 	}
 }
 
 void UInventoryManagementComponent::CloseContainer()
 {
-	TArray<APlayerState*> LocalPlayerStates;
-	IInventoryInterface* InventoryInterface = Cast<IInventoryInterface>(CurrentContainer);
-	InventoryInterface->GetPlayersViewing(LocalPlayerStates);
-	APlayerController* LocalPlayerState = Cast<APlayerController>(GetOwner());
-	LocalPlayerStates.Remove(LocalPlayerState->PlayerState);
-	CurrentContainer = nullptr;
-	ContainerInventory = nullptr;
-	Client_CloseContainer();
+	UE_LOG(LogTemp, Warning, TEXT("Close Container"))
+		TArray<APlayerState*> LocalPlayerStates;
+		IInventoryInterface::Execute_GetPlayersViewing(CurrentContainer, LocalPlayerStates);
+		AAdventureGamePlayerController* LocalPlayerController = Cast<AAdventureGamePlayerController>(GetOwner());
+		if (LocalPlayerController)
+		{
+			LocalPlayerStates.Remove(LocalPlayerController->PlayerState);
+		}
+		CurrentContainer = nullptr;
+		ContainerInventory = nullptr;
+		Client_CloseContainer();
 }
 
 void UInventoryManagementComponent::OpenContainer(AActor* Container)
 {
-	TArray<F_ItemInformation> LocalItemInformation;
-	IInventoryInterface* InventoryInterface = Cast<IInventoryInterface>(CurrentContainer);
-	if (!InventoryInterface) { return; }
-	FName Name;
-	uint8 SlotsPerRow;
-	bool bIsStorageContainer;
-	int32 LocalInventorySize;
-	InventoryInterface->GetContainerProperties(Name, SlotsPerRow, bIsStorageContainer, LocalInventorySize);
-	F_ContainerInfo ContainerInfo;
-	ContainerInfo.Name = Name;
-	ContainerInfo.SlotsPerRow = SlotsPerRow;
-	ContainerInfo.bIsStorageContainer = bIsStorageContainer;
-	ContainerInfo.StorageInventorySize = InventoryCapacity;
-	InventoryInterface->GetContainerInventory(ContainerInventory);
-	for (int32 i = 0; i < ContainerInventory->Inventory.Num(); i++)
+	UE_LOG(LogTemp, Warning, TEXT("Open Container"))
+		TArray<F_ItemInformation> LocalItemInformation;
+	if (Container->Implements<UInventoryInterface>())
 	{
-		LocalItemInformation.Add(ItemToItemInfo(ContainerInventory->Inventory[i]));
+		CurrentContainer = Container;
+		FName Name;
+		uint8 SlotsPerRow;
+		bool bIsStorageContainer;
+		int32 LocalInventorySize;
+		IInventoryInterface::Execute_GetContainerProperties(Container, Name, SlotsPerRow, bIsStorageContainer, LocalInventorySize);
+		F_ContainerInfo ContainerInfo = F_ContainerInfo();
+		ContainerInfo.Name = Name;
+		ContainerInfo.SlotsPerRow = SlotsPerRow;
+		ContainerInfo.bIsStorageContainer = bIsStorageContainer;
+		ContainerInfo.StorageInventorySize = InventoryCapacity;
+		IInventoryInterface::Execute_GetContainerInventory(Container, ContainerInventory);
+
+		for (int32 i = 0; i < ContainerInventory->Inventory.Num(); i++)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Container Inventory Item %d"), i);
+			LocalItemInformation.Add(ItemToItemInfo(ContainerInventory->Inventory[i]));
+		}
+		UE_LOG(LogTemp, Warning, TEXT("Client Open Container"))
+		Client_OpenContainer(ContainerInfo, LocalItemInformation);
 	}
-	Client_OpenContainer(ContainerInfo, LocalItemInformation);
 }
 
 void UInventoryManagementComponent::UseContainerItem(int32 Index)
@@ -1016,8 +1031,8 @@ void UInventoryManagementComponent::UseInventoryItem(int32 Index)
 {
 	int32 LocalIndex = Index;
 	F_InventoryItem LocalItem = PlayerInventory->GetInventoryItem(LocalIndex);
-	IInventoryInterface* InventoryInterface = Cast<IInventoryInterface>(CurrentContainer);
-	if (CurrentContainer->IsValidLowLevel() && InventoryInterface->GetCanStoreItems())
+	if (!CurrentContainer->Implements<UInventoryInterface>()) { return; }
+	if (CurrentContainer->IsValidLowLevel() && IInventoryInterface::Execute_GetCanStoreItems(CurrentContainer))
 	{
 		switch (LocalItem.ItemType)
 		{
@@ -1361,15 +1376,13 @@ void UInventoryManagementComponent::GetEmptyEquipmentSlotByType(E_EquipmentSlotT
 
 bool UInventoryManagementComponent::CanContainerStoreItems(UInventoryComponent* Inventory)
 {
-	IInventoryInterface* LocalInventoryInterface = Cast<IInventoryInterface>(CurrentContainer);
-
-	if (CurrentContainer->IsValidLowLevel())
+	if (CurrentContainer->Implements<UInventoryInterface>())
 	{
 		UInventoryComponent* LocalContainer;
-		LocalInventoryInterface->GetContainerInventory(LocalContainer);
+		IInventoryInterface::Execute_GetContainerInventory(CurrentContainer, LocalContainer);
 		if (LocalContainer == Inventory)
 		{
-			return LocalInventoryInterface->GetCanStoreItems();
+			return IInventoryInterface::Execute_GetCanStoreItems(CurrentContainer);
 		}
 		return true;
 	}
@@ -1403,7 +1416,7 @@ void UInventoryManagementComponent::InitializeInventoryManagerUI(UInventoryLayou
 
 void UInventoryManagementComponent::TryToAddItemToInventory(F_InventoryItem Item, UInventoryComponent* Inventory, bool& bSuccess, F_InventoryItem& OutItem)
 {
-	UInventoryComponent* LocalInventory = Inventory;
+	UInventoryComponent* LocalInventory = Cast<UInventoryComponent>(Inventory);
 	F_InventoryItem LocalItem = Item;
 	FName LocalItemID = LocalItem.ID;
 	int32 LocalAmount = LocalItem.Amount;
@@ -1559,6 +1572,7 @@ F_ItemInformation UInventoryManagementComponent::ItemToItemInfo(F_InventoryItem 
 	ItemInfo.Type = Item.ItemType;
 	ItemInfo.Icon = Item.Icon;
 	ItemInfo.Amount = Item.Amount;
+	UE_LOG(LogTemp, Warning, TEXT("ItemToItemInfo: %s"), *ItemInfo.Name.ToString());
 	return ItemInfo;
 
 }

@@ -6,7 +6,10 @@
 #include "DragItem.h"
 #include "DraggedItem.h"
 #include "HUDInterface.h"
+#include "Components/Image.h"
+#include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
+#include "AdventureGamePlayerController.h"
 #include "ToolTip.h"
 
 
@@ -22,11 +25,11 @@ FText UHotbarSlot::GetNumberText()
 
 UWidget* UHotbarSlot::GetToolTipWidget()
 {
-	if(!ItemInformation.Icon->IsValidLowLevel()){return nullptr;}
-	IHUDInterface* Interface = Cast<IHUDInterface>(GetOwningPlayer());
-	if (!Interface){return nullptr;}
+	if(ItemInformation.Icon == nullptr){return nullptr;}
+	AAdventureGamePlayerController* PlayerController = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
+	if(!PlayerController->Implements<UHUDInterface>()) {return nullptr;}
 	F_InventoryItem Item; 
-	Interface->UIGetToolTipInfo(ItemInformation.ID, Item);
+	IHUDInterface::Execute_UIGetToolTipInfo(PlayerController, ItemInformation.ID, Item); //Interface->UIGetToolTipInfo(ItemInformation.ID, Item);
 	F_ToolTipInfo ToolTipInfo;
 	ToolTipInfo.Name = Item.Name;
 	ToolTipInfo.Description = Item.Description;
@@ -46,21 +49,22 @@ UWidget* UHotbarSlot::GetToolTipWidget()
 	return Widget;
 }
 
-FSlateBrush* UHotbarSlot::GetIconBrush()
+FSlateBrush UHotbarSlot::GetIconBrush()
 {
-	UTexture2D* Image = ItemInformation.Icon->IsValidLowLevel()? ItemInformation.Icon : BackgroundIcon;
+	UTexture2D* Image = ItemInformation.Icon != nullptr ? ItemInformation.Icon : BackgroundIcon;
 	FSlateBrush* IconBrush = new FSlateBrush();
 	IconBrush->ImageSize = FVector2D(64.f, 64.f);
 	IconBrush->SetResourceObject(Image);
 	IconBrush->DrawAs = ESlateBrushDrawType::Image;
 	IconBrush->Tiling = ESlateBrushTileType::NoTile;
-	return IconBrush;
+	return *IconBrush;
 }
+
 
 void UHotbarSlot::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
 {
 	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
-	if (!ItemInformation.Icon->IsValidLowLevel()){OutOperation = nullptr; return;}
+	if (ItemInformation.Icon == nullptr){OutOperation = nullptr; return;}
 	UDraggedItem* DraggedItem = CreateWidget<UDraggedItem>(this, UDraggedItem::StaticClass());
 	DraggedItem->DraggedItemInformation = ItemInformation;
 	UDragItem* DragItem = NewObject<UDragItem>(this, UDragItem::StaticClass());
@@ -76,9 +80,9 @@ bool UHotbarSlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 	UDragItem* DragItem = Cast<UDragItem>(InOperation);
 	if (!DragItem){return false;}
-	IHUDInterface* Interface = Cast<IHUDInterface>(GetOwningPlayer());
-	if (!Interface){return false;}
-	Interface->UIMoveHotbarItem(DragItem->Index, HotbarNumber, DragItem->bIsDraggedFromInventory, DragItem->bIsDraggedFromHotbar);
+	AAdventureGamePlayerController* PlayerController = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
+	if (!PlayerController->Implements<UHUDInterface>()){return false;}
+	IHUDInterface::Execute_UIMoveHotbarItem(PlayerController, DragItem->Index, HotbarNumber, DragItem->bIsDraggedFromInventory, DragItem->bIsDraggedFromHotbar); //
 	return true;
 }
 
@@ -87,4 +91,13 @@ FReply UHotbarSlot::NativeOnMouseButtonDown(const FGeometry& InGeometry, const F
 	Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 	FEventReply ReplyResult = UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton);
 	return ReplyResult.NativeReply;
+}
+
+void UHotbarSlot::NativeConstruct()
+{
+	Super::NativeConstruct();
+	Number->TextDelegate.BindUFunction(this, "GetNumberText");
+	Number->SynchronizeProperties();
+	Icon->BrushDelegate.BindUFunction(this, "GetIconBrush");
+	Icon->SynchronizeProperties();
 }

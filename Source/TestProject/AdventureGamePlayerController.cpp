@@ -211,6 +211,7 @@ void AAdventureGamePlayerController::OpenCloseInventoryEquipment()
 
 void AAdventureGamePlayerController::OpenCloseInventory()
 {
+	UE_LOG(LogTemp, Warning, TEXT("OpenCloseInventory"))
 	if (InventoryManagementComponent->bInventoryOpen)
 	{
 		InventoryManagementComponent->Client_CloseInventory();
@@ -221,6 +222,7 @@ void AAdventureGamePlayerController::OpenCloseInventory()
 
 void AAdventureGamePlayerController::OpenCloseEquipment()
 {
+	UE_LOG(LogTemp, Warning, TEXT("OpenCloseEquipment"))
 	if (InventoryManagementComponent->bEquipmentOpen)
 	{
 		InventoryManagementComponent->Client_CloseEquipment();
@@ -315,6 +317,7 @@ void AAdventureGamePlayerController::Client_GetUsableActorFocus_Implementation()
 	AActor* usableActor = GetUsableActor();
 	if (usableActor != LastUsableActor)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Focus on New Usable Actor"));
 		bIsNewFocus = true;
 		if (LastUsableActor != nullptr)
 		{
@@ -333,11 +336,13 @@ void AAdventureGamePlayerController::Client_GetUsableActorFocus_Implementation()
 		LastUsableActor = usableActor;
 		if (bIsNewFocus)
 		{
-			if (UKismetSystemLibrary::DoesImplementInterface(usableActor, UUsableActorInterface::StaticClass()))
+			
+			if (UKismetSystemLibrary::DoesImplementInterface(LastUsableActor, UUsableActorInterface::StaticClass()))
 			{
-				IUsableActorInterface::Execute_BeginOutlineFocus(usableActor);
+				UE_LOG(LogTemp, Warning, TEXT("Begin Outline Focus"));
+				IUsableActorInterface::Execute_BeginOutlineFocus(LastUsableActor);
 				bIsNewFocus = false;
-				SetInteractText(IUsableActorInterface::Execute_GetUseActionText(usableActor));
+				SetInteractText(IUsableActorInterface::Execute_GetUseActionText(LastUsableActor));
 				ShowInteractText();
 			}
 		}
@@ -346,13 +351,12 @@ void AAdventureGamePlayerController::Client_GetUsableActorFocus_Implementation()
 	{
 		SetInteractText(FText::FromString(""));
 		HideInteractText();
-
 	}
 	if (LastUsableActor != nullptr)
 	{
 		if (UKismetSystemLibrary::DoesImplementInterface(LastUsableActor, UUsableActorInterface::StaticClass()))
 		{
-			if (IUsableActorInterface::Execute_GetIsActorUsable(LastUsableActor))
+			if (!IUsableActorInterface::Execute_GetIsActorUsable(LastUsableActor))
 			{
 				IUsableActorInterface::Execute_EndOutlineFocus(LastUsableActor);
 				if (InventoryManagementComponent->CurrentContainer == LastUsableActor)
@@ -416,7 +420,7 @@ void AAdventureGamePlayerController::Server_RegenHealth_Implementation()
 
 void AAdventureGamePlayerController::SetPlayerViewMode(bool bIsThirdPerson)
 {
-	UE_LOG(LogTemp, Warning, TEXT("SetPlayerViewMode"));
+	
 	if (bIsThirdPerson)
 	{
 		CharacterReference->bUseControllerRotationYaw = false;
@@ -435,6 +439,7 @@ void AAdventureGamePlayerController::SetPlayerViewMode(bool bIsThirdPerson)
 
 void AAdventureGamePlayerController::SetInteractText(FText Text)
 {
+	
 	HudReference->InteractiveText->Message = Text;
 }
 
@@ -446,12 +451,16 @@ FText AAdventureGamePlayerController::GetActorActionText(AUsableActor* UsableAct
 
 void AAdventureGamePlayerController::ShowInteractText()
 {
-	if (HudReference->InteractiveText->Message.IsEmpty()) { HudReference->InteractiveText->SetVisibility(ESlateVisibility::HitTestInvisible); return; }
+	if (HudReference->InteractiveText->Message.IsEmpty())
+	{
+		return;
+	}
+	HudReference->InteractiveText->TextVisibility = ESlateVisibility::SelfHitTestInvisible;
 }
 
 void AAdventureGamePlayerController::HideInteractText()
 {
-	HudReference->InteractiveText->SetVisibility(ESlateVisibility::Hidden);
+	HudReference->InteractiveText->TextVisibility = ESlateVisibility::Hidden;
 }
 
 void AAdventureGamePlayerController::ServerLoadPlayerItems()
@@ -686,11 +695,6 @@ void AAdventureGamePlayerController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (bIsMovementLocked) { return; }
-	if (IsLocalController())
-	{
-		GetWorldTimerManager().SetTimer(TickTimerHandle, this, &AAdventureGamePlayerController::Client_GetUsableActorFocus, 0.05f);
-		//PlayerInventoryComponent->DroidCharacter = CharacterReference;
-	}
 }
 
 void AAdventureGamePlayerController::OnRep_IsThirdPerson()
@@ -705,6 +709,12 @@ void AAdventureGamePlayerController::GetLifetimeReplicatedProps(TArray<FLifetime
 	DOREPLIFETIME_CONDITION_NOTIFY(AAdventureGamePlayerController, bIsThirdPersonView, COND_None, REPNOTIFY_Always);
 }
 
+void AAdventureGamePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	Super::EndPlay(EndPlayReason);
+	GetWorldTimerManager().ClearAllTimersForObject(this);
+}
+
 void AAdventureGamePlayerController::BeginPlay()
 {
 	Super::BeginPlay();
@@ -716,6 +726,8 @@ void AAdventureGamePlayerController::BeginPlay()
 	DisableInput(this);
 	InitializePlayer();
 	EnableInput(this);
+	TickTimerDelegate.BindUFunction(this, FName("Client_GetUsableActorFocus"));
+	GetWorldTimerManager().SetTimer(TickTimerHandle, TickTimerDelegate, 0.05f, true);
 
 }
 

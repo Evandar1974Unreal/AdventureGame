@@ -34,15 +34,20 @@ public:
 
 	UHotbarSlot(const FObjectInitializer& ObjectInitializer);
 
+	UPROPERTY(EditAnywhere,BlueprintReadWrite)
 	F_ItemInformation ItemInformation;
+	UPROPERTY(EditAnywhere,BlueprintReadWrite)
 	int32 HotbarNumber;
 	UPROPERTY(EditAnywhere,BlueprintReadWrite)
 	UTexture2D* BackgroundIcon;
 
-
+	UFUNCTION(BlueprintCallable)
 	FText GetNumberText();
+	UFUNCTION(BlueprintCallable)
 	UWidget* GetToolTipWidget();
-	FSlateBrush* GetIconBrush();
+	UFUNCTION(BlueprintCallable)
+	FSlateBrush GetIconBrush();
+
 
 protected:
 	void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;
@@ -52,5 +57,8 @@ protected:
 
 
 	FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+
+
+	void NativeConstruct() override;
 
 };

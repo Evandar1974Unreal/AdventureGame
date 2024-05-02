@@ -67,7 +67,7 @@ ESlateVisibility UInventorySlot::GetBackgroundVisibility()
 UUserWidget* UInventorySlot::GetToolTipWidget()
 {
 	UToolTip* Widget = CreateWidget<UToolTip>(this, UToolTip::StaticClass());
-	if (!ItemInformation.Icon->IsValidLowLevel()) return Widget;
+	if (ItemInformation.Icon == nullptr) return Widget;
 	if (ControllerReference)
 	{
 		F_InventoryItem item;

@@ -163,7 +163,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FName Name = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FString Description = "";
+	FText Description = FText::FromString("");
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_ItemType Type = E_ItemType::IT_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -171,7 +171,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_Quality Quality = E_Quality::Q_Common;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_EquipmentSlotType EquipmentSlot;
+	E_EquipmentSlotType EquipmentSlot = E_EquipmentSlotType::EST_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float Duration = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -217,7 +217,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int MaxAmmo = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FString AmmoType = "none";
+	FText AmmoType = FText::FromString("none");
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int AmmoPerShot = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -259,15 +259,15 @@ struct F_LootList
 	GENERATED_BODY()
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FName ID;
+	FName ID = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	bool bUnique;
+	bool bUnique = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 MinAmount;
+	int32 MinAmount = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 MaxAmount;
+	int32 MaxAmount = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float DropChance;
+	float DropChance = 50.0f;
 };
 
 USTRUCT(BlueprintType)
@@ -296,62 +296,62 @@ struct F_Item
 	GENERATED_BODY()
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FName ID;
+	FName ID = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Amount;
+	int32 Amount = 1;
 };
 
 USTRUCT(BlueprintType)
-struct F_InventoryItem
+struct F_InventoryItem : public FTableRowBase
 {
-	GENERATED_BODY()
+	GENERATED_USTRUCT_BODY()
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FName ID;
+	FName ID = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	class UTexture2D* Icon;
+	class UTexture2D* Icon = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FName Name;
+	FName Name = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FString Description;
+	FText Description = FText::FromString("None");
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_Quality Quality;
+	E_Quality Quality = E_Quality::Q_Common;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_ItemType ItemType;
+	E_ItemType ItemType = E_ItemType::IT_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Amount;
+	int32 Amount = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	bool bStackable;
+	bool bStackable = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 MaxStackSize;
+	int32 MaxStackSize = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	bool bIsDropable;
+	bool bIsDropable = true;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	class UStaticMesh* WordlMesh;
+	class UStaticMesh* WorldMesh = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Health;
+	int32 Health = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Duration;
+	float Duration = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	class AWeaponActor* Weapon;
+	class AWeaponActor* Weapon = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	class UStaticMesh* EquipmentMesh;
+	class UStaticMesh* EquipmentMesh = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_EquipmentType EquipmentType;
+	E_EquipmentType EquipmentType = E_EquipmentType::ET_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_EquipmentSlot EquipmentSlot;
+	E_EquipmentSlot EquipmentSlot = E_EquipmentSlot::ES_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_EquipmentSlotType EquipmentSlotType;
+	E_EquipmentSlotType EquipmentSlotType = E_EquipmentSlotType::EST_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Damage;
+	float Damage = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	float Armor;
+	float Armor = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Strength;
+	int32 Strength = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Dexterity;
+	int32 Dexterity = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Intelligence;
+	int32 Intelligence = 0;
 
 
 };
@@ -438,13 +438,13 @@ struct F_ContainerInfo
 	GENERATED_BODY()
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	FName Name;
+	FName Name = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	uint8 SlotsPerRow;
+	uint8 SlotsPerRow = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	bool bIsStorageContainer;
+	bool bIsStorageContainer = true;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 StorageInventorySize;
+	int32 StorageInventorySize = 0;
 };
 
 USTRUCT(BlueprintType)

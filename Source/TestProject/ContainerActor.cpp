@@ -64,7 +64,7 @@ void AContainerActor::GetContainerProperties_Implementation(FName& Name, uint8& 
 {
 	Name = ActorName;
 	SlotsPerRow = ContainerSlotsPerRow;
-	bIsStorageContainer = bIsStorageContainer;
+	bIsStorageContainer = bCanStoreItems;
 	InventorySize = ContainerInventorySize;
 }
 

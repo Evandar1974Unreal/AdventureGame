@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Globals.h"
 #include "UsableActor.h"
+#include "ItemList.h"
 #include "GameFramework/Actor.h"
 #include "WorldActor.generated.h"
 
@@ -25,28 +26,26 @@ public:
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
 
-	FString ID;
-	int32 Amount;
-	bool bStartWithPhysicsEnabled;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "WorldActor")
+	FName ID = "None";
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "WorldActor")
+	int32 Amount =1;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "WorldActor")
+	bool bStartWithPhysicsEnabled = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "WorldActor")
 	F_InventoryItem InventoryItem;
-	UPROPERTY(Replicated, ReplicatedUsing = OnRep_WorldMesh)
-	class UStaticMeshComponent* WorldMesh;
-	bool bIsSinglePlayer;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, ReplicatedUsing = OnRep_WorldMesh, Category = "WorldActor")
+	class UStaticMesh* WorldMesh = nullptr;
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "WorldActor")
+	bool bIsSinglePlayer = false;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "WorldActor")
+	class UStaticMesh* nullMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "WorldActor")
+	UDataTable* ItemList;
 
 public:
-	bool BeginOutlineFocus_Implementation() override;
-
-
-	bool EndOutlineFocus_Implementation() override;
-
-
-	bool GetIsActorUsable_Implementation() override;
-
-
-	FText GetUseActionText_Implementation() override;
-
-
 	bool OnActorUsed_Implementation(APlayerController* PlayerController) override;
 
 
@@ -56,7 +55,7 @@ public:
 
 	void UpdateItemAmount();
 
-	void Server_InitiallizeItemDate();
+	void Server_InitiallizeItemData();
 	UFUNCTION()
 	void OnRep_WorldMesh();
 

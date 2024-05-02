@@ -197,7 +197,7 @@ FText UToolTip::GetDescriptionText()
 {
 	if (ItemToolTipInfo.Description.IsEmpty()) { return FText::FromString(""); }
 
-	return FText::FromString("'" + ItemToolTipInfo.Description + "'");
+	return FText::FromString("'" + ItemToolTipInfo.Description.ToString() + "'");
 }
 
 enum ESlateVisibility UToolTip::GetDescriptionVisibility()

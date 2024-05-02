@@ -6,7 +6,12 @@
 #include "DraggedItem.h"
 #include "DragItem.h"
 #include "Globals.h"
+#include "AdventureGamePlayerController.h"
 #include "Engine/Texture2D.h"
+#include "Components/Image.h"
+#include "Components/TextBlock.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanel.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "ToolTip.h"
 UContainerSlot::UContainerSlot(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
@@ -16,7 +21,7 @@ UContainerSlot::UContainerSlot(const FObjectInitializer& ObjectInitializer) : Su
 
 ESlateVisibility UContainerSlot::GetBorderVisibility()
 {
-	return ItemInformation.Icon->IsValidLowLevel() ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Hidden;
+	return ItemInformation.Icon != nullptr ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Hidden;
 
 }
 
@@ -25,7 +30,7 @@ FString UContainerSlot::GetAmmountText()
 	return ItemInformation.Amount <= 1 || ItemInformation.Type == E_ItemType::IT_Curency ? FString() : FString::FromInt(ItemInformation.Amount);
 }
 
-FLinearColor* UContainerSlot::GetBorderColor()
+FLinearColor UContainerSlot::GetBorderColor()
 {
 	FLinearColor* Color = new FLinearColor();
 	F_QualityColours* LocalQuality = new F_QualityColours();
@@ -53,7 +58,7 @@ FLinearColor* UContainerSlot::GetBorderColor()
 		Color = &LocalQuality->Common;
 		break;
 	}
-	return Color;
+	return *Color;
 }
 
 ESlateVisibility UContainerSlot::GetNameVisibility()
@@ -61,23 +66,21 @@ ESlateVisibility UContainerSlot::GetNameVisibility()
 	return bIsStorageSlot? ESlateVisibility::Collapsed : ESlateVisibility::Visible;
 }
 
-FString UContainerSlot::GetNameText()
+FText UContainerSlot::GetNameText()
 {
 	FName name = ItemInformation.Name;
 	FString amount = FString::FromInt(ItemInformation.Amount);
-	return ItemInformation.Type == E_ItemType::IT_Curency ? name.ToString() : name.ToString() + " x" + amount;
+	return FText::FromString(ItemInformation.Type == E_ItemType::IT_Curency ? name.ToString() : name.ToString() + " x" + amount);
 }
 
 UToolTip* UContainerSlot::GetToolTipWidget()
 {
 	UToolTip* Widget = CreateWidget<UToolTip>(this, UToolTip::StaticClass());
-	if(!ItemInformation.Icon->IsValidLowLevel()) return Widget;
-
-	IHUDInterface* HUDInterface = Cast<IHUDInterface>(ControllerReference);
-	if (HUDInterface)
+	if(ItemInformation.Icon == nullptr) return Widget;
+	if (ControllerReference->Implements<UHUDInterface>())
 	{
 		F_InventoryItem item;
-		HUDInterface->UIGetToolTipInfo(ItemInformation.ID,item);
+		IHUDInterface::Execute_UIGetToolTipInfo(ControllerReference, ItemInformation.ID, item);
 		F_ToolTipInfo* Info = new F_ToolTipInfo();
 		Info->Name = item.Name;
 		Info->Description = item.Description;
@@ -101,26 +104,39 @@ UToolTip* UContainerSlot::GetToolTipWidget()
 	return Widget;
 }
 
-FSlateBrush* UContainerSlot::GetIconBrush()
+FSlateBrush UContainerSlot::GetIconBrush()
 {
 	FSlateBrush* Brush = new FSlateBrush();
-	UTexture2D* texture = ItemInformation.Icon->IsValidLowLevel() ? ItemInformation.Icon : BackgroundIcon;
+	UTexture2D* texture = ItemInformation.Icon != nullptr ? ItemInformation.Icon : BackgroundIcon;
 	Brush->SetResourceObject(texture);
 	Brush->ImageSize = FVector2D(64, 64);
 	Brush->DrawAs = ESlateBrushDrawType::Image;
-	return Brush;
+	return *Brush;
 }
 
 void UContainerSlot::NativeConstruct()
 {
 	Super::NativeConstruct();
-	ControllerReference = GetOwningPlayer();
+	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
+	Icon->BrushDelegate.BindUFunction(this, FName("GetIconBrush"));
+	Icon->SynchronizeProperties();
+	ItemBorder->BrushColorDelegate.BindUFunction(this, FName("GetBorderColor"));
+	ItemBorder->VisibilityDelegate.BindUFunction(this, FName("GetBorderVisibility"));
+	ItemBorder->SynchronizeProperties();
+	ItemCount->TextDelegate.BindUFunction(this, FName("GetAmountText"));
+	ItemCount->SynchronizeProperties();
+	NameBox->VisibilityDelegate.BindUFunction(this, FName("GetNameVisibility"));
+	NameBox->SynchronizeProperties();
+	NameText->TextDelegate.BindUFunction(this, FName("GetNameText"));
+	NameText->ColorAndOpacityDelegate.BindUFunction(this, FName("GetBorderColor"));
+	NameText->SynchronizeProperties();
+
 }
 
 void UContainerSlot::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
-	bIsHovered = ItemInformation.Icon->IsValidLowLevel();
+	bIsHovered = ItemInformation.Icon != nullptr;
 }
 
 void UContainerSlot::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
@@ -138,9 +154,9 @@ void UContainerSlot::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		bIsRightButtonDown = false;
 		bIsHovered = false;
 		IHUDInterface* HUDInterface = Cast<IHUDInterface>(ControllerReference);
-		if (HUDInterface)
+		if (ControllerReference->Implements<UHUDInterface>())
 		{
-			HUDInterface->UIUseContainerItem(Index);
+			IHUDInterface::Execute_UIUseContainerItem(ControllerReference, Index);
 		}
 
 	}
@@ -219,6 +235,6 @@ FReply UContainerSlot::NativeOnMouseButtonUp(const FGeometry& InGeometry, const 
 FReply UContainerSlot::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseMove(InGeometry, InMouseEvent);
-	bIsHovered = ItemInformation.Icon->IsValidLowLevel() ? true : false;
+	bIsHovered = ItemInformation.Icon != nullptr ? true : false;
 	return FReply::Unhandled();
 }

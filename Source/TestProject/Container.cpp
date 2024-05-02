@@ -4,6 +4,8 @@
 #include "DraggedItem.h"
 #include "DragItem.h"
 #include "DragWidget.h"
+#include "Components/TextBlock.h"
+#include "Components/CanvasPanel.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Components/Button.h"
 #include "AdventureGamePlayerController.h"
@@ -16,9 +18,14 @@ UContainer::UContainer(const FObjectInitializer& ObjectInitializer) : Super(Obje
 	
 }
 
-FString UContainer::GetTileText()
+FText UContainer::GetTitleText()
 {
-	return ContainerName.ToString().ToUpper();
+	return FText::FromString(ContainerName.ToString().ToUpper());
+}
+
+ESlateVisibility UContainer::GetContainerVisibility()
+{
+	return ContainerVisibility;
 }
 
 void UContainer::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
@@ -66,6 +73,10 @@ void UContainer::NativeConstruct()
 	Super::NativeConstruct();
 	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
 	CloseButton->OnClicked.AddDynamic(this, &UContainer::OnCloseButtonClicked);
+	Title->TextDelegate.BindUFunction(this, "GetTitleText");
+	Title->SynchronizeProperties();
+	CanvasPanel->VisibilityDelegate.BindUFunction(this, "GetContainerVisibility");
+	CanvasPanel->SynchronizeProperties();
 }
 
 bool UContainer::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
@@ -86,14 +97,6 @@ void UContainer::OnCloseButtonClicked()
 		IHUDInterface::Execute_UICloseContainer(ControllerReference);
 	}
 }
-
-FString UContainer::GetTitleText()
-{
-	FString TitleText = "";
-	return TitleText;
-}
-
-
 
 void UContainer::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {

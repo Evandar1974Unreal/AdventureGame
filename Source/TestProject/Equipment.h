@@ -280,7 +280,8 @@ public:
 	
 	class AAdventureGamePlayerController* ControllerReference;
 	class UHUDInterface* HUDInterfaceReference;
-	ESlateVisibility EquipmentVisibility = ESlateVisibility::Visible;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Equipment")
+	ESlateVisibility EquipmentVisibility = ESlateVisibility::Hidden;
 	bool bIsWindowLocked;
 
 	UFUNCTION(BlueprintCallable)
@@ -309,7 +310,8 @@ public:
 	FText GetIntelligenceText();
 
 
-	
+	UFUNCTION(BlueprintCallable)
+	ESlateVisibility GetEquipmentVisibility();
 
 
 

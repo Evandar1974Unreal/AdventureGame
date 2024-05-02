@@ -48,7 +48,7 @@ public:
 	class UTextBlock* NameText;
 
 
-	class APlayerController* ControllerReference;
+	class AAdventureGamePlayerController* ControllerReference;
 	int32 Index;
 	bool bIsStorageSlot;
 	bool bIsHovered;
@@ -58,14 +58,20 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	class UTexture2D* BackgroundIcon;
-
+	UFUNCTION(BlueprintCallable)
 	ESlateVisibility GetBorderVisibility();
+	UFUNCTION(BlueprintCallable)
 	FString GetAmmountText();
-	FLinearColor* GetBorderColor();
+	UFUNCTION(BlueprintCallable)
+	FLinearColor GetBorderColor();
+	UFUNCTION(BlueprintCallable)
 	ESlateVisibility GetNameVisibility();
-	FString GetNameText();
+	UFUNCTION(BlueprintCallable)
+	FText GetNameText();
+	UFUNCTION(BlueprintCallable)
 	class UToolTip* GetToolTipWidget();
-	FSlateBrush* GetIconBrush();
+	UFUNCTION(BlueprintCallable)
+	FSlateBrush GetIconBrush();
 
 
 

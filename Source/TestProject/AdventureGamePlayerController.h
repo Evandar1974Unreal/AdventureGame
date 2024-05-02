@@ -205,6 +205,7 @@ public:
 	void OpenCloseInventoryEquipment();
 	void OpenCloseInventory();
 	void OpenCloseEquipment();
+	UFUNCTION()
 	void Usable();
 	UFUNCTION()
 	void ViewChange();
@@ -243,7 +244,7 @@ public:
 
 	UFUNCTION()
 	void SetPlayerViewMode(bool bIsThirdPerson);
-	
+	UFUNCTION()
 	void SetInteractText(FText Text);
 	FText GetActorActionText(class AUsableActor* UsableActor);
 	void ShowInteractText();
@@ -277,8 +278,12 @@ public:
 	bool bIsRightMouseButtonDown;
 
 	bool bIsNewFocus;
-	AActor* LastUsableActor;
-	float MaxUseDistance;
+
+	UPROPERTY(Replicated, BlueprintReadWrite, EditAnywhere, Category = "UI")
+	AActor* LastUsableActor = nullptr;
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
+	float MaxUseDistance = 200;
 
 	FName Name = "Mark";
 
@@ -310,9 +315,14 @@ public:
 
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
+
+	void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
 protected:
 
 	FTimerHandle RegenHealthTimerHandle;
+
 	FTimerHandle TickTimerHandle;
+	FTimerDelegate TickTimerDelegate;
 
 };

@@ -61,16 +61,16 @@ void AAdventureGameCharacter::Move_Implementation(const struct FInputActionValue
 
 void AAdventureGameCharacter::Look_Implementation(const FInputActionValue& Value)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Look"));
+
 	// input is a Vector2D
 	FVector2D LookAxisVector = Value.Get<FVector2D>();
 	Look(Value);
-	if (Controller != nullptr)
-	{
+	//if (Controller != nullptr)
+	//{
 		// add yaw and pitch input to controller
-		AddControllerYawInput(LookAxisVector.X);
-		AddControllerPitchInput(LookAxisVector.Y);
-	}
+		//AddControllerYawInput(LookAxisVector.X);
+		//AddControllerPitchInput(LookAxisVector.Y*-1.0f);
+	//}
 }
 
 void AAdventureGameCharacter::Jump_Implementation()
@@ -90,7 +90,7 @@ void AAdventureGameCharacter::SetupPlayerInputComponent(UInputComponent* PlayerI
 
 void AAdventureGameCharacter::Move(const FInputActionValue& Value)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Move"));
+
 	// input is a Vector2D
 	FVector2D MovementVector = Value.Get<FVector2D>();
 	InputAxisForward(MovementVector.Y);
@@ -99,10 +99,10 @@ void AAdventureGameCharacter::Move(const FInputActionValue& Value)
 
 void AAdventureGameCharacter::Look(const FInputActionValue& Value)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Look"));
+
 	FVector2D LookAxisVector = Value.Get<FVector2D>();
 	TurnAtRate(LookAxisVector.X);
-	LookUpAtRate(LookAxisVector.Y);
+	LookUpAtRate(LookAxisVector.Y * -1.0f);
 }
 
 void AAdventureGameCharacter::InputAxisForward(float Value)
