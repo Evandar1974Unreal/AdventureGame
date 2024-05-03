@@ -107,6 +107,23 @@ FSlateBrush UInventorySlot::GetIconBrush()
 
 
 
+FReply UInventorySlot::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+	UE_LOG(LogTemp, Warning, TEXT("Mouse Button Down"));
+	if (InMouseEvent.IsMouseButtonDown(EKeys::RightMouseButton))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Right Mouse Button Down"));
+	}
+	if (InMouseEvent.IsMouseButtonDown(EKeys::LeftMouseButton))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Left Mouse Button Down"));
+	}
+	bIsRightButtonDown = InMouseEvent.IsMouseButtonDown(EKeys::RightMouseButton);
+	FEventReply ReplyResult = UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton);
+	return bIsRightButtonDown ? FReply::Handled() : ReplyResult.NativeReply;
+}
+
 void UInventorySlot::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
@@ -140,11 +157,18 @@ void UInventorySlot::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 void UInventorySlot::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Drag Detected"));
+
 	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
-	if (!ItemInformation.Icon->IsValidLowLevel()) { OutOperation = nullptr; return; }
-	UDraggedItem* DraggedItem = CreateWidget<UDraggedItem>(this, UDraggedItem::StaticClass());
+	if (ItemInformation.Icon == nullptr) { OutOperation = nullptr; return; }
+
+	UE_LOG(LogTemp, Warning, TEXT("Dragging Item : %s"), *ItemInformation.Name.ToString());
+	UDraggedItem* DraggedItem = CreateWidget<UDraggedItem>(this, DragWidgetStyle);
 	DraggedItem->DraggedItemInformation = ItemInformation;
-	UDragItem* Operation = NewObject<UDragItem>(this, UDragItem::StaticClass());
+
+	UDragItem* Operation = NewObject<UDragItem>();
+	
+	Operation->Payload = this;
 	Operation->DefaultDragVisual = DraggedItem;
 	Operation->DraggedItemInformation = ItemInformation;
 	Operation->Index = Index;
@@ -193,13 +217,6 @@ bool UInventorySlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEv
 	return false;
 }
 
-FReply UInventorySlot::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
-{
-	Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
-	bIsRightButtonDown = InMouseEvent.IsMouseButtonDown(EKeys::RightMouseButton);
-	FEventReply ReplyResult = UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton);
-	return bIsRightButtonDown ? FReply::Handled() : ReplyResult.NativeReply;
-}
 
 FReply UInventorySlot::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
@@ -220,7 +237,6 @@ void UInventorySlot::NativeOnInitialized()
 	Super::NativeOnInitialized();
 	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
 	Icon->BrushDelegate.BindUFunction(this, "GetIconBrush");
-	Icon->OnMouseButtonDownEvent.BindUFunction(this, "NativeOnMouseButtonDown");
 	Icon->SynchronizeProperties();
 	ItemCount->TextDelegate.BindUFunction(this, "GetAmmountText");
 	ItemCount->SynchronizeProperties();

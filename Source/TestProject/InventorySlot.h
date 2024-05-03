@@ -5,7 +5,16 @@
 #include "CoreMinimal.h"
 #include "Globals.h"
 #include "Blueprint/UserWidget.h"
+#include "AdventureGamePlayerController.h"
+#include "ToolTip.h"
+#include "Components/CanvasPanel.h"
+#include "Components/SizeBox.h"
+#include "Input/Reply.h"
+#include "DraggedItem.h"
 #include "InventorySlot.generated.h"
+
+
+
 
 /**
  * 
@@ -28,8 +37,6 @@ public:
 	UPROPERTY(BlueprintReadWrite, Meta = (BindWidget))
 	class UBorder* BorderSlot;
 	UPROPERTY(BlueprintReadWrite, Meta = (BindWidget))
-	class UButton* Button;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Meta = (BindWidget))
 	class UImage* Icon;
 	UPROPERTY(BlueprintReadWrite, Meta = (BindWidget))
 	class UBorder* ItemBorder;
@@ -62,15 +69,13 @@ public:
 	FSlateBrush GetIconBrush();
 
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	TSubclassOf<UDraggedItem> DragWidgetStyle;
 
-
-
-
-
-	
+	FReply NativeOnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 
 protected:
-
+	
 
 
 	void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
@@ -87,13 +92,8 @@ protected:
 
 	bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
-
-	FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
-
-
 	FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
-
-
+	
 	FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 

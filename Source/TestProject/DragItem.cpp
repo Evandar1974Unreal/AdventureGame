@@ -3,3 +3,7 @@
 
 #include "DragItem.h"
 
+UDragItem::UDragItem(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
+{
+
+}

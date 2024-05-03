@@ -32,6 +32,7 @@ void UContainer::NativeOnDragDetected(const FGeometry& InGeometry, const FPointe
 {
 	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
 	DragWindOffset = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
+
 	UDragWidget* DragOperation = NewObject<UDragWidget>();
 	DragOperation->WidgetToDrag = this;
 	DragOperation->DragOffset = DragWindOffset;

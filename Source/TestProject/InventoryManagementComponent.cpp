@@ -1120,6 +1120,7 @@ void UInventoryManagementComponent::UseEquipmentItem(int32 Index, F_InventoryIte
 
 void UInventoryManagementComponent::UseConsumableItem(int32 Index, F_InventoryItem InventoryItem)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Use Consumable Item"));
 	int32 LocalIndex = Index;
 	F_InventoryItem LocalItem = InventoryItem;
 	int32 LocalHealth = LocalItem.Health;

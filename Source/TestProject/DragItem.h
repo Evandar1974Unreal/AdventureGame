@@ -15,9 +15,10 @@ class TESTPROJECT_API UDragItem : public UDragDropOperation
 {
 	GENERATED_BODY()
 public:
-	F_ItemInformation DraggedItemInformation;
-	int32 Index;
-	bool bIsDraggedFromInventory;
-	bool bIsDraggedFromContainer;
-	bool bIsDraggedFromHotbar;
+	UDragItem(const FObjectInitializer& ObjectInitializer);
+	F_ItemInformation DraggedItemInformation = F_ItemInformation();
+	int32 Index = 0;
+	bool bIsDraggedFromInventory = false;
+	bool bIsDraggedFromContainer = false;
+	bool bIsDraggedFromHotbar = false;
 };

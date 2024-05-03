@@ -2,6 +2,13 @@
 
 
 #include "DraggedItem.h"
+#include "Components/Border.h"
+#include "Components/TextBlock.h"
+
+UDraggedItem::UDraggedItem(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
+{
+
+}
 
 FText UDraggedItem::GetAmountText()
 {
@@ -37,5 +44,17 @@ FLinearColor UDraggedItem::GetBorderColor()
 
 	}
 	return LocalColour;
+
+}
+
+
+
+void UDraggedItem::NativeConstruct()
+{
+	Super::NativeConstruct();
+	//Border->BrushColorDelegate.BindUFunction(this, "GetBorderColor");
+	//Border->SynchronizeProperties();
+	//AmountText->TextDelegate.BindUFunction(this, "GetAmountText");
+	//AmountText->SynchronizeProperties();
 
 }
