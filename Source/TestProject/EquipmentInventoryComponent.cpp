@@ -56,7 +56,7 @@ void UEquipmentInventoryComponent::GetEmptyInventorySpace(int32& Index, bool& Su
 	{
 		if (!Inventory[i].Icon)
 		{
-			if (i >= byte - 1)
+			if (i >= byte)
 			{
 				LocalIndex = i;
 				bLocalSuccess = true;

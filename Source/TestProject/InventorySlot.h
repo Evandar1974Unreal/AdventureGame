@@ -29,7 +29,7 @@ public:
 	class UBorder* BorderSlot;
 	UPROPERTY(BlueprintReadWrite, Meta = (BindWidget))
 	class UButton* Button;
-	UPROPERTY(BlueprintReadWrite, Meta = (BindWidget))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Meta = (BindWidget))
 	class UImage* Icon;
 	UPROPERTY(BlueprintReadWrite, Meta = (BindWidget))
 	class UBorder* ItemBorder;

@@ -134,6 +134,7 @@ bool AWorldActor::OnActorUsed_Implementation(APlayerController* PlayerController
 			Controller->InventoryManagementComponent->TryToAddItemToInventory(InventoryItem, Controller->PlayerInventoryComponent, bAdded, InventoryItem);
 			if (bAdded)
 			{
+				UE_LOG(LogTemp, Warning, TEXT("Item added to inventory"));
 				Destroy();
 			}
 			return Super::OnActorUsed_Implementation(PlayerController);

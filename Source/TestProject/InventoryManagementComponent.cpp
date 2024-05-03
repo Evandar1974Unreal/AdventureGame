@@ -363,6 +363,7 @@ void UInventoryManagementComponent::ClearInventorySlotItems()
 
 void UInventoryManagementComponent::SetInventorySlotItem(int32 Index, F_ItemInformation Item)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Setting Item: %s"), *Item.Name.ToString());
 	InventoryUI->InventorySlots[Index]->ItemInformation = Item;
 }
 
@@ -1416,7 +1417,53 @@ void UInventoryManagementComponent::InitializeInventoryManagerUI(UInventoryLayou
 
 void UInventoryManagementComponent::TryToAddItemToInventory(F_InventoryItem Item, UInventoryComponent* Inventory, bool& bSuccess, F_InventoryItem& OutItem)
 {
-	UInventoryComponent* LocalInventory = Cast<UInventoryComponent>(Inventory);
+	if (Cast<UEquipmentInventoryComponent>(Inventory))
+	{
+		UEquipmentInventoryComponent* LocalInventory = Cast<UEquipmentInventoryComponent>(Inventory);
+		F_InventoryItem LocalItem = Item;
+		FName LocalItemID = LocalItem.ID;
+		int32 LocalAmount = LocalItem.Amount;
+		bool LocalSuccess = false;
+		F_InventoryItem LocalOutItem = F_InventoryItem();
+		if (LocalItem.ItemType == E_ItemType::IT_Curency)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Adding Gold"));
+			AddGold(LocalAmount);
+			LocalSuccess = true;
+			bSuccess = LocalSuccess;
+			OutItem = LocalOutItem;
+			return;
+		}
+		if (LocalItem.bStackable)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Stackable Item"));
+			LocalAmount = FindAndAddAmountToStacks(LocalInventory, LocalItemID, LocalAmount);
+			if (LocalAmount == 0)
+			{
+				LocalSuccess = true;
+				bSuccess = LocalSuccess;
+				OutItem = LocalOutItem;
+				return;
+			}
+			LocalItem = SetItemAmount(LocalItem, LocalAmount);
+		}
+		int32 Index = 0;
+		bool Success = false;
+		LocalInventory->GetEmptyInventorySpace(Index, Success);
+		if (Success)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Adding Item to index %d"), Index);
+			AddItem(LocalInventory, LocalItem, Index);
+			LocalSuccess = true;
+			bSuccess = LocalSuccess;
+			OutItem = LocalOutItem;
+			return;
+		}
+		bSuccess = false;
+		OutItem = LocalItem;
+		return;
+	}
+	UInventoryComponent* LocalInventory = Inventory;
 	F_InventoryItem LocalItem = Item;
 	FName LocalItemID = LocalItem.ID;
 	int32 LocalAmount = LocalItem.Amount;
@@ -1424,6 +1471,7 @@ void UInventoryManagementComponent::TryToAddItemToInventory(F_InventoryItem Item
 	F_InventoryItem LocalOutItem = F_InventoryItem();
 	if (LocalItem.ItemType == E_ItemType::IT_Curency)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Adding Gold"));
 		AddGold(LocalAmount);
 		LocalSuccess = true;
 		bSuccess = LocalSuccess;
@@ -1432,6 +1480,7 @@ void UInventoryManagementComponent::TryToAddItemToInventory(F_InventoryItem Item
 	}
 	if (LocalItem.bStackable)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Stackable Item"));
 		LocalAmount = FindAndAddAmountToStacks(LocalInventory, LocalItemID, LocalAmount);
 		if (LocalAmount == 0)
 		{
@@ -1447,6 +1496,7 @@ void UInventoryManagementComponent::TryToAddItemToInventory(F_InventoryItem Item
 	LocalInventory->GetEmptyInventorySpace(Index, Success);
 	if (Success)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Adding Item to index %d"), Index);
 		AddItem(LocalInventory, LocalItem, Index);
 		LocalSuccess = true;
 		bSuccess = LocalSuccess;

@@ -61,7 +61,7 @@ FLinearColor UInventorySlot::GetBorderColor()
 
 ESlateVisibility UInventorySlot::GetBackgroundVisibility()
 {
-	return Index >= uint8(E_EquipmentSlot::ES_TotalCount) ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden;
+	return Index >= uint8(E_EquipmentSlot::ES_TotalCount) ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Hidden;
 }
 
 UUserWidget* UInventorySlot::GetToolTipWidget()
@@ -97,8 +97,8 @@ UUserWidget* UInventorySlot::GetToolTipWidget()
 
 FSlateBrush UInventorySlot::GetIconBrush()
 {
-	FSlateBrush Brush;
-	UTexture2D* texture = ItemInformation.Icon == nullptr ? ItemInformation.Icon : BackgroundIcon;
+	FSlateBrush Brush = FSlateBrush();
+	UTexture2D* texture = ItemInformation.Icon != nullptr ? ItemInformation.Icon : BackgroundIcon;
 	Brush.SetResourceObject(texture);
 	Brush.ImageSize = FVector2D(64, 64);
 	Brush.DrawAs = ESlateBrushDrawType::Image;
@@ -111,6 +111,7 @@ void UInventorySlot::NativeOnMouseEnter(const FGeometry& InGeometry, const FPoin
 {
 	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
 	bIsHovered = ItemInformation.Icon == nullptr;
+	UE_LOG(LogTemp, Warning, TEXT("Item Name : %s"), *ItemInformation.Name.ToString());
 
 }
 
@@ -219,6 +220,7 @@ void UInventorySlot::NativeOnInitialized()
 	Super::NativeOnInitialized();
 	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
 	Icon->BrushDelegate.BindUFunction(this, "GetIconBrush");
+	Icon->OnMouseButtonDownEvent.BindUFunction(this, "NativeOnMouseButtonDown");
 	Icon->SynchronizeProperties();
 	ItemCount->TextDelegate.BindUFunction(this, "GetAmmountText");
 	ItemCount->SynchronizeProperties();
