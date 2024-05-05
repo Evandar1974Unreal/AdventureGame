@@ -24,6 +24,7 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "InventoryLayout.h"
 #include "MathUtil.h"
+#include "Net/UnrealNetwork.h"
 
 // Sets default values for this component's properties
 UInventoryManagementComponent::UInventoryManagementComponent()
@@ -31,7 +32,7 @@ UInventoryManagementComponent::UInventoryManagementComponent()
 	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
 	// off to improve performance if you don't need them.
 	PrimaryComponentTick.bCanEverTick = true;
-	PlayerInventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("PlayerInventory"));
+	PlayerInventory = CreateDefaultSubobject<UEquipmentInventoryComponent>(TEXT("PlayerInventory"));
 	ContainerInventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("ContainerInventory"));
 	// ...
 }
@@ -40,6 +41,7 @@ UInventoryManagementComponent::UInventoryManagementComponent()
 void UInventoryManagementComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(UInventoryManagementComponent, InventoryCapacity);
 
 }
 
@@ -333,17 +335,19 @@ void UInventoryManagementComponent::CreateInventorySlots(int32 RequiredInventory
 	uint8 LocalMaxRowSize = SlotsPerRow;
 	uint8 LocalSlotNumber = (uint8)E_EquipmentSlot::ES_TotalCount;
 	uint8 LocalLoopCount = 0;
-	uint8 LocalLoopMaxCount = FMathf::Max(FMathf::Ceil(LocalInventorySize / LocalMaxRowSize) - 1, 0);
-	for (uint8 i = 0; i < LocalLoopMaxCount; i++)
+	UE_LOG(LogTemp,Warning, TEXT("%f"), (LocalInventorySize / LocalMaxRowSize));
+	uint8 LocalLoopMaxCount = FMathf::Max(FMathf::Ceil((float)LocalInventorySize / (float)LocalMaxRowSize), 0);
+	UE_LOG(LogTemp, Warning, TEXT("Adding %d Inventory Slots to Existing Equipment Slots %d on %d rows"), LocalInventorySize,LocalSlotNumber,LocalLoopMaxCount);
+	for (uint8 i = 0; i <= LocalLoopMaxCount-1; i++)
 	{
 
 		for (uint8 j = 0; j <= LocalMaxRowSize - 1; j++)
 		{
 			AddInventorySlot(i, j, LocalSlotNumber);
+			UE_LOG(LogTemp, Warning, TEXT("SlotNumber: %d LoopCount %d"), LocalSlotNumber, LocalLoopCount);
 			LocalSlotNumber++;
-			UE_LOG(LogTemp, Warning, TEXT("SlotNumber: %d"), LocalSlotNumber);
 			LocalLoopCount++;
-			if (LocalLoopCount >= LocalInventorySize) { return; }
+			if (LocalLoopCount == LocalInventorySize) { break; }
 		}
 	}
 }
@@ -445,6 +449,7 @@ void UInventoryManagementComponent::AddInventorySlot(int32 Row, int32 Column, in
 	UE_LOG(LogTemp, Warning, TEXT("InventorySlots: %d"), InventoryUI->InventorySlots.Num());
 
 	LocalSlotReference = NewObject<UInventorySlot>(this, InventorySlotStyle);
+	LocalSlotReference->Index = Index;
 	InventoryUI->InventorySlots.Add(LocalSlotReference);
 	UPanelSlot* slot = InventoryUI->Inventory->InventoryGridPanel->AddChild(LocalSlotReference);
 	UUniformGridSlot* gridSlot = Cast<UUniformGridSlot>(slot);
@@ -590,11 +595,6 @@ void UInventoryManagementComponent::ClearViewersContainerSlot(int32 Index)
 	IInventoryInterface::Execute_GetContainerInventory(CurrentContainer, LocalInventory);
 	if (LocalInventory->GetInventoryItemCount() > 0) { return; }
 	IInventoryInterface::Execute_ContainerLooted(CurrentContainer);
-
-
-
-
-
 }
 
 void UInventoryManagementComponent::AddContainerSlot(int32 Row, int32 Column, int32 Slot, bool bIsStorage)
@@ -766,6 +766,7 @@ void UInventoryManagementComponent::RemoveFromItemAmount(F_InventoryItem Item, i
 #pragma region Inventory
 void UInventoryManagementComponent::AddItem(UInventoryComponent* Inventory, F_InventoryItem Item, int32 Index)
 {
+	UE_LOG(LogTemp, Warning, TEXT("AddItem"));
 	int32 LocalIndex = Index;
 	Inventory->SetInventoryItem(LocalIndex, Item);
 	F_ItemInformation ItemInformation = ItemToItemInfo(Item);
@@ -784,6 +785,7 @@ void UInventoryManagementComponent::RemoveItem(UInventoryComponent* Inventory, i
 	if (PlayerInventory == Inventory)
 	{
 		Client_ClearInventorySlot(LocalIndex);
+		return;
 	}
 	ClearViewersContainerSlot(LocalIndex);
 }
@@ -800,15 +802,37 @@ void UInventoryManagementComponent::MoveItem(UInventoryComponent* Inventory, int
 	int32 LocalIndex = Index;
 	UInventoryComponent* LocalNewInventory = NewInventory;
 	int32 LocalNewIndex = NewIndex;
-	if (CanContainerStoreItems(LocalNewInventory))
-	{
-		LocalItem = LocalInventory->GetInventoryItem(LocalIndex);
-	}
+	if (!CanContainerStoreItems(LocalNewInventory)) { return; }
+
+	LocalItem = LocalInventory->GetInventoryItem(LocalIndex);
+
 	if (LocalItem.ItemType == E_ItemType::IT_Curency)
 	{
 		AddGold(LocalItem.Amount);
-
+		RemoveItem(LocalInventory, LocalIndex);
 	}
+
+	F_InventoryItem LocalNewInventoryItem = LocalNewInventory->GetInventoryItem(LocalNewIndex);
+	if (!ItemIsValid(LocalNewInventoryItem))
+	{
+		AddItem(LocalNewInventory, LocalItem, LocalNewIndex);
+		RemoveItem(LocalInventory, LocalIndex);
+		return;
+	}
+	F_InventoryItem LocalSwapItem = LocalNewInventoryItem;
+	if (ItemIsSame(LocalItem, LocalSwapItem) && ItemIsStackable(LocalSwapItem) && ItemFreeStackSpace(LocalSwapItem) > 0)
+	{
+		int32 AmountRemaining = AddItemToStack(LocalNewInventory, LocalNewIndex, ItemAmount(LocalItem));
+		if (AmountRemaining > 0)
+		{
+			F_InventoryItem LocalItemRemaining = SetItemAmount(LocalItem, AmountRemaining);
+			AddItem(LocalInventory, LocalItemRemaining, LocalIndex);
+			return;
+		}
+		RemoveItem(LocalInventory, LocalIndex);
+		return;
+	}
+
 }
 
 void UInventoryManagementComponent::DropItem(UInventoryComponent* Inventory, int32 Index)
@@ -970,15 +994,15 @@ void UInventoryManagementComponent::CloseContainer()
 {
 	UE_LOG(LogTemp, Warning, TEXT("Close Container"))
 		TArray<APlayerState*> LocalPlayerStates;
-		IInventoryInterface::Execute_GetPlayersViewing(CurrentContainer, LocalPlayerStates);
-		AAdventureGamePlayerController* LocalPlayerController = Cast<AAdventureGamePlayerController>(GetOwner());
-		if (LocalPlayerController)
-		{
-			LocalPlayerStates.Remove(LocalPlayerController->PlayerState);
-		}
-		CurrentContainer = nullptr;
-		ContainerInventory = nullptr;
-		Client_CloseContainer();
+	IInventoryInterface::Execute_GetPlayersViewing(CurrentContainer, LocalPlayerStates);
+	AAdventureGamePlayerController* LocalPlayerController = Cast<AAdventureGamePlayerController>(GetOwner());
+	if (LocalPlayerController)
+	{
+		LocalPlayerStates.Remove(LocalPlayerController->PlayerState);
+	}
+	CurrentContainer = nullptr;
+	ContainerInventory = nullptr;
+	Client_CloseContainer();
 }
 
 void UInventoryManagementComponent::OpenContainer(AActor* Container)
@@ -1006,7 +1030,7 @@ void UInventoryManagementComponent::OpenContainer(AActor* Container)
 			LocalItemInformation.Add(ItemToItemInfo(ContainerInventory->Inventory[i]));
 		}
 		UE_LOG(LogTemp, Warning, TEXT("Client Open Container"))
-		Client_OpenContainer(ContainerInfo, LocalItemInformation);
+			Client_OpenContainer(ContainerInfo, LocalItemInformation);
 	}
 }
 
@@ -1141,6 +1165,7 @@ void UInventoryManagementComponent::UseConsumableItem(int32 Index, F_InventoryIt
 #pragma region Equipment
 void UInventoryManagementComponent::EquipItem(UInventoryComponent* Inventory, int32 Index, UInventoryComponent* ToInventory, int32 NewIndex)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Equip Item"));
 	if (Inventory == ToInventory && Index == NewIndex) { return; }
 	UInventoryComponent* LocalFromInventory = Inventory;
 	int32 LocalFromIndex = Index;
@@ -1378,6 +1403,7 @@ void UInventoryManagementComponent::GetEmptyEquipmentSlotByType(E_EquipmentSlotT
 
 bool UInventoryManagementComponent::CanContainerStoreItems(UInventoryComponent* Inventory)
 {
+	if (CurrentContainer == nullptr) { return true; }
 	if (CurrentContainer->Implements<UInventoryInterface>())
 	{
 		UInventoryComponent* LocalContainer;
@@ -1408,7 +1434,7 @@ void UInventoryManagementComponent::RandomizeDropLocation(FTransform& OutLocatio
 
 void UInventoryManagementComponent::InitialzeInventoryManager(UEquipmentInventoryComponent* CurrentPlayerInventory)
 {
-	PlayerInventory = Cast<UInventoryComponent>(CurrentPlayerInventory);
+	PlayerInventory = CurrentPlayerInventory;
 }
 
 void UInventoryManagementComponent::InitializeInventoryManagerUI(UInventoryLayout* InventoryLayout)

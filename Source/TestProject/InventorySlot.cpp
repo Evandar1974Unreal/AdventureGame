@@ -178,6 +178,7 @@ void UInventorySlot::NativeOnDragDetected(const FGeometry& InGeometry, const FPo
 
 bool UInventorySlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Drop Detected"));
 	if(ControllerReference == nullptr) { return false; }
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 	UDragItem* Operation = Cast<UDragItem>(InOperation);
@@ -185,8 +186,10 @@ bool UInventorySlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEv
 	int32 localDragedSlotIndex = Operation->Index;
 	if (Operation->bIsDraggedFromInventory)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Dragged From Inventory slot %d to slot %d"), localDragedSlotIndex, Index);
 		if (localDragedSlotIndex < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
+			UE_LOG(LogTemp, Warning, TEXT("Dragged to Inventory Slot"));
 			IHUDInterface::Execute_UIUnequipInventoryItem(ControllerReference, localDragedSlotIndex, Index);
 			return true;
 		}
@@ -207,6 +210,7 @@ bool UInventorySlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEv
 	}
 	if (Operation->bIsDraggedFromContainer)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Dragged From Container"));
 		if (Index < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
 			IHUDInterface::Execute_UIEquipFromContainer(ControllerReference, localDragedSlotIndex, Index);

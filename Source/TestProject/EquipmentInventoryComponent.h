@@ -42,4 +42,11 @@ public:
 	void UpdateWeaponMeshes(class AWeaponActor* Weapon, class UStaticMesh* EquipmentMesh);
 
 		
+public:
+	
+	void Server_InitInventory_Implementation(int32 InventorySize) override;
+
+
+	bool Server_InitInventory_Validate(int32 InventorySize) override;
+
 };

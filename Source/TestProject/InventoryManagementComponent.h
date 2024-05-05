@@ -39,10 +39,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
 	bool bEquipmentOpen = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
-	uint8 InventorySlotsPerRow =6;
+	uint8 InventorySlotsPerRow = 6;
 
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Game")
-	int32 InventoryCapacity = 44;
+	int32 InventoryCapacity =0;
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Game")
 	int32 Curency = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Game")
@@ -69,7 +69,7 @@ protected:
 	// Called when the game starts
 	virtual void BeginPlay() override;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Components")
-	class UInventoryComponent* PlayerInventory;
+	class UEquipmentInventoryComponent* PlayerInventory;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Components")
 	class UInventoryComponent* ContainerInventory;
 

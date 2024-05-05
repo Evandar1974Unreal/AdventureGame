@@ -38,10 +38,11 @@ void UEquipmentInventoryComponent::TickComponent(float DeltaTime, ELevelTick Tic
 
 bool UEquipmentInventoryComponent::InitInventory(int32 InventorySize)
 {
+	UE_LOG(LogTemp, Warning, TEXT("InitEquipmentInventory"));
 	Inventory.Empty();
 	uint8 byte = (uint8)E_EquipmentSlot::ES_TotalCount;
 	UE_LOG(LogTemp, Warning, TEXT("byte: %d"), byte);
-	for (int32 i = 0; i < InventorySize + byte - 1; i++)
+	for (int32 i = 0; i < InventorySize + byte; i++)
 	{
 		Inventory.Add(F_InventoryItem());
 	}
@@ -56,6 +57,7 @@ void UEquipmentInventoryComponent::GetEmptyInventorySpace(int32& Index, bool& Su
 	{
 		if (!Inventory[i].Icon)
 		{
+			UE_LOG(LogTemp, Warning, TEXT("Empty slot found at index: %d"), i);
 			if (i >= byte)
 			{
 				LocalIndex = i;
@@ -203,5 +205,15 @@ void UEquipmentInventoryComponent::UpdateWeaponMeshes(AWeaponActor* Weapon, USta
 
 	}
 
+}
+
+bool UEquipmentInventoryComponent::Server_InitInventory_Validate(int32 InventorySize)
+{
+	return true;
+}
+
+void UEquipmentInventoryComponent::Server_InitInventory_Implementation(int32 InventorySize)
+{
+	InitInventory(InventorySize);
 }
 
