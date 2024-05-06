@@ -485,6 +485,7 @@ void UInventoryManagementComponent::RefreshInventorySlots()
 #pragma region Container
 void UInventoryManagementComponent::LoadContainerSlots(F_ContainerInfo ContainerProperties, const TArray<F_ItemInformation> ItemInformation)
 {
+	UE_LOG(LogTemp, Warning, TEXT("LoadContainerSlots"));
 	TArray<F_ItemInformation> LocalItemInformation = ItemInformation;
 	InventoryUI->Container->ContainerName = ContainerProperties.Name;
 	InventoryUI->Container->bIsStorageContainer = ContainerProperties.bIsStorageContainer;
@@ -567,7 +568,7 @@ void UInventoryManagementComponent::SetViewersContainerSlot(int32 Index, F_ItemI
 	for (int32 i = 0; i < LocalViewers.Num(); i++)
 	{
 		AAdventureGamePlayerController* LocalPlayerController = Cast<AAdventureGamePlayerController>(LocalViewers[i]->GetOwner());
-		if (LocalPlayerController->IsValidLowLevel())
+		if (LocalPlayerController != nullptr)
 		{
 			LocalPlayerController->InventoryManagementComponent->Client_SetContainerSlotItem(LocalIndex, LocalItem);
 		}
@@ -602,7 +603,8 @@ void UInventoryManagementComponent::AddContainerSlot(int32 Row, int32 Column, in
 	bool LocalbIsStorage = bIsStorage;
 	UContainerSlot* LocalSlotReference;
 	LocalSlotReference = NewObject<UContainerSlot>(this, ContainerSlotStyle);
-
+	//UE_LOG(LogTemp, Warning, TEXT("Slot: %d"), Slot);
+	LocalSlotReference->Index = Slot;
 	UPanelSlot* slot = InventoryUI->Container->GridPanel->AddChild(LocalSlotReference);
 
 	UGridSlot* gridSlot = Cast<UGridSlot>(slot);
@@ -766,27 +768,37 @@ void UInventoryManagementComponent::RemoveFromItemAmount(F_InventoryItem Item, i
 #pragma region Inventory
 void UInventoryManagementComponent::AddItem(UInventoryComponent* Inventory, F_InventoryItem Item, int32 Index)
 {
-	UE_LOG(LogTemp, Warning, TEXT("AddItem"));
+	
+	//UE_LOG(LogTemp, Warning, TEXT("AddItem"));
 	int32 LocalIndex = Index;
-	Inventory->SetInventoryItem(LocalIndex, Item);
-	F_ItemInformation ItemInformation = ItemToItemInfo(Item);
 	if (PlayerInventory == Inventory)
 	{
+		//UE_LOG(LogTemp, Warning, TEXT("AddItem PlayerInventory"));
+		PlayerInventory->SetInventoryItem(LocalIndex, Item);
+		F_ItemInformation ItemInformation = ItemToItemInfo(Item);
 		Client_SetInventorySlotItem(LocalIndex, ItemInformation);
 		return;
 	}
-	SetViewersContainerSlot(LocalIndex, ItemInformation);
+	else
+	{
+		//UE_LOG(LogTemp, Warning, TEXT("AddItem OtherInventory"));
+		Inventory->SetInventoryItem(LocalIndex, Item);
+		F_ItemInformation ItemInformation = ItemToItemInfo(Item);
+		SetViewersContainerSlot(LocalIndex, ItemInformation);
+	}
 }
 
 void UInventoryManagementComponent::RemoveItem(UInventoryComponent* Inventory, int32 Index)
 {
-	int32 LocalIndex = Index;
-	Inventory->SetInventoryItem(LocalIndex, F_InventoryItem());
+	//UE_LOG(LogTemp, Warning, TEXT("RemoveItem %d"),Index);
+	int32 LocalIndex = Index;	
 	if (PlayerInventory == Inventory)
 	{
+		PlayerInventory->SetInventoryItem(LocalIndex, F_InventoryItem());
 		Client_ClearInventorySlot(LocalIndex);
 		return;
 	}
+	Inventory->SetInventoryItem(LocalIndex, F_InventoryItem());
 	ClearViewersContainerSlot(LocalIndex);
 }
 
@@ -1176,29 +1188,37 @@ void UInventoryManagementComponent::EquipItem(UInventoryComponent* Inventory, in
 	F_InventoryItem LocalSwapInventoryItem;
 	if (LocalItem.ItemType == E_ItemType::IT_Equipment)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Item is Equipment"));
 		if (GetEquipmentTypeBySlot(LocalToIndex) == LocalSlotType)
 		{
+			UE_LOG(LogTemp, Warning, TEXT("Equipment Slot Matches"));
 			LocalSwapInventoryItem = LocalToInventory->GetInventoryItem(LocalToIndex);
 			if (ItemIsValid(LocalSwapInventoryItem))
 			{
+				UE_LOG(LogTemp, Warning, TEXT("Swap Item is Valid"));
 				if (CanContainerStoreItems(LocalFromInventory))
 				{
+					UE_LOG(LogTemp, Warning, TEXT("Container Can Store Items"));
 					AddItem(LocalToInventory, LocalItem, LocalToIndex);
 					AddItem(LocalFromInventory, LocalSwapInventoryItem, LocalFromIndex);
 					UpdateEquipedStats();
 					return;
 				}
 			}
+			UE_LOG(LogTemp, Warning, TEXT("Item Invallid"));
 			AddItem(LocalToInventory, LocalItem, LocalToIndex);
 			RemoveItem(LocalFromInventory, LocalFromIndex);
 			UpdateEquipedStats();
 			return;
 		}
+		UE_LOG(LogTemp, Warning, TEXT("Equipment Slot Does Not Match"));
 	}
+	UE_LOG(LogTemp, Warning, TEXT("Item is Not Equipment"));
 }
 
 void UInventoryManagementComponent::UnequipItem(UInventoryComponent* Inventory, int32 Index, UInventoryComponent* ToInventory, int32 NewIndex)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Unequip Item"));
 	if (Inventory == ToInventory && Index == NewIndex) { return; }
 	UInventoryComponent* LocalFromInventory = Inventory;
 	int32 LocalFromIndex = Index;
@@ -1209,6 +1229,7 @@ void UInventoryManagementComponent::UnequipItem(UInventoryComponent* Inventory, 
 	F_InventoryItem LocalSwapInventoryItem = LocalToInventory->GetInventoryItem(LocalToIndex);
 	if (ItemIsValid(LocalSwapInventoryItem))
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Swap Item is Valid"));
 		if (CanContainerStoreItems(LocalToInventory))
 		{
 			if (LocalSwapInventoryItem.ItemType == E_ItemType::IT_Equipment)
@@ -1232,6 +1253,7 @@ void UInventoryManagementComponent::UnequipItem(UInventoryComponent* Inventory, 
 	UEquipmentInventoryComponent* LocalEquipmentInventory = Cast<UEquipmentInventoryComponent>(LocalToInventory);
 	if (LocalEquipmentInventory)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("Equipment Inventory Valid"));
 		if (LocalToIndex < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
 			if (GetEquipmentTypeBySlot(LocalToIndex) == LocalSlotType)
@@ -1244,7 +1266,23 @@ void UInventoryManagementComponent::UnequipItem(UInventoryComponent* Inventory, 
 			UE_LOG(LogTemp, Warning, TEXT("Item is not equipable in that slot"));
 			return;
 		}
+		UE_LOG(LogTemp, Warning, TEXT("Moving item to Inventory Slot"));
+		AddItem(LocalToInventory, LocalItem, LocalToIndex);
+		RemoveItem(LocalFromInventory, LocalFromIndex);
+		UpdateEquipedStats();
+		return;
 	}
+	UInventoryComponent* LocalInventory = Cast<UInventoryComponent>(LocalToInventory);
+	if (LocalInventory)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Inventory Valid"));
+			AddItem(LocalToInventory, LocalItem, LocalToIndex);
+			RemoveItem(LocalFromInventory, LocalFromIndex);
+			UpdateEquipedStats();
+			return;
+
+	}
+	UE_LOG(LogTemp, Warning, TEXT("Inventory Slot Invalid"));
 }
 
 void UInventoryManagementComponent::UpdateEquipedStats()
@@ -1598,7 +1636,7 @@ void UInventoryManagementComponent::CheckInventoryForItemAmount(UInventoryCompon
 
 bool UInventoryManagementComponent::ItemIsValid(F_InventoryItem Item)
 {
-	return Item.Icon->IsValidLowLevel();
+	return Item.Icon != nullptr;
 }
 
 E_ItemType UInventoryManagementComponent::ItemType(F_InventoryItem Item)

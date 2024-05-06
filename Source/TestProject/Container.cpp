@@ -82,6 +82,7 @@ void UContainer::NativeConstruct()
 
 bool UContainer::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Container Drop"));
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 	UDragItem* DraggedItem = Cast<UDragItem>(InOperation);
 	if (DraggedItem)

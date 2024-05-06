@@ -154,6 +154,52 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "InventoryEquipment")
 	class AWeaponActor* MainHandWeaponReference;
 
+	UFUNCTION(Reliable, Server)
+	void Server_SetHeadMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetTorsoMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetLLowerArmMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetRLowerArmMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetLUpperArmMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetRUpperArmMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetLHandMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetRHandMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetLLowerLegMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetRLowerLegMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetLUpperLegMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetRUpperLegMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetLFootMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetRFootMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetPelvisMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetBellyMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetNeckMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetLClavicleMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetRClavicleMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetLToesMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetRToesMesh(class UStaticMesh* NewMesh);
+	UFUNCTION(Reliable, Server)
+	void Server_SetMainHandMesh(class USkeletalMesh* NewMesh);
+
+
 
 	UFUNCTION()
 	void OnRep_HeadMesh();

@@ -195,6 +195,7 @@ bool UInventorySlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEv
 		}
 		if (Index < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
+			UE_LOG(LogTemp, Warning, TEXT("Dragged to Equipment Slot"));
 			IHUDInterface::Execute_UIEquipInventoryItem(ControllerReference, localDragedSlotIndex, Index);
 			return true;
 		}

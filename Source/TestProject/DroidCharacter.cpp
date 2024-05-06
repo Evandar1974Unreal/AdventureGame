@@ -108,10 +108,119 @@ void ADroidCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ADroidCharacter, RToesMesh);
 	DOREPLIFETIME(ADroidCharacter, LClavicleMesh);
 	DOREPLIFETIME(ADroidCharacter, RClavicleMesh);
+}
 
+
+void ADroidCharacter::Server_SetHeadMesh_Implementation(class UStaticMesh* NewMesh)
+{
+	HeadMesh = NewMesh;
+	OnRep_HeadMesh();
+}
+
+void ADroidCharacter::Server_SetTorsoMesh_Implementation(class UStaticMesh* NewMesh)
+{
 
 }
 
+void ADroidCharacter::Server_SetLLowerArmMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetRLowerArmMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetLUpperArmMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetRUpperArmMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetLHandMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetRHandMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetLLowerLegMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetRLowerLegMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetLUpperLegMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetRUpperLegMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetLFootMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetRFootMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetPelvisMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetBellyMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetNeckMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetLClavicleMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetRClavicleMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetLToesMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetRToesMesh_Implementation(class UStaticMesh* NewMesh)
+{
+
+}
+
+void ADroidCharacter::Server_SetMainHandMesh_Implementation(class USkeletalMesh* NewMesh)
+{
+
+}
 
 void ADroidCharacter::OnRep_HeadMesh()
 {

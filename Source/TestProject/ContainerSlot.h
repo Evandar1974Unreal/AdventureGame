@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Globals.h"
 #include "Blueprint/UserWidget.h"
+#include "DraggedItem.h"
 #include "ContainerSlot.generated.h"
 
 /**
@@ -29,8 +30,6 @@ public:
 	UPROPERTY(Meta = (BindWidget))
 	class UBorder* Border;
 	UPROPERTY(Meta = (BindWidget))
-	class UButton* Button;
-	UPROPERTY(Meta = (BindWidget))
 	class UImage* Icon;
 	UPROPERTY(Meta = (BindWidget))
 	class USizeBox* ItemSizeBox;
@@ -47,6 +46,8 @@ public:
 	UPROPERTY(Meta = (BindWidget))
 	class UTextBlock* NameText;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	TSubclassOf<UDraggedItem> DragWidgetStyle;
 
 	class AAdventureGamePlayerController* ControllerReference;
 	int32 Index;

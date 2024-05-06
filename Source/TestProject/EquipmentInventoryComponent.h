@@ -44,6 +44,8 @@ public:
 		
 public:
 	
+
+	
 	void Server_InitInventory_Implementation(int32 InventorySize) override;
 
 

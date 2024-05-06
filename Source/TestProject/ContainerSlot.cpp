@@ -75,6 +75,7 @@ FText UContainerSlot::GetNameText()
 
 UToolTip* UContainerSlot::GetToolTipWidget()
 {
+	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
 	UToolTip* Widget = CreateWidget<UToolTip>(this, UToolTip::StaticClass());
 	if(ItemInformation.Icon == nullptr) return Widget;
 	if (ControllerReference->Implements<UHUDInterface>())
@@ -152,8 +153,7 @@ void UContainerSlot::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	if (bIsRightButtonDown)
 	{
 		bIsRightButtonDown = false;
-		bIsHovered = false;
-		IHUDInterface* HUDInterface = Cast<IHUDInterface>(ControllerReference);
+		bIsHovered = false;		
 		if (ControllerReference->Implements<UHUDInterface>())
 		{
 			IHUDInterface::Execute_UIUseContainerItem(ControllerReference, Index);
@@ -164,15 +164,18 @@ void UContainerSlot::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 
 void UContainerSlot::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
 {
+
 	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
-	if (!ItemInformation.Icon->IsValidLowLevel()) { OutOperation = nullptr; return; }
-	UDraggedItem* DraggedItem = CreateWidget<UDraggedItem>(this, UDraggedItem::StaticClass());
+	if (ItemInformation.Icon == nullptr) { OutOperation = nullptr; return; }
+	UDraggedItem* DraggedItem = CreateWidget<UDraggedItem>(this, DragWidgetStyle);
 	DraggedItem->DraggedItemInformation = ItemInformation;
-	UDragItem* Operation = NewObject<UDragItem>(this, UDragItem::StaticClass());
+
+	UDragItem* Operation = NewObject<UDragItem>();
+	Operation->Payload = this;
 	Operation->DefaultDragVisual = DraggedItem;
 	Operation->DraggedItemInformation = ItemInformation;
 	Operation->Index = Index;
-	Operation->bIsDraggedFromInventory = true;
+	Operation->bIsDraggedFromContainer = true;
 	OutOperation = Operation;
 }
 
@@ -182,36 +185,38 @@ bool UContainerSlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEv
 	UDragItem* Operation = Cast<UDragItem>(InOperation);
 	if (Operation == nullptr) { return false; }
 	int32 localDragedSlotIndex = Operation->Index;
-	IHUDInterface* Interface = Cast<IHUDInterface>(ControllerReference);
+	
+	ControllerReference = Cast<AAdventureGamePlayerController>(GetWorld()->GetFirstPlayerController());
+	if (ControllerReference == nullptr) { UE_LOG(LogTemp, Warning, TEXT("Null Controller")); return false; }
+	if (!ControllerReference->Implements<UHUDInterface>()) { return false; }
 	if (Operation->bIsDraggedFromInventory)
 	{
 		if (localDragedSlotIndex < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
-			if (Interface == nullptr) { return false; }
-			Interface->UIUnEquipToContainer(localDragedSlotIndex, Index);
+			IHUDInterface::Execute_UIUnEquipToContainer(ControllerReference, localDragedSlotIndex, Index);
 			return true;
 		}
 
 		bool bIsShiftKeyDown;
-		Interface->UIGetIsShiftKeyDown(bIsShiftKeyDown);
+		IHUDInterface::Execute_UIGetIsShiftKeyDown(ControllerReference, bIsShiftKeyDown);
 		if (bIsShiftKeyDown)
 		{
-			Interface->UISplitItemFromInventory(localDragedSlotIndex, Index, 1);
+			IHUDInterface::Execute_UISplitItemFromInventory(ControllerReference, localDragedSlotIndex, Index, 1);
 			return true;
 		}
-		Interface->UIDepositContainerItem(localDragedSlotIndex, Index);
+		IHUDInterface::Execute_UIDepositContainerItem(ControllerReference, localDragedSlotIndex, Index);
 		return true;
 	}
 	if (Operation->bIsDraggedFromContainer)
 	{
 		bool bIsShiftKeyDown;
-		Interface->UIGetIsShiftKeyDown(bIsShiftKeyDown);
+		IHUDInterface::Execute_UIGetIsShiftKeyDown(ControllerReference, bIsShiftKeyDown);
 		if (bIsShiftKeyDown)
 		{
-			Interface->UISplitContainerItem(localDragedSlotIndex, Index, 1);
+			IHUDInterface::Execute_UISplitContainerItem(ControllerReference, localDragedSlotIndex, Index, 1);
 			return true;
 		}
-		Interface->UIMoveContainerItem(localDragedSlotIndex, Index);
+		IHUDInterface::Execute_UIMoveContainerItem(ControllerReference, localDragedSlotIndex, Index);
 		return true;
 	}
 	return false;
@@ -219,6 +224,7 @@ bool UContainerSlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEv
 
 FReply UContainerSlot::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Mouse Down %d"), Index);
 	Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 	bIsRightButtonDown = InMouseEvent.IsMouseButtonDown(EKeys::RightMouseButton);
 	FEventReply ReplyResult = UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton);

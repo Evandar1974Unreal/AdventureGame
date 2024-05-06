@@ -22,7 +22,7 @@ UEquipmentInventoryComponent::UEquipmentInventoryComponent()
 void UEquipmentInventoryComponent::BeginPlay()
 {
 	Super::BeginPlay();
-
+	DroidCharacter = Cast<AAdventureGameCharacter>(GetOwner());
 	// ...
 
 }
@@ -93,10 +93,10 @@ bool UEquipmentInventoryComponent::LoadInventoryItems(TArray<F_InventoryItem> In
 
 void UEquipmentInventoryComponent::UpdateEquipedMeshes(int32 index)
 {
+	UE_LOG(LogTemp, Warning, TEXT("UpdateEquipedMeshes %d"),index);
 	uint8 byte = (uint8)E_EquipmentSlot::ES_TotalCount;
 	if (DroidCharacter && index < byte)
 	{
-
 		F_InventoryItem item = GetInventoryItem(index);
 		LocalWeapon = item.Weapon;
 		LocalEquipmentMesh = item.EquipmentMesh;
@@ -104,7 +104,8 @@ void UEquipmentInventoryComponent::UpdateEquipedMeshes(int32 index)
 		switch (slot)
 		{
 		case E_EquipmentSlot::ES_Head:
-			DroidCharacter->HeadMesh = LocalEquipmentMesh;
+			UE_LOG(LogTemp, Warning, TEXT("Setting head mesh"));
+			DroidCharacter->Server_SetHeadMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_Neck:
 			DroidCharacter->NeckMesh = LocalEquipmentMesh;
