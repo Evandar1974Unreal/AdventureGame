@@ -8,6 +8,7 @@
 #include "InventorySlot.h"
 #include "ContainerSlot.h"
 #include "DraggedItem.h"
+#include "WorldActor.h"
 #include "InventoryManagementComponent.generated.h"
 
 
@@ -31,6 +32,9 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
 	TSubclassOf<UDraggedItem> DragWidgetStyle;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	TSubclassOf<AWorldActor> WorldActorStyle;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
 	bool bInventoryOpen = false;

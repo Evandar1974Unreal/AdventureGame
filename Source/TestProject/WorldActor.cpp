@@ -101,12 +101,12 @@ void AWorldActor::UpdateItemAmount()
 	}
 }
 
-void AWorldActor::Server_InitiallizeItemData()
+void AWorldActor::Server_InitiallizeItemData_Implementation()
 {
 	if (HasAuthority())
 	{
-		StaticMesh->SetStaticMesh(WorldMesh);
 		LoadItemFromList();
+		OnRep_WorldMesh();
 		UpdateItemAmount();
 	}
 

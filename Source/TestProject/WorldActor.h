@@ -55,6 +55,7 @@ public:
 
 	void UpdateItemAmount();
 
+	UFUNCTION(Server,Reliable)
 	void Server_InitiallizeItemData();
 	UFUNCTION()
 	void OnRep_WorldMesh();

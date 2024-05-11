@@ -112,21 +112,21 @@ void UInventory::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 	}
 }
 
-void UInventory::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
-{
-	Super::NativeOnDragCancelled(InDragDropEvent, InOperation);
-	auto DraggedWidget = Cast<UDragWidget>(InOperation);
-	if (DraggedWidget)
-	{
-
-		FString event = *InDragDropEvent.ToText().ToString();
-		FVector2D offset = DraggedWidget->DragOffset;
-		FVector2D ssp = InDragDropEvent.GetScreenSpacePosition();
-		FVector2D pixelPosition;
-		FVector2D ViewPosition;
-		USlateBlueprintLibrary::AbsoluteToViewport(this, ssp, pixelPosition, ViewPosition);
-		UUserWidget* DisplayWidget = Cast<UUserWidget>(InOperation->Payload);
-		DisplayWidget->AddToViewport();
-		DisplayWidget->SetPositionInViewport(pixelPosition);
-	}
-}
+//void UInventory::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+//{
+//	Super::NativeOnDragCancelled(InDragDropEvent, InOperation);
+//	auto DraggedWidget = Cast<UDragWidget>(InOperation);
+//	if (DraggedWidget)
+//	{
+//
+//		FString event = *InDragDropEvent.ToText().ToString();
+//		FVector2D offset = DraggedWidget->DragOffset;
+//		FVector2D ssp = InDragDropEvent.GetScreenSpacePosition();
+//		FVector2D pixelPosition;
+//		FVector2D ViewPosition;
+//		USlateBlueprintLibrary::AbsoluteToViewport(this, ssp, pixelPosition, ViewPosition);
+//		UUserWidget* DisplayWidget = Cast<UUserWidget>(InOperation->Payload);
+//		DisplayWidget->AddToViewport();
+//		DisplayWidget->SetPositionInViewport(pixelPosition);
+//	}
+//}

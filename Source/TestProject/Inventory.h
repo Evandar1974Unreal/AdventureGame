@@ -87,6 +87,5 @@ protected:
 	void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;
 
 
-	void NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 };

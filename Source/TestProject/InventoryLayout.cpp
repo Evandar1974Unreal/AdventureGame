@@ -5,6 +5,8 @@
 #include "InventorySlot.h"
 #include "Containers/Array.h"
 #include "Equipment.h"
+#include "DragWidget.h"
+#include "DragItem.h"
 
 UInventoryLayout::UInventoryLayout(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
@@ -16,6 +18,8 @@ bool UInventoryLayout::OnDrop(FGeometry MyGeometry, FPointerEvent PointerEvent, 
 {
 	return true;
 }
+
+
 
 
 
@@ -56,4 +60,35 @@ void UInventoryLayout::NativeOnInitialized()
 	EquipmentSlots.Add(Equipment->InventorySlot_24);
 	EquipmentSlots.Add(Equipment->InventorySlot_25);
 	InventorySlots = EquipmentSlots;
+}
+
+bool UInventoryLayout::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+{
+	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
+	if (UDragWidget* DragWidget = Cast<UDragWidget>(InOperation))
+	{
+		auto ChildWidget = CanvasPanel->AddChildToCanvas(DragWidget->WidgetToDrag);
+		ChildWidget->SetSize(DragWidget->WidgetToDrag->GetDesiredSize());
+		ChildWidget->SetPosition(InGeometry.AbsoluteToLocal(InDragDropEvent.GetScreenSpacePosition())-DragWidget->DragOffset);
+		return true;
+	}
+	if (UDragItem* DragItem = Cast<UDragItem>(InOperation))
+	{
+		int32 LocalDraggedSlot = DragItem->Index;
+		if (DragItem->bIsDraggedFromInventory)
+		{
+			IHUDInterface::Execute_UIDropInventoryItem(GetOwningPlayer(), LocalDraggedSlot);
+			return true;
+		}
+		if (DragItem->bIsDraggedFromContainer)
+		{
+			return true;
+		}
+		if (DragItem->bIsDraggedFromHotbar)
+		{
+			IHUDInterface::Execute_UIClearHotbarItem(GetOwningPlayer(), LocalDraggedSlot);
+			return true;
+		}
+	}
+	return false;
 }

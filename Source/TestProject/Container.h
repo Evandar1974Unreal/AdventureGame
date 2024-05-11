@@ -94,6 +94,6 @@ public:
 
 
 protected:
-	void NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+	
 
 };

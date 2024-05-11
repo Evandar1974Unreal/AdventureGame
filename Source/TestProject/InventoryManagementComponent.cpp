@@ -857,8 +857,14 @@ void UInventoryManagementComponent::DropItem(UInventoryComponent* Inventory, int
 		UE_LOG(LogTemp, Warning, TEXT("Dropping Item"));
 		FTransform DropTransform;
 		RandomizeDropLocation(DropTransform);
-		AWorldActor* DroppedItem = GetWorld()->SpawnActor<AWorldActor>(AWorldActor::StaticClass(), DropTransform);
-		DroppedItem->InventoryItem = LocalItem;
+		FName LocalID;
+		int32 LocalAmount;
+		FName LocalName;
+		ItemToWorldItem(LocalItem, LocalID, LocalAmount, LocalName);
+		AWorldActor* DroppedItem = GetWorld()->SpawnActorDeferred<AWorldActor>(WorldActorStyle, DropTransform);
+		DroppedItem->ID = LocalID;
+		DroppedItem->Amount = LocalAmount;
+		UGameplayStatics::FinishSpawningActor(DroppedItem, DropTransform);
 		if (bIsSinglePlayer)
 		{
 			FVector Torque = FVector(FMath::RandRange(-100, 100), FMath::RandRange(-100, 100), FMath::RandRange(-100, 100));
