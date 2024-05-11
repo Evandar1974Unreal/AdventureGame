@@ -66,11 +66,13 @@ void UInventory::NativeOnDragDetected(const FGeometry& InGeometry, const FPointe
 {
 	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
 	InventoryOffset = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
+	UE_LOG(LogTemp, Warning, TEXT("Inventory Offset: %s"), *InventoryOffset.ToString());
 	UDragWidget* DragOperation = NewObject<UDragWidget>();
 	DragOperation->WidgetToDrag = this;
 	DragOperation->DragOffset = InventoryOffset;
 	DragOperation->DefaultDragVisual = this;
-	DragOperation->Payload = this;
+	DragOperation->Pivot = EDragPivot::CenterCenter;
+	DragOperation->Offset = FVector2D(0, 0);
 	RemoveFromParent();
 	OutOperation = DragOperation;
 }

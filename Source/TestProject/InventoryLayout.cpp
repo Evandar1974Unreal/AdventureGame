@@ -68,8 +68,14 @@ bool UInventoryLayout::NativeOnDrop(const FGeometry& InGeometry, const FDragDrop
 	if (UDragWidget* DragWidget = Cast<UDragWidget>(InOperation))
 	{
 		auto ChildWidget = CanvasPanel->AddChildToCanvas(DragWidget->WidgetToDrag);
-		ChildWidget->SetSize(DragWidget->WidgetToDrag->GetDesiredSize());
-		ChildWidget->SetPosition(InGeometry.AbsoluteToLocal(InDragDropEvent.GetScreenSpacePosition())-DragWidget->DragOffset);
+		FVector2D NewSize = DragWidget->WidgetToDrag->GetDesiredSize();
+		ChildWidget->SetSize(NewSize);
+		FVector2D NewPosition = InGeometry.AbsoluteToLocal(InDragDropEvent.GetScreenSpacePosition());
+		UE_LOG(LogTemp, Warning, TEXT("NewPosition: %s"), *NewPosition.ToString());
+		FVector2D DragPosition = NewPosition - NewSize / 2;//DragWidget->DragOffset - NewSize/2 ;
+		UE_LOG(LogTemp, Warning, TEXT("DragPosition: %s"), *DragPosition.ToString());
+		ChildWidget->SetPosition(DragPosition);
+		UE_LOG(LogTemp, Warning, TEXT("DragOffset: %s"), *DragWidget->DragOffset.ToString());
 		return true;
 	}
 	if (UDragItem* DragItem = Cast<UDragItem>(InOperation))

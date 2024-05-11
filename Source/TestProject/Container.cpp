@@ -38,6 +38,7 @@ void UContainer::NativeOnDragDetected(const FGeometry& InGeometry, const FPointe
 	DragOperation->DragOffset = DragWindOffset;
 	DragOperation->DefaultDragVisual = this;
 	DragOperation->Payload = this;
+	DragOperation->Pivot = EDragPivot::CenterCenter;
 	RemoveFromParent();
 	OutOperation = DragOperation;
 		
