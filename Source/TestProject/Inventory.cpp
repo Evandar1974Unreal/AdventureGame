@@ -53,10 +53,8 @@ void UInventory::NativeConstruct()
 	Super::NativeConstruct();
 	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
 	CloseButton->OnClicked.AddDynamic(this, &UInventory::OnClickedCloseButton);
-
 	GoldText->TextDelegate.BindUFunction(this, "GetCurrencyText");
 	GoldText->SynchronizeProperties();
-
 	CanvasPanel->VisibilityDelegate.BindUFunction(this, "GetInventoryVisibility");
 	CanvasPanel->SynchronizeProperties();
 	
@@ -66,7 +64,6 @@ void UInventory::NativeOnDragDetected(const FGeometry& InGeometry, const FPointe
 {
 	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
 	InventoryOffset = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
-	UE_LOG(LogTemp, Warning, TEXT("Inventory Offset: %s"), *InventoryOffset.ToString());
 	UDragWidget* DragOperation = NewObject<UDragWidget>();
 	DragOperation->WidgetToDrag = this;
 	DragOperation->DragOffset = InventoryOffset;
@@ -90,7 +87,7 @@ bool UInventory::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent&
 
 FReply UInventory::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-	//Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+	Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 	FEventReply ReplyResult = UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton);
 	return bIsWindowLocked ? FReply::Handled() : ReplyResult.NativeReply;
 
@@ -114,21 +111,4 @@ void UInventory::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 	}
 }
 
-//void UInventory::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
-//{
-//	Super::NativeOnDragCancelled(InDragDropEvent, InOperation);
-//	auto DraggedWidget = Cast<UDragWidget>(InOperation);
-//	if (DraggedWidget)
-//	{
-//
-//		FString event = *InDragDropEvent.ToText().ToString();
-//		FVector2D offset = DraggedWidget->DragOffset;
-//		FVector2D ssp = InDragDropEvent.GetScreenSpacePosition();
-//		FVector2D pixelPosition;
-//		FVector2D ViewPosition;
-//		USlateBlueprintLibrary::AbsoluteToViewport(this, ssp, pixelPosition, ViewPosition);
-//		UUserWidget* DisplayWidget = Cast<UUserWidget>(InOperation->Payload);
-//		DisplayWidget->AddToViewport();
-//		DisplayWidget->SetPositionInViewport(pixelPosition);
-//	}
-//}
+

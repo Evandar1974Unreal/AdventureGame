@@ -6,6 +6,7 @@
 #include "Globals.h"
 #include "Blueprint/UserWidget.h"
 #include "DraggedItem.h"
+#include "ToolTip.h"
 #include "ContainerSlot.generated.h"
 
 /**
@@ -51,10 +52,10 @@ public:
 
 	class AAdventureGamePlayerController* ControllerReference;
 	int32 Index;
-	bool bIsStorageSlot;
-	bool bIsHovered;
-	bool bIsRightButtonDown;
-	F_ItemInformation ItemInformation;
+	bool bIsStorageSlot = true;
+	bool bIsHovered = false;
+	bool bIsRightButtonDown = false;
+	F_ItemInformation ItemInformation = F_ItemInformation();
 
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -76,12 +77,16 @@ public:
 
 
 
-	void NativeConstruct() override;
+	
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	TSubclassOf<UToolTip> ToolTipWidgetStyle;
 
 
+	
 protected:
 
-
+	void NativeConstruct() override;
 
 	void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
@@ -105,4 +110,7 @@ protected:
 
 
 	FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+
+	void NativeOnInitialized() override;
+
 };

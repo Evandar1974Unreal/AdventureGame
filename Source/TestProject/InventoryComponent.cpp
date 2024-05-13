@@ -45,11 +45,9 @@ bool UInventoryComponent::Server_InitInventory_Validate(int32 InventorySize)
 
 bool UInventoryComponent::InitInventory(int32 InventorySize)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Init Container Inventory"));
 	Inventory.Empty();
 	for (int32 i = 0; i < InventorySize; i++)
 	{
-		UE_LOG (LogTemp, Warning, TEXT("Adding Container Item %d"),i);
 		Inventory.Add(F_InventoryItem());
 	}
 	return true;

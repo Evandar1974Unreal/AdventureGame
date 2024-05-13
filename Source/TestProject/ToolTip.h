@@ -53,26 +53,47 @@ public:
 	UPROPERTY(BlueprintReadWrite,VisibleAnywhere)
 	F_ToolTipInfo ItemToolTipInfo;
 
+	UFUNCTION()
 	enum ESlateVisibility GetBorderVisibility();
+	UFUNCTION()
 	FLinearColor GetBorderColor();
+	UFUNCTION()
 	FText GetNameText();
+	UFUNCTION()
 	FText GetTypeText();
+
 	enum ESlateVisibility GetVisibility();
+	UFUNCTION()
 	FText GetDamageText();
+	UFUNCTION()
 	enum ESlateVisibility GetDamageVisibility();
+	UFUNCTION()
 	FText GetArmourText();
+	UFUNCTION()
 	enum ESlateVisibility GetArmourVisibility();
+	UFUNCTION()
 	FText GetStrengthText();
+	UFUNCTION()
 	enum ESlateVisibility GetStrengthVisibility();
+	UFUNCTION()
 	FText GetDexterityText();
+	UFUNCTION()
 	enum ESlateVisibility GetDexterityVisibility();
+	UFUNCTION()
 	FText GetIntelligenceText();
+	UFUNCTION()
 	enum ESlateVisibility GetIntelligenceVisibility();
+	UFUNCTION()
 	FText GetUseText();
+	UFUNCTION()
 	enum ESlateVisibility GetUseVisibility();
+	UFUNCTION()
 	FText GetDescriptionText();
+	UFUNCTION()
 	enum ESlateVisibility GetDescriptionVisibility();
+	UFUNCTION()
 	FText GetStackSizeText();
+	UFUNCTION()
 	enum ESlateVisibility GetStackSizeVisibility();
 
 

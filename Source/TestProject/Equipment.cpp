@@ -37,7 +37,6 @@ void UEquipment::OnCloseButtonClicked()
 
 void UEquipment::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
 {
-	UE_LOG(LogTemp, Warning, TEXT("NativeOnDragDetected"));
 	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
 	auto DragWindOffset = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
 	UDragWidget* DragOperation = NewObject<UDragWidget>();
@@ -174,23 +173,6 @@ bool UEquipment::NativeOnDragOver(const FGeometry& InGeometry, const FDragDropEv
 
 	return false;
 }
-//
-//void UEquipment::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
-//{
-//	Super::NativeOnDragCancelled(InDragDropEvent, InOperation);
-//	auto DraggedWidget = Cast<UDragWidget>(InOperation);
-//	if (DraggedWidget)
-//	{
-//		FString event = *InDragDropEvent.ToText().ToString();
-//		FVector2D offset = DraggedWidget->DragOffset;
-//		FVector2D ssp = InDragDropEvent.GetScreenSpacePosition();
-//		FVector2D pixelPosition;
-//		FVector2D ViewPosition;
-//		USlateBlueprintLibrary::AbsoluteToViewport(this, ssp, pixelPosition, ViewPosition);
-//		UUserWidget* DisplayWidget = Cast<UUserWidget>(InOperation->Payload);
-//		DisplayWidget->AddToViewport();
-//		DisplayWidget->SetPositionInViewport(pixelPosition);
-//	}
-//}
+
 
 

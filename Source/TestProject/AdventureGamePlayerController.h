@@ -258,7 +258,7 @@ public:
 
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
-	class UItemList* ItemList;
+	class UDataTable* ItemList;
 
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "UI")
 	class UInventoryManagementComponent* InventoryManagementComponent;

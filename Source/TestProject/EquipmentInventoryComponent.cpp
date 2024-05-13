@@ -38,10 +38,8 @@ void UEquipmentInventoryComponent::TickComponent(float DeltaTime, ELevelTick Tic
 
 bool UEquipmentInventoryComponent::InitInventory(int32 InventorySize)
 {
-	UE_LOG(LogTemp, Warning, TEXT("InitEquipmentInventory"));
 	Inventory.Empty();
 	uint8 byte = (uint8)E_EquipmentSlot::ES_TotalCount;
-	UE_LOG(LogTemp, Warning, TEXT("byte: %d"), byte);
 	for (int32 i = 0; i < InventorySize + byte; i++)
 	{
 		Inventory.Add(F_InventoryItem());
@@ -57,7 +55,6 @@ void UEquipmentInventoryComponent::GetEmptyInventorySpace(int32& Index, bool& Su
 	{
 		if (!Inventory[i].Icon)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("Empty slot found at index: %d"), i);
 			if (i >= byte)
 			{
 				LocalIndex = i;
@@ -93,7 +90,6 @@ bool UEquipmentInventoryComponent::LoadInventoryItems(TArray<F_InventoryItem> In
 
 void UEquipmentInventoryComponent::UpdateEquipedMeshes(int32 index)
 {
-	UE_LOG(LogTemp, Warning, TEXT("UpdateEquipedMeshes %d"),index);
 	uint8 byte = (uint8)E_EquipmentSlot::ES_TotalCount;
 	if (DroidCharacter && index < byte)
 	{
@@ -104,7 +100,6 @@ void UEquipmentInventoryComponent::UpdateEquipedMeshes(int32 index)
 		switch (slot)
 		{
 		case E_EquipmentSlot::ES_Head:
-			UE_LOG(LogTemp, Warning, TEXT("Setting head mesh"));
 			DroidCharacter->Server_SetHeadMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_Neck:

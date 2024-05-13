@@ -39,7 +39,7 @@ class TESTPROJECT_API UHotbar : public UUserWidget
 		class UHotbarSlot* HotbarSlot_7;
 
 		bool bIsHotbarlocked;
-
+		class AAdventureGamePlayerController* ControllerReference;
 		TArray<class UHotbarSlot*> HotbarSlots;
 
 		UHotbar(const FObjectInitializer& ObjectInitializer);

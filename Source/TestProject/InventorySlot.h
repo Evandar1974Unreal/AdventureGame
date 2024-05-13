@@ -9,6 +9,7 @@
 #include "ToolTip.h"
 #include "Components/CanvasPanel.h"
 #include "Components/SizeBox.h"
+#include "Components/Widget.h"
 #include "Input/Reply.h"
 #include "DraggedItem.h"
 #include "InventorySlot.generated.h"
@@ -72,11 +73,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
 	TSubclassOf<UDraggedItem> DragWidgetStyle;
 
+		UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	TSubclassOf<UToolTip> ToolTipWidgetStyle;
+
 	FReply NativeOnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 
 protected:
+	void NativeConstruct() override;
 	
-
 
 	void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 

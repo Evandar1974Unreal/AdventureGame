@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Globals.h"
 #include "Blueprint/UserWidget.h"
+#include "ToolTip.h"
 #include "HotbarSlot.generated.h"
 
 /**
@@ -32,6 +33,10 @@ public:
 	UPROPERTY(BlueprintReadWrite, meta = (BindWidget))
 	class UTextBlock* Number;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
+	TSubclassOf<UToolTip> ToolTipWidgetStyle;
+
+
 	UHotbarSlot(const FObjectInitializer& ObjectInitializer);
 
 	UPROPERTY(EditAnywhere,BlueprintReadWrite)
@@ -48,6 +53,7 @@ public:
 	UFUNCTION(BlueprintCallable)
 	FSlateBrush GetIconBrush();
 
+	class AAdventureGamePlayerController* ControllerReference;
 
 protected:
 	void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;

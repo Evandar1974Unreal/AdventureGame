@@ -66,7 +66,8 @@ ESlateVisibility UInventorySlot::GetBackgroundVisibility()
 
 UUserWidget* UInventorySlot::GetToolTipWidget()
 {
-	UToolTip* Widget = CreateWidget<UToolTip>(this, UToolTip::StaticClass());
+	UE_LOG(LogTemp, Warning, TEXT("GetToolTipWidget"));
+	UToolTip* Widget = CreateWidget<UToolTip>(this, ToolTipWidgetStyle);
 	if (ItemInformation.Icon == nullptr) return Widget;
 	if (ControllerReference)
 	{
@@ -88,7 +89,7 @@ UUserWidget* UInventorySlot::GetToolTipWidget()
 		Info->Dexterity = item.Dexterity;
 		Info->Intelligence = item.Intelligence;
 		Info->EquipmentType = item.EquipmentType;
-		Info->EquipmentSlot = item.EquipmentSlotType;
+		Info->EquipmentSlot = item.EquipmentSlot;
 		Widget->ItemToolTipInfo = *Info;
 
 	}
@@ -110,26 +111,24 @@ FSlateBrush UInventorySlot::GetIconBrush()
 FReply UInventorySlot::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
-	UE_LOG(LogTemp, Warning, TEXT("Mouse Button Down"));
-	if (InMouseEvent.IsMouseButtonDown(EKeys::RightMouseButton))
-	{
-		UE_LOG(LogTemp, Warning, TEXT("Right Mouse Button Down"));
-	}
-	if (InMouseEvent.IsMouseButtonDown(EKeys::LeftMouseButton))
-	{
-		UE_LOG(LogTemp, Warning, TEXT("Left Mouse Button Down"));
-	}
 	bIsRightButtonDown = InMouseEvent.IsMouseButtonDown(EKeys::RightMouseButton);
 	FEventReply ReplyResult = UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton);
 	return bIsRightButtonDown ? FReply::Handled() : ReplyResult.NativeReply;
 }
 
+void UInventorySlot::NativeConstruct()
+{
+	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
+}
+
 void UInventorySlot::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
-	bIsHovered = ItemInformation.Icon == nullptr;
-	UE_LOG(LogTemp, Warning, TEXT("Item Name : %s"), *ItemInformation.Name.ToString());
-
+	bIsHovered = ItemInformation.Icon != nullptr;
+	if (bIsHovered)
+	{
+		Icon->SetToolTip(GetToolTipWidget());
+	}
 }
 
 void UInventorySlot::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
@@ -150,24 +149,15 @@ void UInventorySlot::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	{
 		IHUDInterface::Execute_UIUseInventoryItem(ControllerReference, Index);
 	}
-
-	
-
 }
 
 void UInventorySlot::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Drag Detected"));
-
 	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
 	if (ItemInformation.Icon == nullptr) { OutOperation = nullptr; return; }
-
-	UE_LOG(LogTemp, Warning, TEXT("Dragging Item : %s"), *ItemInformation.Name.ToString());
 	UDraggedItem* DraggedItem = CreateWidget<UDraggedItem>(this, DragWidgetStyle);
 	DraggedItem->DraggedItemInformation = ItemInformation;
-
-	UDragItem* Operation = NewObject<UDragItem>();
-	
+	UDragItem* Operation = NewObject<UDragItem>();	
 	Operation->Payload = this;
 	Operation->DefaultDragVisual = DraggedItem;
 	Operation->DraggedItemInformation = ItemInformation;
@@ -178,7 +168,6 @@ void UInventorySlot::NativeOnDragDetected(const FGeometry& InGeometry, const FPo
 
 bool UInventorySlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Drop Detected"));
 	if(ControllerReference == nullptr) { return false; }
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 	UDragItem* Operation = Cast<UDragItem>(InOperation);
@@ -186,16 +175,13 @@ bool UInventorySlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEv
 	int32 localDragedSlotIndex = Operation->Index;
 	if (Operation->bIsDraggedFromInventory)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Dragged From Inventory slot %d to slot %d"), localDragedSlotIndex, Index);
 		if (localDragedSlotIndex < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("Dragged to Inventory Slot"));
 			IHUDInterface::Execute_UIUnequipInventoryItem(ControllerReference, localDragedSlotIndex, Index);
 			return true;
 		}
 		if (Index < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("Dragged to Equipment Slot"));
 			IHUDInterface::Execute_UIEquipInventoryItem(ControllerReference, localDragedSlotIndex, Index);
 			return true;
 		}
@@ -211,7 +197,6 @@ bool UInventorySlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEv
 	}
 	if (Operation->bIsDraggedFromContainer)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Dragged From Container"));
 		if (Index < (uint8)E_EquipmentSlot::ES_TotalCount)
 		{
 			IHUDInterface::Execute_UIEquipFromContainer(ControllerReference, localDragedSlotIndex, Index);
@@ -239,8 +224,7 @@ FReply UInventorySlot::NativeOnMouseMove(const FGeometry& InGeometry, const FPoi
 
 void UInventorySlot::NativeOnInitialized()
 {
-	Super::NativeOnInitialized();
-	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
+	Super::NativeOnInitialized();	
 	Icon->BrushDelegate.BindUFunction(this, "GetIconBrush");
 	Icon->SynchronizeProperties();
 	ItemCount->TextDelegate.BindUFunction(this, "GetAmmountText");
@@ -250,6 +234,5 @@ void UInventorySlot::NativeOnInitialized()
 	ItemBorder->SynchronizeProperties();
 	Background->VisibilityDelegate.BindUFunction(this, "GetBackgroundVisibility");
 	Background->SynchronizeProperties();
-
 }
 

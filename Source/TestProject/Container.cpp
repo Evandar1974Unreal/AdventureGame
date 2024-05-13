@@ -32,7 +32,6 @@ void UContainer::NativeOnDragDetected(const FGeometry& InGeometry, const FPointe
 {
 	Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
 	DragWindOffset = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
-
 	UDragWidget* DragOperation = NewObject<UDragWidget>();
 	DragOperation->WidgetToDrag = this;
 	DragOperation->DragOffset = DragWindOffset;
@@ -83,7 +82,6 @@ void UContainer::NativeConstruct()
 
 bool UContainer::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Container Drop"));
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 	UDragItem* DraggedItem = Cast<UDragItem>(InOperation);
 	if (DraggedItem)
@@ -100,21 +98,3 @@ void UContainer::OnCloseButtonClicked()
 		IHUDInterface::Execute_UICloseContainer(ControllerReference);
 	}
 }
-//
-//void UContainer::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
-//{
-//	Super::NativeOnDragCancelled(InDragDropEvent, InOperation);
-//	auto DraggedWidget = Cast<UDragWidget>(InOperation);
-//	if (DraggedWidget)
-//	{
-//		FString event = *InDragDropEvent.ToText().ToString();
-//		FVector2D offset = DraggedWidget->DragOffset;
-//		FVector2D ssp = InDragDropEvent.GetScreenSpacePosition();
-//		FVector2D pixelPosition;
-//		FVector2D ViewPosition;
-//		USlateBlueprintLibrary::AbsoluteToViewport(this, ssp, pixelPosition, ViewPosition);
-//		UUserWidget* DisplayWidget = Cast<UUserWidget>(InOperation->Payload);
-//		DisplayWidget->AddToViewport();
-//		DisplayWidget->SetPositionInViewport(pixelPosition);
-//	}
-//}

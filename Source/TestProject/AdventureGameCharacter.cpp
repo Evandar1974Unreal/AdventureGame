@@ -65,12 +65,6 @@ void AAdventureGameCharacter::Look_Implementation(const FInputActionValue& Value
 	// input is a Vector2D
 	FVector2D LookAxisVector = Value.Get<FVector2D>();
 	Look(Value);
-	//if (Controller != nullptr)
-	//{
-		// add yaw and pitch input to controller
-		//AddControllerYawInput(LookAxisVector.X);
-		//AddControllerPitchInput(LookAxisVector.Y*-1.0f);
-	//}
 }
 
 void AAdventureGameCharacter::Jump_Implementation()

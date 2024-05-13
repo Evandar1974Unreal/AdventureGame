@@ -20,16 +20,17 @@ UHotbarSlot::UHotbarSlot(const FObjectInitializer& ObjectInitializer) : Super(Ob
 
 FText UHotbarSlot::GetNumberText()
 {
-	return FText::FromString(FString::FromInt(HotbarNumber));
+	return FText::FromString(FString::FromInt(HotbarNumber+1));
 }
 
 UWidget* UHotbarSlot::GetToolTipWidget()
 {
-	if(ItemInformation.Icon == nullptr){return nullptr;}
-	AAdventureGamePlayerController* PlayerController = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
-	if(!PlayerController->Implements<UHUDInterface>()) {return nullptr;}
+	UToolTip* Widget = CreateWidget<UToolTip>(this, ToolTipWidgetStyle);
+	if (ItemInformation.Icon == nullptr) return Widget;
+	if(ControllerReference)
+	{
 	F_InventoryItem Item; 
-	IHUDInterface::Execute_UIGetToolTipInfo(PlayerController, ItemInformation.ID, Item); //Interface->UIGetToolTipInfo(ItemInformation.ID, Item);
+	IHUDInterface::Execute_UIGetToolTipInfo(ControllerReference, ItemInformation.ID, Item); //Interface->UIGetToolTipInfo(ItemInformation.ID, Item);
 	F_ToolTipInfo ToolTipInfo;
 	ToolTipInfo.Name = Item.Name;
 	ToolTipInfo.Description = Item.Description;
@@ -38,14 +39,14 @@ UWidget* UHotbarSlot::GetToolTipWidget()
 	ToolTipInfo.Health = Item.Health;
 	ToolTipInfo.Duration = Item.Duration;
 	ToolTipInfo.EquipmentType = Item.EquipmentType;
-	ToolTipInfo.EquipmentSlot = Item.EquipmentSlotType;
+	ToolTipInfo.EquipmentSlot = Item.EquipmentSlot;
 	ToolTipInfo.Damage = Item.Damage;
 	ToolTipInfo.Armor = Item.Armor;
 	ToolTipInfo.Strength = Item.Strength;
 	ToolTipInfo.Dexterity = Item.Dexterity;
 	ToolTipInfo.Intelligence = Item.Intelligence;
-	UToolTip* Widget = CreateWidget<UToolTip>(this, UToolTip::StaticClass());
 	Widget->ItemToolTipInfo = ToolTipInfo;
+	}
 	return Widget;
 }
 
@@ -80,9 +81,8 @@ bool UHotbarSlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 	UDragItem* DragItem = Cast<UDragItem>(InOperation);
 	if (!DragItem){return false;}
-	AAdventureGamePlayerController* PlayerController = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
-	if (!PlayerController->Implements<UHUDInterface>()){return false;}
-	IHUDInterface::Execute_UIMoveHotbarItem(PlayerController, DragItem->Index, HotbarNumber, DragItem->bIsDraggedFromInventory, DragItem->bIsDraggedFromHotbar); //
+	if (!ControllerReference->Implements<UHUDInterface>()){return false;}
+	IHUDInterface::Execute_UIMoveHotbarItem(ControllerReference, DragItem->Index, HotbarNumber, DragItem->bIsDraggedFromInventory, DragItem->bIsDraggedFromHotbar); //
 	return true;
 }
 
@@ -96,6 +96,7 @@ FReply UHotbarSlot::NativeOnMouseButtonDown(const FGeometry& InGeometry, const F
 void UHotbarSlot::NativeConstruct()
 {
 	Super::NativeConstruct();
+	ControllerReference = Cast<AAdventureGamePlayerController>(GetWorld()->GetFirstPlayerController());
 	Number->TextDelegate.BindUFunction(this, "GetNumberText");
 	Number->SynchronizeProperties();
 	Icon->BrushDelegate.BindUFunction(this, "GetIconBrush");

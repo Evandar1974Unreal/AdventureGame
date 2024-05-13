@@ -52,9 +52,9 @@ FLinearColor UDraggedItem::GetBorderColor()
 void UDraggedItem::NativeConstruct()
 {
 	Super::NativeConstruct();
-	//Border->BrushColorDelegate.BindUFunction(this, "GetBorderColor");
-	//Border->SynchronizeProperties();
-	//AmountText->TextDelegate.BindUFunction(this, "GetAmountText");
-	//AmountText->SynchronizeProperties();
+	Border->BrushColorDelegate.BindUFunction(this, "GetBorderColor");
+	Border->SynchronizeProperties();
+	AmountText->TextDelegate.BindUFunction(this, "GetAmountText");
+	AmountText->SynchronizeProperties();
 
 }

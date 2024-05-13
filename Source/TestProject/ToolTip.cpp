@@ -65,28 +65,64 @@ FText UToolTip::GetNameText()
 
 FText UToolTip::GetTypeText()
 {
+	TEnumAsByte<E_ItemType> YourEnumValue = ItemToolTipInfo.Type;
+	TEnumAsByte<E_EquipmentType> ETypeValue = ItemToolTipInfo.EquipmentType;
+	TEnumAsByte<E_EquipmentSlot> ESlotValue = ItemToolTipInfo.EquipmentSlot;
+	UEnum* EnumPtr = FindObject<UEnum>(ANY_PACKAGE, TEXT("E_ItemType"), true);
+	UEnum* TypeEnumPtr = FindObject<UEnum>(ANY_PACKAGE, TEXT("E_EquipmentType"), true);
+	UEnum* SlotEnumPtr = FindObject<UEnum>(ANY_PACKAGE, TEXT("E_EquipmentSlot"), true);
+	FText ItemType;
+	FText TypeText;
+	FText SlotText;
+	if (!TypeEnumPtr)
+	{
+		return FText::FromString("Bad Enum");
+	}
 	if (ItemToolTipInfo.Type != E_ItemType::IT_Equipment)
 	{
-		return FText::FromString(UEnum::GetValueAsString(ItemToolTipInfo.Type));
+#if WITH_EDITOR
+		ItemType = EnumPtr->GetDisplayNameTextByValue(YourEnumValue.GetIntValue());
+		return ItemType;
+#else
+
+		ItemType = EnumPtr->GetEnumName(YourEnumValue.GetIntValue());
+		return ItemType;
+#endif
 	}
 	switch (ItemToolTipInfo.EquipmentType)
 	{
 	case E_EquipmentType::ET_Armor:
-		return FText::FromString(UEnum::GetValueAsString(ItemToolTipInfo.EquipmentSlot));
+#if WITH_EDITOR
+
+		TypeText = TypeEnumPtr->GetDisplayNameTextByValue(ETypeValue.GetIntValue());
+		SlotText = SlotEnumPtr->GetDisplayNameTextByValue(ESlotValue.GetIntValue());
+		return FText::Format(FText::FromString("{0} {1}"), TypeText, SlotText);
+#else
+		TypeText = TypeEnumPtr->GetEnumName(ETypeValue.GetIntValue());
+		SlotText = SlotEnumPtr->GetEnumName(ESlotValue.GetIntValue());
+		return FText::Format(FText::FromString("{0} {1}"), TypeText, SlotText);
+#endif		
 		break;
 	default:
-		return FText::FromString(UEnum::GetValueAsString(ItemToolTipInfo.EquipmentType));
+#if WITH_EDITOR
+		TypeText = TypeEnumPtr->GetDisplayNameTextByValue(ETypeValue.GetIntValue());
+		return TypeText;
+#else
+		TypeText = TypeEnumPtr->GetEnumName(ETypeValue.GetIntValue());
+		return TypeText;
+#endif
 		break;
 	}
+	FText LocalText;
 }
 
 enum ESlateVisibility UToolTip::GetVisibility()
 {
-	if (ItemToolTipInfo.Icon->IsValidLowLevel())
+	if (ItemToolTipInfo.Icon != nullptr)
 	{
 		return ESlateVisibility::SelfHitTestInvisible;
 	}
-	return ESlateVisibility::Hidden;
+	return ESlateVisibility::Collapsed;
 
 }
 
@@ -94,7 +130,8 @@ FText UToolTip::GetDamageText()
 {
 	if (ItemToolTipInfo.Damage > 0)
 	{
-		return FText::FromString(FString::FromInt(ItemToolTipInfo.Damage));
+		FString LocalString = ("Damage: " + FString::FromInt(ItemToolTipInfo.Damage));
+		return FText::FromString(LocalString);
 	}
 	return FText::FromString("");
 }
@@ -105,14 +142,14 @@ enum ESlateVisibility UToolTip::GetDamageVisibility()
 	{
 		return ESlateVisibility::SelfHitTestInvisible;
 	}
-	return ESlateVisibility::Hidden;
+	return ESlateVisibility::Collapsed;
 }
 
 FText UToolTip::GetArmourText()
 {
 	if (ItemToolTipInfo.Armor > 0)
 	{
-		return FText::FromString(FString::FromInt(ItemToolTipInfo.Armor));
+		return FText::FromString(("Armour: " + FString::FromInt(ItemToolTipInfo.Armor)));
 	}
 	return FText::FromString("");
 
@@ -124,14 +161,14 @@ enum ESlateVisibility UToolTip::GetArmourVisibility()
 	{
 		return ESlateVisibility::SelfHitTestInvisible;
 	}
-	return ESlateVisibility::Hidden;
+	return ESlateVisibility::Collapsed;
 }
 
 FText UToolTip::GetStrengthText()
 {
 	if (ItemToolTipInfo.Strength > 0)
 	{
-		return FText::FromString(FString::FromInt(ItemToolTipInfo.Strength));
+		return FText::FromString("Strength: " + FString::FromInt(ItemToolTipInfo.Strength));
 	}
 	return FText::FromString("");
 }
@@ -142,14 +179,14 @@ enum ESlateVisibility UToolTip::GetStrengthVisibility()
 	{
 		return ESlateVisibility::SelfHitTestInvisible;
 	}
-	return ESlateVisibility::Hidden;
+	return ESlateVisibility::Collapsed;
 }
 
 FText UToolTip::GetDexterityText()
 {
 	if (ItemToolTipInfo.Dexterity > 0)
 	{
-		return FText::FromString(FString::FromInt(ItemToolTipInfo.Dexterity));
+		return FText::FromString("Dexterity: " + FString::FromInt(ItemToolTipInfo.Dexterity));
 	}
 	return FText::FromString("");
 }
@@ -160,14 +197,14 @@ enum ESlateVisibility UToolTip::GetDexterityVisibility()
 	{
 		return ESlateVisibility::SelfHitTestInvisible;
 	}
-	return ESlateVisibility::Hidden;
+	return ESlateVisibility::Collapsed;
 }
 
 FText UToolTip::GetIntelligenceText()
 {
 	if (ItemToolTipInfo.Intelligence > 0)
 	{
-		return FText::FromString(FString::FromInt(ItemToolTipInfo.Intelligence));
+		return FText::FromString("Intelligence: " + FString::FromInt(ItemToolTipInfo.Intelligence));
 	}
 	return FText::FromString("");
 }
@@ -178,7 +215,7 @@ enum ESlateVisibility UToolTip::GetIntelligenceVisibility()
 	{
 		return ESlateVisibility::SelfHitTestInvisible;
 	}
-	return ESlateVisibility::Hidden;
+	return ESlateVisibility::Collapsed;
 }
 
 FText UToolTip::GetUseText()
@@ -190,7 +227,7 @@ FText UToolTip::GetUseText()
 
 enum ESlateVisibility UToolTip::GetUseVisibility()
 {
-	return ItemToolTipInfo.Type != E_ItemType::IT_Consumable ? ESlateVisibility::Hidden : ESlateVisibility::SelfHitTestInvisible;
+	return ItemToolTipInfo.Type != E_ItemType::IT_Consumable ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
 }
 
 FText UToolTip::GetDescriptionText()
@@ -212,7 +249,7 @@ FText UToolTip::GetStackSizeText()
 	{
 		return FText::FromString("");
 	}
-	return FText::FromString("Max Stack: " + FString::FromInt(ItemToolTipInfo.StackSize));
+	return FText::FromString("Stack: "+FString::FromInt(ItemToolTipInfo.StackSize)+ "/" + FString::FromInt(ItemToolTipInfo.MaxStackSize));
 
 }
 
@@ -223,9 +260,7 @@ enum ESlateVisibility UToolTip::GetStackSizeVisibility()
 
 bool UToolTip::Initialize()
 {
-	UE_LOG(LogTemp, Warning, TEXT("ToolTip Init"));
 	return Super::Initialize();
-
 }
 
 void UToolTip::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
@@ -251,23 +286,33 @@ void UToolTip::NativeConstruct()
 	Super::NativeConstruct();
 	ItemName->TextDelegate.BindUFunction(this, "GetNameText");
 	ItemName->ColorAndOpacityDelegate.BindUFunction(this, "GetBorderColour");
+	ItemName->SynchronizeProperties();
 	Type->TextDelegate.BindUFunction(this, "GetTypeText");
+	Type->SynchronizeProperties();
 	Damage->TextDelegate.BindUFunction(this, "GetDamageText");
 	Damage->VisibilityDelegate.BindUFunction(this, "GetDamageVisibility");
+	Damage->SynchronizeProperties();
 	Armour->TextDelegate.BindUFunction(this, "GetArmourText");
 	Armour->VisibilityDelegate.BindUFunction(this, "GetArmourVisibility");
+	Armour->SynchronizeProperties();
 	Strength->TextDelegate.BindUFunction(this, "GetStrengthText");
 	Strength->VisibilityDelegate.BindUFunction(this, "GetStrengthVisibility");
+	Strength->SynchronizeProperties();
 	Dexterity->TextDelegate.BindUFunction(this, "GetDexterityText");
 	Dexterity->VisibilityDelegate.BindUFunction(this, "GetDexterityVisibility");
+	Dexterity->SynchronizeProperties();
 	Intelligence->TextDelegate.BindUFunction(this, "GetIntelligenceText");
 	Intelligence->VisibilityDelegate.BindUFunction(this, "GetIntelligenceVisibility");
+	Intelligence->SynchronizeProperties();
 	Use->TextDelegate.BindUFunction(this, "GetUseText");
 	Use->VisibilityDelegate.BindUFunction(this, "GetUseVisibility");
+	Use->SynchronizeProperties();
 	Description->TextDelegate.BindUFunction(this, "GetDescriptionText");
 	Description->VisibilityDelegate.BindUFunction(this, "GetDescriptionVisibility");
+	Description->SynchronizeProperties();
 	StackSize->TextDelegate.BindUFunction(this, "GetStackSizeText");
 	StackSize->VisibilityDelegate.BindUFunction(this, "GetStackSizeVisibility");
+	StackSize->SynchronizeProperties();
 
 }
 
@@ -281,8 +326,8 @@ void UToolTip::NativeOnInitialized()
 
 void UToolTip::NativePreConstruct()
 {
-	
-	
+
+
 	Super::NativePreConstruct();
-	
+
 }

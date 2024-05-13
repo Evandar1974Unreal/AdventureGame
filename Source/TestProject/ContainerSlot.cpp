@@ -32,38 +32,38 @@ FString UContainerSlot::GetAmmountText()
 
 FLinearColor UContainerSlot::GetBorderColor()
 {
-	FLinearColor* Color = new FLinearColor();
-	F_QualityColours* LocalQuality = new F_QualityColours();
+	FLinearColor Color;
+	F_QualityColours QualityColor = F_QualityColours();
 	switch (ItemInformation.Quality)
 	{
 	case E_Quality::Q_Poor:
-		Color = &LocalQuality->poor;
+		Color = QualityColor.poor;
 		break;
 	case E_Quality::Q_Common:
-		Color = &LocalQuality->Common;
+		Color = QualityColor.Common;
 		break;
 	case E_Quality::Q_Uncommon:
-		Color = &LocalQuality->Uncommon;
+		Color = QualityColor.Uncommon;
 		break;
 	case E_Quality::Q_Rare:
-		Color = &LocalQuality->Rare;
+		Color = QualityColor.Rare;
 		break;
 	case E_Quality::Q_Epic:
-		Color = &LocalQuality->Epic;
+		Color = QualityColor.Epic;
 		break;
 	case E_Quality::Q_Legendary:
-		Color = &LocalQuality->Legendary;
+		Color = QualityColor.Legendary;
 		break;
 	default:
-		Color = &LocalQuality->Common;
+		Color = QualityColor.Common;
 		break;
 	}
-	return *Color;
+	return Color;
 }
 
 ESlateVisibility UContainerSlot::GetNameVisibility()
 {
-	return bIsStorageSlot? ESlateVisibility::Collapsed : ESlateVisibility::Visible;
+	return bIsStorageSlot ? ESlateVisibility::Collapsed : ESlateVisibility::Visible;
 }
 
 FText UContainerSlot::GetNameText()
@@ -74,11 +74,10 @@ FText UContainerSlot::GetNameText()
 }
 
 UToolTip* UContainerSlot::GetToolTipWidget()
-{
-	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
-	UToolTip* Widget = CreateWidget<UToolTip>(this, UToolTip::StaticClass());
-	if(ItemInformation.Icon == nullptr) return Widget;
-	if (ControllerReference->Implements<UHUDInterface>())
+{	
+	UToolTip* Widget = CreateWidget<UToolTip>(this, ToolTipWidgetStyle);
+	if (ItemInformation.Icon == nullptr) return Widget;
+	if (ControllerReference)
 	{
 		F_InventoryItem item;
 		IHUDInterface::Execute_UIGetToolTipInfo(ControllerReference, ItemInformation.ID, item);
@@ -94,14 +93,15 @@ UToolTip* UContainerSlot::GetToolTipWidget()
 		Info->Duration = item.Duration;
 		Info->Damage = item.Damage;
 		Info->Armor = item.Armor;
-		Info->Strength	= item.Strength;
+		Info->Strength = item.Strength;
 		Info->Dexterity = item.Dexterity;
 		Info->Intelligence = item.Intelligence;
 		Info->EquipmentType = item.EquipmentType;
-		Info->EquipmentSlot = item.EquipmentSlotType;
+		Info->EquipmentSlot = item.EquipmentSlot;
 		Widget->ItemToolTipInfo = *Info;
-
+		return Widget;
 	}
+	UE_LOG(LogTemp, Warning, TEXT("Controller Reference is null"));
 	return Widget;
 }
 
@@ -117,8 +117,7 @@ FSlateBrush UContainerSlot::GetIconBrush()
 
 void UContainerSlot::NativeConstruct()
 {
-	Super::NativeConstruct();
-	ControllerReference = Cast<AAdventureGamePlayerController>(GetOwningPlayer());
+	ControllerReference = Cast<AAdventureGamePlayerController>(GetWorld()->GetFirstPlayerController());
 	Icon->BrushDelegate.BindUFunction(this, FName("GetIconBrush"));
 	Icon->SynchronizeProperties();
 	ItemBorder->BrushColorDelegate.BindUFunction(this, FName("GetBorderColor"));
@@ -131,17 +130,22 @@ void UContainerSlot::NativeConstruct()
 	NameText->TextDelegate.BindUFunction(this, FName("GetNameText"));
 	NameText->ColorAndOpacityDelegate.BindUFunction(this, FName("GetBorderColor"));
 	NameText->SynchronizeProperties();
-
 }
 
 void UContainerSlot::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Mouse Enter Container"))
 	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
 	bIsHovered = ItemInformation.Icon != nullptr;
+	if (bIsHovered)
+	{
+		Icon->SetToolTip(GetToolTipWidget());
+	}
 }
 
 void UContainerSlot::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Mouse Leave Container"))
 	Super::NativeOnMouseLeave(InMouseEvent);
 	bIsHovered = false;
 }
@@ -150,15 +154,12 @@ void UContainerSlot::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 	if (!bIsHovered) { bIsRightButtonDown = false; return; }
-	if (bIsRightButtonDown)
+	if (!bIsRightButtonDown) { return; }
+	bIsRightButtonDown = false;
+	bIsHovered = false;
+	if (ControllerReference->Implements<UHUDInterface>())
 	{
-		bIsRightButtonDown = false;
-		bIsHovered = false;		
-		if (ControllerReference->Implements<UHUDInterface>())
-		{
-			IHUDInterface::Execute_UIUseContainerItem(ControllerReference, Index);
-		}
-
+		IHUDInterface::Execute_UIUseContainerItem(ControllerReference, Index);
 	}
 }
 
@@ -169,7 +170,6 @@ void UContainerSlot::NativeOnDragDetected(const FGeometry& InGeometry, const FPo
 	if (ItemInformation.Icon == nullptr) { OutOperation = nullptr; return; }
 	UDraggedItem* DraggedItem = CreateWidget<UDraggedItem>(this, DragWidgetStyle);
 	DraggedItem->DraggedItemInformation = ItemInformation;
-
 	UDragItem* Operation = NewObject<UDragItem>();
 	Operation->Payload = this;
 	Operation->DefaultDragVisual = DraggedItem;
@@ -181,14 +181,20 @@ void UContainerSlot::NativeOnDragDetected(const FGeometry& InGeometry, const FPo
 
 bool UContainerSlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
 {
+	UE_LOG(LogTemp, Warning, TEXT("On Drop"));
+	if (ControllerReference == nullptr) 
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Controller Reference is null"));
+		return false; 
+	}
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 	UDragItem* Operation = Cast<UDragItem>(InOperation);
-	if (Operation == nullptr) { return false; }
+	if (Operation == nullptr) 
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Operation is null"));
+		return false; 
+	}
 	int32 localDragedSlotIndex = Operation->Index;
-	
-	ControllerReference = Cast<AAdventureGamePlayerController>(GetWorld()->GetFirstPlayerController());
-	if (ControllerReference == nullptr) { UE_LOG(LogTemp, Warning, TEXT("Null Controller")); return false; }
-	if (!ControllerReference->Implements<UHUDInterface>()) { return false; }
 	if (Operation->bIsDraggedFromInventory)
 	{
 		if (localDragedSlotIndex < (uint8)E_EquipmentSlot::ES_TotalCount)
@@ -224,7 +230,6 @@ bool UContainerSlot::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEv
 
 FReply UContainerSlot::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-	UE_LOG(LogTemp, Warning, TEXT("Mouse Down %d"), Index);
 	Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 	bIsRightButtonDown = InMouseEvent.IsMouseButtonDown(EKeys::RightMouseButton);
 	FEventReply ReplyResult = UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton);
@@ -243,4 +248,11 @@ FReply UContainerSlot::NativeOnMouseMove(const FGeometry& InGeometry, const FPoi
 	Super::NativeOnMouseMove(InGeometry, InMouseEvent);
 	bIsHovered = ItemInformation.Icon != nullptr ? true : false;
 	return FReply::Unhandled();
+}
+
+void UContainerSlot::NativeOnInitialized()
+{
+	Super::NativeOnInitialized();
+	
+	
 }

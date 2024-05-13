@@ -169,9 +169,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_EquipmentType EquipmentType =  E_EquipmentType::ET_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	E_EquipmentSlot EquipmentSlot = E_EquipmentSlot::ES_Misc;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_Quality Quality = E_Quality::Q_Common;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_EquipmentSlotType EquipmentSlot = E_EquipmentSlotType::EST_Misc;
+	E_EquipmentSlotType EquipmentSlotType = E_EquipmentSlotType::EST_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float Duration = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)

@@ -61,11 +61,9 @@ bool AWorldActor::LoadItemFromList()
 		{
 			for (auto& Elem : list)
 			{
-				UE_LOG(LogTemp, Warning, TEXT("Key: %s"), *Elem.Key.ToString());
 				F_InventoryItem* Item = LocalItemList->FindRow<F_InventoryItem>(Elem.Key, "");
 				if (Item != nullptr)
 				{
-					UE_LOG(LogTemp, Warning, TEXT("Item: %s"), *Item->ID.ToString());
 					if (Item->ID == ID)
 					{
 						InventoryItem = *Item;
@@ -133,8 +131,7 @@ bool AWorldActor::OnActorUsed_Implementation(APlayerController* PlayerController
 			bool bAdded;
 			Controller->InventoryManagementComponent->TryToAddItemToInventory(InventoryItem, Controller->PlayerInventoryComponent, bAdded, InventoryItem);
 			if (bAdded)
-			{
-				UE_LOG(LogTemp, Warning, TEXT("Item added to inventory"));
+			{				
 				Destroy();
 			}
 			return Super::OnActorUsed_Implementation(PlayerController);

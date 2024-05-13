@@ -79,7 +79,6 @@ bool AUsableActor::OnActorUsed_Implementation(APlayerController* PlayerControlle
 FText AUsableActor::GetUseActionText_Implementation()
 {
 	FText ActionText = FText::FromString(FString::Printf(TEXT("%s %s"), *Action.ToString(), *FText::FromName(ActorName).ToString()));
-	UE_LOG(LogTemp, Warning, TEXT("Action: %s"), *ActionText.ToString());
 	return ActionText;
 }
 
