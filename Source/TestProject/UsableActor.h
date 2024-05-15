@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "UsableActorInterface.h"
 #include "GameFramework/Actor.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "UsableActor.generated.h"
 
 UCLASS()

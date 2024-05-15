@@ -3,4 +3,4 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"

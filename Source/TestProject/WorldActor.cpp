@@ -4,7 +4,7 @@
 #include "ItemList.h"
 #include "GameFramework/Actor.h"
 #include "Engine/DataTable.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "AdventureGameCharacter.h"
 #include "InventoryManagementComponent.h"
 #include "InventoryComponent.h"

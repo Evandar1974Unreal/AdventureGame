@@ -17,9 +17,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Shared", "Shared", "{577136
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "UnrealBuildTool.Plugins", "UnrealBuildTool.Plugins", "{7B5CFB44-F0FB-31DF-AE62-C3C096A29A7B}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "UE5", "Intermediate\ProjectFiles\UE5.vcxproj", "{CE34897D-EEFA-3E31-8EF8-C9391AD5CF38}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "UE5", "Intermediate\ProjectFiles\UE5.vcxproj", "{66709D46-E4C0-31B6-B4B0-464813A3E974}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "TestProject", "Intermediate\ProjectFiles\TestProject.vcxproj", "{5677F263-2B6B-32DF-AE88-92659E472E3E}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "TestProject", "Intermediate\ProjectFiles\TestProject.vcxproj", "{79AAF669-13A6-3286-804E-06AD3258E710}"
 	ProjectSection(ProjectDependencies) = postProject
 		{5215B504-B2CA-33DA-B54C-0B100AE4CD54} = {5215B504-B2CA-33DA-B54C-0B100AE4CD54}
 	EndProjectSection
@@ -137,21 +137,21 @@ Global
 		AvailablePlatforms=Win64
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{CE34897D-EEFA-3E31-8EF8-C9391AD5CF38}.DebugGame Editor|Win64.ActiveCfg = BuiltWithUnrealBuildTool|Win64
-		{CE34897D-EEFA-3E31-8EF8-C9391AD5CF38}.DebugGame|Win64.ActiveCfg = BuiltWithUnrealBuildTool|Win64
-		{CE34897D-EEFA-3E31-8EF8-C9391AD5CF38}.Development Editor|Win64.ActiveCfg = BuiltWithUnrealBuildTool|Win64
-		{CE34897D-EEFA-3E31-8EF8-C9391AD5CF38}.Development|Win64.ActiveCfg = BuiltWithUnrealBuildTool|Win64
-		{CE34897D-EEFA-3E31-8EF8-C9391AD5CF38}.Shipping|Win64.ActiveCfg = BuiltWithUnrealBuildTool|Win64
-		{5677F263-2B6B-32DF-AE88-92659E472E3E}.DebugGame Editor|Win64.ActiveCfg = DebugGame_Editor|x64
-		{5677F263-2B6B-32DF-AE88-92659E472E3E}.DebugGame Editor|Win64.Build.0 = DebugGame_Editor|x64
-		{5677F263-2B6B-32DF-AE88-92659E472E3E}.DebugGame|Win64.ActiveCfg = DebugGame|x64
-		{5677F263-2B6B-32DF-AE88-92659E472E3E}.DebugGame|Win64.Build.0 = DebugGame|x64
-		{5677F263-2B6B-32DF-AE88-92659E472E3E}.Development Editor|Win64.ActiveCfg = Development_Editor|x64
-		{5677F263-2B6B-32DF-AE88-92659E472E3E}.Development Editor|Win64.Build.0 = Development_Editor|x64
-		{5677F263-2B6B-32DF-AE88-92659E472E3E}.Development|Win64.ActiveCfg = Development|x64
-		{5677F263-2B6B-32DF-AE88-92659E472E3E}.Development|Win64.Build.0 = Development|x64
-		{5677F263-2B6B-32DF-AE88-92659E472E3E}.Shipping|Win64.ActiveCfg = Shipping|x64
-		{5677F263-2B6B-32DF-AE88-92659E472E3E}.Shipping|Win64.Build.0 = Shipping|x64
+		{66709D46-E4C0-31B6-B4B0-464813A3E974}.DebugGame Editor|Win64.ActiveCfg = BuiltWithUnrealBuildTool|Win64
+		{66709D46-E4C0-31B6-B4B0-464813A3E974}.DebugGame|Win64.ActiveCfg = BuiltWithUnrealBuildTool|Win64
+		{66709D46-E4C0-31B6-B4B0-464813A3E974}.Development Editor|Win64.ActiveCfg = BuiltWithUnrealBuildTool|Win64
+		{66709D46-E4C0-31B6-B4B0-464813A3E974}.Development|Win64.ActiveCfg = BuiltWithUnrealBuildTool|Win64
+		{66709D46-E4C0-31B6-B4B0-464813A3E974}.Shipping|Win64.ActiveCfg = BuiltWithUnrealBuildTool|Win64
+		{79AAF669-13A6-3286-804E-06AD3258E710}.DebugGame Editor|Win64.ActiveCfg = DebugGame_Editor|x64
+		{79AAF669-13A6-3286-804E-06AD3258E710}.DebugGame Editor|Win64.Build.0 = DebugGame_Editor|x64
+		{79AAF669-13A6-3286-804E-06AD3258E710}.DebugGame|Win64.ActiveCfg = DebugGame|x64
+		{79AAF669-13A6-3286-804E-06AD3258E710}.DebugGame|Win64.Build.0 = DebugGame|x64
+		{79AAF669-13A6-3286-804E-06AD3258E710}.Development Editor|Win64.ActiveCfg = Development_Editor|x64
+		{79AAF669-13A6-3286-804E-06AD3258E710}.Development Editor|Win64.Build.0 = Development_Editor|x64
+		{79AAF669-13A6-3286-804E-06AD3258E710}.Development|Win64.ActiveCfg = Development|x64
+		{79AAF669-13A6-3286-804E-06AD3258E710}.Development|Win64.Build.0 = Development|x64
+		{79AAF669-13A6-3286-804E-06AD3258E710}.Shipping|Win64.ActiveCfg = Shipping|x64
+		{79AAF669-13A6-3286-804E-06AD3258E710}.Shipping|Win64.Build.0 = Shipping|x64
 		{5215B504-B2CA-33DA-B54C-0B100AE4CD54}.DebugGame Editor|Win64.ActiveCfg = Development|Any CPU
 		{5215B504-B2CA-33DA-B54C-0B100AE4CD54}.DebugGame Editor|Win64.Build.0 = Development|Any CPU
 		{5215B504-B2CA-33DA-B54C-0B100AE4CD54}.DebugGame|Win64.ActiveCfg = Development|Any CPU
@@ -627,8 +627,8 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
-		{CE34897D-EEFA-3E31-8EF8-C9391AD5CF38} = {233774A8-CC9D-3FA9-86D1-90573E92B704}
-		{5677F263-2B6B-32DF-AE88-92659E472E3E} = {DE1F8B53-6C02-3C13-9101-A7C8D96F3FF6}
+		{66709D46-E4C0-31B6-B4B0-464813A3E974} = {233774A8-CC9D-3FA9-86D1-90573E92B704}
+		{79AAF669-13A6-3286-804E-06AD3258E710} = {DE1F8B53-6C02-3C13-9101-A7C8D96F3FF6}
 		{5215B504-B2CA-33DA-B54C-0B100AE4CD54} = {A338B9E2-A559-34BE-A46D-F789DD488FAD}
 		{DC9AE569-3D54-3D82-8D78-277B8F6907F3} = {A338B9E2-A559-34BE-A46D-F789DD488FAD}
 		{0BFBE63A-B98A-3411-8EEB-8918FEC737B3} = {A338B9E2-A559-34BE-A46D-F789DD488FAD}

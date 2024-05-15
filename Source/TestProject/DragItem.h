@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "Blueprint/DragDropOperation.h"
 #include "DragItem.generated.h"
 

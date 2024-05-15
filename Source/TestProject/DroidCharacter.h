@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "InputActionValue.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "DroidCharacter.generated.h"
 
 

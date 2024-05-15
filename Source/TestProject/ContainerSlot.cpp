@@ -5,7 +5,7 @@
 #include "HUDInterface.h"
 #include "DraggedItem.h"
 #include "DragItem.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "AdventureGamePlayerController.h"
 #include "Engine/Texture2D.h"
 #include "Components/Image.h"

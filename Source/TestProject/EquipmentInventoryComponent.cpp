@@ -1,7 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "EquipmentInventoryComponent.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "UObject/Class.h"
 #include "AdventureGameCharacter.h"
 #include "WeaponActor.h"
@@ -94,7 +94,7 @@ void UEquipmentInventoryComponent::UpdateEquipedMeshes(int32 index)
 	if (DroidCharacter && index < byte)
 	{
 		F_InventoryItem item = GetInventoryItem(index);
-		LocalWeapon = item.Weapon;
+		//LocalWeapon = item.Weapon;
 		LocalEquipmentMesh = item.EquipmentMesh;
 		E_EquipmentSlot slot = E_EquipmentSlot(index);
 		switch (slot)

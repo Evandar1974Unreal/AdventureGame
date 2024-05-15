@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UsableActor.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "GameFramework/Actor.h"
 #include "WeaponActor.generated.h"
 

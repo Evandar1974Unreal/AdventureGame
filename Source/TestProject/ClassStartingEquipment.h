@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "ClassStartingEquipment.generated.h"
 
 /**

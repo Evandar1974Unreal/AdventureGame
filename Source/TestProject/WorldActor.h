@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "UsableActor.h"
 #include "ItemList.h"
 #include "GameFramework/Actor.h"

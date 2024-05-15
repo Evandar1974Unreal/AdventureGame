@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "InventoryComponent.h"
 #include "EquipmentInventoryComponent.generated.h"
 

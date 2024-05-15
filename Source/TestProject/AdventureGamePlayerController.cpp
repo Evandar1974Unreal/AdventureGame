@@ -18,7 +18,7 @@
 #include "InteractiveText.h"
 #include "PlayerFrame.h"
 #include "HudLayout.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "Blueprint/UserWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h" 

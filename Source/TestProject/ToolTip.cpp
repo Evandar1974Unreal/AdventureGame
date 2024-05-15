@@ -2,7 +2,7 @@
 
 
 #include "ToolTip.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "UObject/Class.h"
 #include "Components/Border.h"
 #include "Components/TextBlock.h"

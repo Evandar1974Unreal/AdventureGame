@@ -4,7 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "InventoryComponent.h"
 #include "Camera/CameraComponent.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"

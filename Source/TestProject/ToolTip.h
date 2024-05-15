@@ -4,7 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Globals.h"
+#include "InventorySystem/Public/GlobalValues.h"
 #include "ToolTip.generated.h"
 
 /**
