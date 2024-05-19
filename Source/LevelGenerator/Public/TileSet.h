@@ -18,7 +18,12 @@ public:
 protected:
 	// Called when the game starts or when spawned
 	virtual void BeginPlay() override;
-
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = true), Category = "Tiles")
+	TArray<TSubclassOf<class AWallTile>> WallTiles;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = true), Category = "Tiles")
+	TArray<TSubclassOf<class AFloorTile>> FloorTiles;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = true), Category = "Tiles")
+	TArray<class ADoorTile*> DoorTiles;
 public:	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
