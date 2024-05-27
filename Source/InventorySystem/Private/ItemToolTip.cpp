@@ -200,23 +200,9 @@ enum ESlateVisibility UItemToolTip::GetDexterityVisibility()
 	return ESlateVisibility::Collapsed;
 }
 
-FText UItemToolTip::GetIntelligenceText()
-{
-	if (ItemToolTipInfo.Intelligence > 0)
-	{
-		return FText::FromString("Intelligence: " + FString::FromInt(ItemToolTipInfo.Intelligence));
-	}
-	return FText::FromString("");
-}
 
-enum ESlateVisibility UItemToolTip::GetIntelligenceVisibility()
-{
-	if (ItemToolTipInfo.Intelligence > 0)
-	{
-		return ESlateVisibility::SelfHitTestInvisible;
-	}
-	return ESlateVisibility::Collapsed;
-}
+
+
 
 FText UItemToolTip::GetUseText()
 {

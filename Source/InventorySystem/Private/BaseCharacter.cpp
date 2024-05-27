@@ -47,12 +47,14 @@ ABaseCharacter::ABaseCharacter(const FObjectInitializer& ObjectInitializer) : Su
 	L_Hand = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("L_Hand"));
 	L_UpperArm = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("L_UpperArm"));
 	L_LowerArm = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("L_LowerArm"));
+	L_Clavicle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("L_Clavicle"));
 	R_LowerLeg = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("R_LowerLeg"));
 	R_UpperLeg = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("R_UpperLeg"));
 	R_Foot = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("R_Foot"));
 	R_Hand = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("R_Hand"));
 	R_UpperArm = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("R_UpperArm"));
 	R_LowerArm = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("R_LowerArm"));
+	R_Clavicle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("R_Clavicle"));
 	Pelvis = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Pelvis"));
 	Belly = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Belly"));
 	R_Toes = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("R_Toes"));
@@ -78,6 +80,8 @@ ABaseCharacter::ABaseCharacter(const FObjectInitializer& ObjectInitializer) : Su
 	R_Toes->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("ball_r"));
 	L_Toes->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("ball_l"));
 	Neck->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("neck_01"));
+	L_Clavicle->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("clavicle_l"));
+	R_Clavicle->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("clavicle_r"));
 
 }
 
@@ -118,107 +122,132 @@ void ABaseCharacter::Server_SetHeadMesh_Implementation(class UStaticMesh* NewMes
 
 void ABaseCharacter::Server_SetTorsoMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	TorsoMesh = NewMesh;
+	OnRep_TorsoMesh();
 }
 
 void ABaseCharacter::Server_SetLLowerArmMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	LLowerArmMesh = NewMesh;
+	OnRep_LLowerArmMesh();
 }
 
 void ABaseCharacter::Server_SetRLowerArmMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	RLowerArmMesh = NewMesh;
+	OnRep_RLowerArmMesh();
 }
 
 void ABaseCharacter::Server_SetLUpperArmMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	LUpperArmMesh = NewMesh;
+	OnRep_LUpperArmMesh();
 }
 
 void ABaseCharacter::Server_SetRUpperArmMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	RUpperArmMesh = NewMesh;
+	OnRep_RUpperArmMesh();
 }
 
 void ABaseCharacter::Server_SetLHandMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	LHandMesh = NewMesh;
+	OnRep_LHandMesh();
 }
 
 void ABaseCharacter::Server_SetRHandMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	RHandMesh = NewMesh;
+	OnRep_RHandMesh();
 }
 
 void ABaseCharacter::Server_SetLLowerLegMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	LLowerLegMesh = NewMesh;
+	OnRep_LLowerLegMesh();
 }
 
 void ABaseCharacter::Server_SetRLowerLegMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	RLowerLegMesh = NewMesh;
+	OnRep_RLowerLegMesh();
 }
 
 void ABaseCharacter::Server_SetLUpperLegMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	LUpperLegMesh = NewMesh;
+	OnRep_LUpperLegMesh();
 }
 
 void ABaseCharacter::Server_SetRUpperLegMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	RUpperLegMesh = NewMesh;
+	OnRep_RUpperLegMesh();
 }
 
 void ABaseCharacter::Server_SetLFootMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	LFootMesh = NewMesh;
+	OnRep_LFootMesh();
 }
 
 void ABaseCharacter::Server_SetRFootMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	RFootMesh = NewMesh;
+	OnRep_RFootMesh();
 }
 
 void ABaseCharacter::Server_SetPelvisMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	PelvisMesh = NewMesh;
+	OnRep_PelvisMesh();
 }
 
 void ABaseCharacter::Server_SetBellyMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	BellyMesh = NewMesh;
+	OnRep_BellyMesh();
 }
 
 void ABaseCharacter::Server_SetNeckMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	NeckMesh = NewMesh;
+	OnRep_NeckMesh();
 }
 
 void ABaseCharacter::Server_SetLClavicleMesh_Implementation(class UStaticMesh* NewMesh)
 {
+	if (NewMesh != nullptr)
+	{
+		LClavicleMesh = NewMesh;
+		OnRep_LClavicleMesh();	
+	}
 
 }
 
 void ABaseCharacter::Server_SetRClavicleMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	RClavicleMesh = NewMesh;		
+	OnRep_RClavicleMesh();
 }
 
 void ABaseCharacter::Server_SetLToesMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	LToesMesh = NewMesh;
+	OnRep_LToesMesh();
 }
 
 void ABaseCharacter::Server_SetRToesMesh_Implementation(class UStaticMesh* NewMesh)
 {
-
+	RToesMesh = NewMesh;
+	OnRep_RToesMesh();
 }
 
 void ABaseCharacter::Server_SetMainHandMesh_Implementation(class USkeletalMesh* NewMesh)
 {
-
+	MainHandMesh = NewMesh;
+	OnRep_MainHandMesh();
 }
 
 void ABaseCharacter::OnRep_HeadMesh()

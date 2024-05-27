@@ -42,6 +42,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "WorldActor")
 	class UStaticMesh* nullMesh;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, ReplicatedUsing = OnRep_ActorMaterial, Category = "WorldActor")
+	class UMaterial* ActorMaterial;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "WorldActor")
 	UDataTable* ItemList;
 
@@ -60,6 +63,8 @@ public:
 	UFUNCTION()
 	void OnRep_WorldMesh();
 
+	UFUNCTION()
+	void OnRep_ActorMaterial();
 
 	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

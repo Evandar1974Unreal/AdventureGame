@@ -36,7 +36,7 @@ enum class E_EquipmentType : uint8
 {
 	ET_Weapon UMETA(DisplayName = "Weapon"),
 	ET_Armor UMETA(DisplayName = "Armor"),
-	ET_Accessory UMETA(DisplayName = "Accessory"),
+	ET_Accessory UMETA(DisplayName = "Processor"),
 	ET_Module UMETA(DisplayName = "Module"),
 	ET_Upgrade UMETA(DisplayName = "Upgrade"),
 	ET_Misc UMETA(DisplayName = "Misc")
@@ -67,7 +67,7 @@ enum class E_EquipmentSlot : uint8
 	ES_LeftToes UMETA(DisplayName = "Left Toes"),
 	ES_RightToes UMETA(DisplayName = "Right Toes"),
 	ES_Weapon UMETA(DisplayName = "Weapon"),
-	ES_Accessory UMETA(DisplayName = "Accessory"),
+	ES_Accessory UMETA(DisplayName = "Processor"),
 	ES_Module UMETA(DisplayName = "Module"),
 	ES_Upgrade UMETA(DisplayName = "Upgrade"),
 	ES_Misc UMETA(DisplayName = "Misc"),
@@ -100,7 +100,7 @@ enum class E_EquipmentSlotType : uint8
 	EST_LeftToes UMETA(DisplayName = "Left Toes"),
 	EST_RightToes UMETA(DisplayName = "Right Toes"),
 	EST_Weapon UMETA(DisplayName = "Weapon"),
-	EST_Accessory UMETA(DisplayName = "Accessory"),
+	EST_Accessory UMETA(DisplayName = "Processor"),
 	EST_Module UMETA(DisplayName = "Module"),
 	EST_Upgrade UMETA(DisplayName = "Upgrade"),
 	EST_Misc UMETA(DisplayName = "Misc")
@@ -167,7 +167,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_ItemType Type = E_ItemType::IT_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	E_EquipmentType EquipmentType =  E_EquipmentType::ET_Misc;
+	E_EquipmentType EquipmentType = E_EquipmentType::ET_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_EquipmentSlot EquipmentSlot = E_EquipmentSlot::ES_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -193,11 +193,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	bool bStackable = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 StackSize =1;
+	int32 StackSize = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 MaxStackSize=1;
+	int32 MaxStackSize = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Level=1;
+	int32 Level = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float Durability = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -233,7 +233,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 Dexterity = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Intelligence = 0;
+	float EnergyDrain = 0.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float EnergyGeneration = 0.0f;
 };
 
 USTRUCT(BlueprintType)
@@ -349,11 +351,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float Armor = 0.0f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float EnergyDrain = 0.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	float EnergyGeneration = 0.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 Strength = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 Dexterity = 0;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite)
-	int32 Intelligence = 0;
 
 
 };
@@ -451,7 +455,7 @@ public:
 
 USTRUCT(BlueprintType)
 struct F_NPCItems : public FTableRowBase
-{	
+{
 	GENERATED_BODY()
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -512,6 +516,6 @@ static void SetArrayElement(T item, TArray<T>& item_array, int32 index)
 	if (item_array.Num() - 1 < index)
 		item_array.SetNum(index);
 
-	item_array[index]= item;
+	item_array[index] = item;
 }
 

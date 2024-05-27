@@ -102,64 +102,64 @@ void UCharacterInventoryComponent::UpdateEquipedMeshes(int32 index)
 			DroidCharacter->Server_SetHeadMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_Neck:
-			DroidCharacter->NeckMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetNeckMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_Torso:
-			DroidCharacter->TorsoMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetTorsoMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_Belly:
-			DroidCharacter->BellyMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetBellyMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_Pelvis:
-			DroidCharacter->PelvisMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetPelvisMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_LeftUpperArm:
-			DroidCharacter->LUpperArmMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetLUpperArmMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_LeftLowerArm:
-			DroidCharacter->LLowerArmMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetLLowerArmMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_LeftHand:
-			DroidCharacter->LHandMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetLHandMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_RightUpperArm:
-			DroidCharacter->RUpperArmMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetRUpperArmMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_RightLowerArm:
-			DroidCharacter->RLowerArmMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetRLowerArmMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_RightHand:
-			DroidCharacter->RHandMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetRHandMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_LeftUpperLeg:
-			DroidCharacter->LUpperLegMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetLUpperLegMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_LeftLowerLeg:
-			DroidCharacter->LLowerLegMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetLLowerLegMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_LeftFoot:
-			DroidCharacter->LFootMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetLFootMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_RightUpperLeg:
-			DroidCharacter->RUpperLegMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetRUpperLegMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_RightLowerLeg:
-			DroidCharacter->RLowerLegMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetRLowerLegMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_RightFoot:
-			DroidCharacter->RFootMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetRFootMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_LeftToes:
-			DroidCharacter->LToesMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetLToesMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_RightToes:
-			DroidCharacter->RToesMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetRToesMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_RightShoulder:
-			DroidCharacter->RClavicleMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetRClavicleMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_LeftShoulder:
-			DroidCharacter->LClavicleMesh = LocalEquipmentMesh;
+			DroidCharacter->Server_SetLClavicleMesh(LocalEquipmentMesh);
 			break;
 		case E_EquipmentSlot::ES_Misc:
 			break;

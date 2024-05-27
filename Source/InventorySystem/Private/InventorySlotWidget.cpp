@@ -87,7 +87,6 @@ UUserWidget* UInventorySlotWidget::GetToolTipWidget()
 		Info->Armor = item.Armor;
 		Info->Strength = item.Strength;
 		Info->Dexterity = item.Dexterity;
-		Info->Intelligence = item.Intelligence;
 		Info->EquipmentType = item.EquipmentType;
 		Info->EquipmentSlot = item.EquipmentSlot;
 		Widget->ItemToolTipInfo = *Info;

@@ -44,7 +44,6 @@ UWidget* UHotbarSlotWidget::GetToolTipWidget()
 	ToolTipInfo.Armor = Item.Armor;
 	ToolTipInfo.Strength = Item.Strength;
 	ToolTipInfo.Dexterity = Item.Dexterity;
-	ToolTipInfo.Intelligence = Item.Intelligence;
 	Widget->ItemToolTipInfo = ToolTipInfo;
 	}
 	return Widget;

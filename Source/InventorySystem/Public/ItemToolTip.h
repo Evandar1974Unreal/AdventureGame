@@ -79,10 +79,7 @@ public:
 	FText GetDexterityText();
 	UFUNCTION()
 	enum ESlateVisibility GetDexterityVisibility();
-	UFUNCTION()
-	FText GetIntelligenceText();
-	UFUNCTION()
-	enum ESlateVisibility GetIntelligenceVisibility();
+
 	UFUNCTION()
 	FText GetUseText();
 	UFUNCTION()

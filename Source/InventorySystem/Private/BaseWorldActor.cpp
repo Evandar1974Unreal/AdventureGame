@@ -104,6 +104,7 @@ void ABaseWorldActor::Server_InitiallizeItemData_Implementation()
 	{
 		LoadItemFromList();
 		OnRep_WorldMesh();
+		OnRep_ActorMaterial();
 		UpdateItemAmount();
 	}
 
@@ -112,6 +113,14 @@ void ABaseWorldActor::Server_InitiallizeItemData_Implementation()
 void ABaseWorldActor::OnRep_WorldMesh()
 {
 	StaticMesh->SetStaticMesh(WorldMesh);
+}
+
+void ABaseWorldActor::OnRep_ActorMaterial()
+{
+	if (ActorMaterial && StaticMesh)
+	{
+		StaticMesh->SetMaterial(0, ActorMaterial);
+	}
 }
 
 void ABaseWorldActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -130,7 +139,7 @@ bool ABaseWorldActor::OnActorUsed_Implementation(APlayerController* PlayerContro
 			bool bAdded;
 			Controller->InventoryManagementComponent->TryToAddItemToInventory(InventoryItem, Controller->CharacterInventoryComponent, bAdded, InventoryItem);
 			if (bAdded)
-			{				
+			{
 				Destroy();
 			}
 			return Super::OnActorUsed_Implementation(PlayerController);

@@ -160,7 +160,6 @@ bool UEquipmentWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDrop
 	auto DraggedWidget = Cast<UUserWidget>(InOperation->Payload);
 	if (DraggedWidget)
 	{
-
 		return EquipmentVisibility == ESlateVisibility::Visible;
 	}
 	return false;

@@ -1296,8 +1296,7 @@ void UBaseInventoryManagementComponent::UpdateEquipedStats()
 	int32 LocalDamage = 0;
 	int32 LocalArmor = 0;
 	int32 LocalStrength = 0;
-	int32 LocalDexterity = 0;
-	int32 LocalIntelligence = 0;
+	int32 LocalDexterity = 0;	
 	for (int32 i = 0; i < (uint8)E_EquipmentSlot::ES_TotalCount; i++)
 	{
 		F_InventoryItem LocalItem = PlayerInventory->GetInventoryItem(i);
@@ -1306,16 +1305,14 @@ void UBaseInventoryManagementComponent::UpdateEquipedStats()
 			LocalDamage += LocalItem.Damage;
 			LocalArmor += LocalItem.Armor;
 			LocalStrength += LocalItem.Strength;
-			LocalDexterity += LocalItem.Dexterity;
-			LocalIntelligence += LocalItem.Intelligence;
+			LocalDexterity += LocalItem.Dexterity;			
 		}
 
 	}
 	Damage = LocalDamage;
 	Armour = LocalArmor;
 	Strength = LocalStrength;
-	Dexterity = LocalDexterity;
-	Intelligence = LocalIntelligence;
+	Dexterity = LocalDexterity;	
 }
 
 #pragma endregion
