@@ -403,6 +403,8 @@ void ABaseCharacter::EquipArmour()
 	R_Toes->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("ball_r"));
 	L_Toes->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("ball_l"));
 	Neck->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("neck_01"));
+	L_Clavicle->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("clavicle_l"));
+	R_Clavicle->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("clavicle_r"));
 }
 
 

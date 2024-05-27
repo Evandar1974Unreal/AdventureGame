@@ -20,7 +20,7 @@ UInventorySlotWidget::UInventorySlotWidget(const FObjectInitializer& ObjectIniti
 
 ESlateVisibility UInventorySlotWidget::GetBorderVisibility()
 {
-	return ItemInformation.Icon == nullptr ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden;
+	return ItemInformation.Icon == nullptr ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible;
 }
 
 FText UInventorySlotWidget::GetAmmountText()
@@ -55,7 +55,8 @@ FLinearColor UInventorySlotWidget::GetBorderColor()
 	default:
 		Color = QualityColor.poor;
 		break;
-	}	
+	}
+	//UE_LOG(LogTemp, Warning, TEXT("GetBorderColor %s"), *Color.ToString());
 	return Color;
 }
 

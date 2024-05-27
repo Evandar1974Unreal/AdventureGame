@@ -95,6 +95,10 @@ void UCharacterInventoryComponent::UpdateEquipedMeshes(int32 index)
 		F_InventoryItem item = GetInventoryItem(index);
 		LocalWeapon = item.Weapon;
 		LocalEquipmentMesh = item.EquipmentMesh;
+		if (item.EquipmentMaterial)
+		{
+			LocalEquipmentMesh->SetMaterial(0, item.EquipmentMaterial);
+		}
 		E_EquipmentSlot slot = E_EquipmentSlot(index);
 		switch (slot)
 		{

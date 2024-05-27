@@ -341,6 +341,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	class UStaticMesh* EquipmentMesh = nullptr;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	class UMaterial* EquipmentMaterial = nullptr;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_EquipmentType EquipmentType = E_EquipmentType::ET_Misc;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	E_EquipmentSlot EquipmentSlot = E_EquipmentSlot::ES_Misc;
