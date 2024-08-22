@@ -58,3 +58,4 @@
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
 *.uasset filter=lfs diff=lfs merge=lfs -text
+Content/ModularSciFi/Levels/LandscapePreview.umap filter=lfs diff=lfs merge=lfs -text
