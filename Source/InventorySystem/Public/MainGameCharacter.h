@@ -119,6 +119,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DroidComponent")
 	class USpringArmComponent* CameraBoom = nullptr;
 
+	//replicated values for animation
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadWrite, Category = "Movement")
+	float forwardValue = 0;
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadWrite, Category = "Movement")
+	float rightValue = 0;
+	class UDroidAnimInstance* animInstance = nullptr;
+
 
 
 	void BeginPlay() override;
@@ -137,6 +144,7 @@ public:
 
 	void StopJumping_Implementation() override;
 
+	void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 protected:
 	void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 
@@ -153,4 +161,9 @@ protected:
 	//input look interface and value replication for animation
 	void TurnAtRate(float Rate);
 	void LookUpAtRate(float Rate);
+
+	UFUNCTION(Server, Unreliable)
+	void ServerMoveForward(float Value);
+	UFUNCTION(Server, Unreliable)
+	void ServerMoveRight(float Value);
 };

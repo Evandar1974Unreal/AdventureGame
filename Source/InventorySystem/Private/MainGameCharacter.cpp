@@ -6,6 +6,8 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Net/UnrealNetwork.h"
+#include "DroidAnimInstance.h"
 #include "GameFramework/SpringArmComponent.h"
 
 AMainGameCharacter::AMainGameCharacter(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer.SetDefaultSubobjectClass<UCharacterMovementComponent>(CharacterMovementComponentName))
@@ -21,14 +23,21 @@ AMainGameCharacter::AMainGameCharacter(const FObjectInitializer& ObjectInitializ
 void AMainGameCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	PlayerController = Cast<APlayerController>(GetController());
-	
+	PlayerController = Cast<APlayerController>(GetController());	
 	PlayerController->EnableInput(PlayerController);
+	animInstance = Cast<UDroidAnimInstance>(GetMesh()->GetAnimInstance());
 }
 
 void AMainGameCharacter::OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode)
 {
 	Super::OnMovementModeChanged(PrevMovementMode, PreviousCustomMode);
+}
+
+void AMainGameCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMainGameCharacter, forwardValue);
+	DOREPLIFETIME(AMainGameCharacter, rightValue);
 }
 
 void AMainGameCharacter::StopJumping_Implementation()
@@ -101,7 +110,11 @@ void AMainGameCharacter::Look(const FInputActionValue& Value)
 
 void AMainGameCharacter::InputAxisForward(float Value)
 {
-
+	if (animInstance != nullptr)
+	{
+		Value != 0.0f ? animInstance->bShouldMove = true : animInstance->bShouldMove = false;
+	}
+	ServerMoveForward(Value);
 	FRotator rawRotation;
 	FRotator rotation;
 	FVector direction;
@@ -126,6 +139,11 @@ void AMainGameCharacter::InputAxisForward(float Value)
 
 void AMainGameCharacter::InputAxisRight(float Value)
 {
+	if (animInstance != nullptr)
+	{
+		Value != 0.0f ? animInstance->bShouldMove = true : animInstance->bShouldMove = false;
+	}
+	ServerMoveRight(Value);
 	FRotator rawRightRotation;
 	FRotator rightRotation;
 	FVector rightDirection;
@@ -155,4 +173,14 @@ void AMainGameCharacter::TurnAtRate(float Rate)
 void AMainGameCharacter::LookUpAtRate(float Rate)
 {
 	AddControllerPitchInput(Rate * BaseTurnRate * GetWorld()->GetDeltaSeconds());
+}
+
+void AMainGameCharacter::ServerMoveForward_Implementation(float Value)
+{
+	forwardValue = Value;
+}
+
+void AMainGameCharacter::ServerMoveRight_Implementation(float Value)
+{
+	rightValue = Value;
 }

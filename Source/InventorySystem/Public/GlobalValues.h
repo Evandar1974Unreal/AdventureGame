@@ -43,6 +43,18 @@ enum class E_EquipmentType : uint8
 };
 
 UENUM(BlueprintType)
+enum class E_EquipedWeaponClass : uint8
+{
+	EWC_None UMETA(DisplayName = "None"),
+	EWC_Pistol UMETA(DisplayName = "Pistol"),
+	EWC_Rifle UMETA(DisplayName = "Rifle"),
+	EWC_Shotgun UMETA(DisplayName = "Shotgun"),
+	EWC_Sword UMETA(DisplayName = "Sword"),
+	EWC_Axe UMETA(DisplayName = "Axe")
+};
+
+
+UENUM(BlueprintType)
 enum class E_EquipmentSlot : uint8
 {
 	ES_Head UMETA(DisplayName = "Head"),
