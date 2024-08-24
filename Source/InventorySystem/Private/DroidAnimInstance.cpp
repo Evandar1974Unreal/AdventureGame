@@ -8,7 +8,7 @@
 void UDroidAnimInstance::NativeInitializeAnimation()
 {
 	Super::NativeInitializeAnimation();
-	character = Cast<AMainGameCharacter>(GetOwningActor());
+	character = Cast<ACharacter>(GetOwningActor());
 	if (character)
 	{
 		characterMovementComponent = character->GetCharacterMovement();
@@ -22,8 +22,11 @@ void UDroidAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	{
 		velocity = characterMovementComponent->Velocity;
 		groundSpeed = velocity.Length();
-		right = character->rightValue * groundSpeed;
-		forward = character->forwardValue * groundSpeed;
+		AMainGameCharacter* LocalChar = Cast<AMainGameCharacter>(character);
+		right = LocalChar->rightValue * groundSpeed;
+		forward = LocalChar->forwardValue * groundSpeed;
+		UE_LOG(LogTemp, Warning, TEXT("Right %f"), right);
+		UE_LOG(LogTemp, Warning, TEXT("Froward %f"), forward);
 		bShouldMove = (groundSpeed > moveThreshold) && (characterMovementComponent->GetCurrentAcceleration() != FVector(0.0f, 0.0f, 0.0f));
 		bIsFalling = characterMovementComponent->IsFalling();
 	}

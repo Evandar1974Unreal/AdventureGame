@@ -63,6 +63,8 @@ void AMainGameCharacter::Move_Implementation(const struct FInputActionValue& Val
 		const FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
 
 		// add movement 
+		forwardValue = MovementVector.Y;
+		rightValue = MovementVector.X;
 		AddMovementInput(ForwardDirection, MovementVector.Y);
 		AddMovementInput(RightDirection, MovementVector.X);
 	}
@@ -93,7 +95,6 @@ void AMainGameCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 
 void AMainGameCharacter::Move(const FInputActionValue& Value)
 {
-
 	// input is a Vector2D
 	FVector2D MovementVector = Value.Get<FVector2D>();
 	InputAxisForward(MovementVector.Y);
@@ -110,10 +111,13 @@ void AMainGameCharacter::Look(const FInputActionValue& Value)
 
 void AMainGameCharacter::InputAxisForward(float Value)
 {
+	UE_LOG(LogTemp, Warning, TEXT("Forward %f"), Value);
 	if (animInstance != nullptr)
 	{
 		Value != 0.0f ? animInstance->bShouldMove = true : animInstance->bShouldMove = false;
 	}
+	UE_LOG(LogTemp, Warning, TEXT("Forward %f"), Value);
+	forwardValue = Value;
 	ServerMoveForward(Value);
 	FRotator rawRotation;
 	FRotator rotation;
@@ -143,6 +147,8 @@ void AMainGameCharacter::InputAxisRight(float Value)
 	{
 		Value != 0.0f ? animInstance->bShouldMove = true : animInstance->bShouldMove = false;
 	}
+	UE_LOG(LogTemp, Warning, TEXT("Right %f"), Value);
+	rightValue = Value;
 	ServerMoveRight(Value);
 	FRotator rawRightRotation;
 	FRotator rightRotation;

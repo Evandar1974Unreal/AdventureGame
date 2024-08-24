@@ -8,7 +8,7 @@
 #include "DroidAnimInstance.generated.h"
 
 /**
- * 
+ *
  */
 UCLASS()
 class INVENTORYSYSTEM_API UDroidAnimInstance : public UAnimInstance
@@ -18,7 +18,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "References")
 	class UCharacterMovementComponent* characterMovementComponent;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "References")
-	class AMainGameCharacter* character;
+	class ACharacter* character;
 
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
@@ -34,13 +34,20 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
 	bool bShouldMove;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
-	float moveThreshold = 0.1f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
-	E_EquipedWeaponClass equipedWeaponClass;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
 	bool bIsAiming;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
 	bool bIsArmed;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
+	bool bIsCrouching;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
+	bool bIsSprinting;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
+	bool bIsLockedOn;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
+	float moveThreshold = 0.1f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement Variable")
+	E_EquipedWeaponClass equipedWeaponClass;
+
 
 	void NativeInitializeAnimation() override;
 

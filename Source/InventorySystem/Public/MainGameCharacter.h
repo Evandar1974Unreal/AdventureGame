@@ -120,10 +120,11 @@ public:
 	class USpringArmComponent* CameraBoom = nullptr;
 
 	//replicated values for animation
-	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadWrite, Category = "Movement")
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Movement")
 	float forwardValue = 0;
-	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadWrite, Category = "Movement")
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Movement")
 	float rightValue = 0;
+
 	class UDroidAnimInstance* animInstance = nullptr;
 
 
