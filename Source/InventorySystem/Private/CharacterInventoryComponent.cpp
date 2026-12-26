@@ -2,6 +2,7 @@
 
 #include "CharacterInventoryComponent.h"
 #include "UObject/Class.h"
+#include "Components/StaticMeshComponent.h"
 #include "MainGameCharacter.h"
 #include "BaseWeaponActor.h"
 
@@ -95,75 +96,93 @@ void UCharacterInventoryComponent::UpdateEquipedMeshes(int32 index)
 		F_InventoryItem item = GetInventoryItem(index);
 		LocalWeapon = item.Weapon;
 		LocalEquipmentMesh = item.EquipmentMesh;
-		if (item.EquipmentMaterial)
-		{
-			LocalEquipmentMesh->SetMaterial(0, item.EquipmentMaterial);
-		}
+		UStaticMeshComponent* EquipmentMeshComponent = nullptr;
 		E_EquipmentSlot slot = E_EquipmentSlot(index);
 		switch (slot)
 		{
 		case E_EquipmentSlot::ES_Head:
 			DroidCharacter->Server_SetHeadMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->Head;
 			break;
 		case E_EquipmentSlot::ES_Neck:
 			DroidCharacter->Server_SetNeckMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->Neck;
 			break;
 		case E_EquipmentSlot::ES_Torso:
 			DroidCharacter->Server_SetTorsoMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->Torso;
 			break;
 		case E_EquipmentSlot::ES_Belly:
 			DroidCharacter->Server_SetBellyMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->Belly;
 			break;
 		case E_EquipmentSlot::ES_Pelvis:
 			DroidCharacter->Server_SetPelvisMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->Pelvis;
 			break;
 		case E_EquipmentSlot::ES_LeftUpperArm:
 			DroidCharacter->Server_SetLUpperArmMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->L_UpperArm;
 			break;
 		case E_EquipmentSlot::ES_LeftLowerArm:
 			DroidCharacter->Server_SetLLowerArmMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->L_LowerArm;
 			break;
 		case E_EquipmentSlot::ES_LeftHand:
 			DroidCharacter->Server_SetLHandMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->L_Hand;
 			break;
 		case E_EquipmentSlot::ES_RightUpperArm:
 			DroidCharacter->Server_SetRUpperArmMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->R_UpperArm;
 			break;
 		case E_EquipmentSlot::ES_RightLowerArm:
 			DroidCharacter->Server_SetRLowerArmMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->R_LowerArm;
 			break;
 		case E_EquipmentSlot::ES_RightHand:
 			DroidCharacter->Server_SetRHandMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->R_Hand;
 			break;
 		case E_EquipmentSlot::ES_LeftUpperLeg:
 			DroidCharacter->Server_SetLUpperLegMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->L_UpperLeg;
 			break;
 		case E_EquipmentSlot::ES_LeftLowerLeg:
 			DroidCharacter->Server_SetLLowerLegMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->L_LowerLeg;
 			break;
 		case E_EquipmentSlot::ES_LeftFoot:
 			DroidCharacter->Server_SetLFootMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->L_Foot;
 			break;
 		case E_EquipmentSlot::ES_RightUpperLeg:
 			DroidCharacter->Server_SetRUpperLegMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->R_UpperLeg;
 			break;
 		case E_EquipmentSlot::ES_RightLowerLeg:
 			DroidCharacter->Server_SetRLowerLegMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->R_LowerLeg;
 			break;
 		case E_EquipmentSlot::ES_RightFoot:
 			DroidCharacter->Server_SetRFootMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->R_Foot;
 			break;
 		case E_EquipmentSlot::ES_LeftToes:
 			DroidCharacter->Server_SetLToesMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->L_Toes;
 			break;
 		case E_EquipmentSlot::ES_RightToes:
 			DroidCharacter->Server_SetRToesMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->R_Toes;
 			break;
 		case E_EquipmentSlot::ES_RightShoulder:
 			DroidCharacter->Server_SetRClavicleMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->R_Clavicle;
 			break;
 		case E_EquipmentSlot::ES_LeftShoulder:
 			DroidCharacter->Server_SetLClavicleMesh(LocalEquipmentMesh);
+			EquipmentMeshComponent = DroidCharacter->L_Clavicle;
 			break;
 		case E_EquipmentSlot::ES_Misc:
 			break;
@@ -174,6 +193,11 @@ void UCharacterInventoryComponent::UpdateEquipedMeshes(int32 index)
 			break;
 		default:
 			break;
+		}
+
+		if (EquipmentMeshComponent)
+		{
+			EquipmentMeshComponent->SetMaterial(0, item.EquipmentMaterial);
 		}
 	}
 }

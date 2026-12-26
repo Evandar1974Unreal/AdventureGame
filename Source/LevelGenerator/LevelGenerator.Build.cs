@@ -19,7 +19,7 @@ public class LevelGenerator : ModuleRules
 				// ... add other private include paths required here ...
 			}
             );
-        PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "UMG", "Slate", "SlateCore" });
+        PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "UMG", "Slate", "SlateCore", "NavigationSystem", "AIModule" });
 
         PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore","RenderCore" });
 

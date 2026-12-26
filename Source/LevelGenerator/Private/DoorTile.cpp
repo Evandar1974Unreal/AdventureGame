@@ -2,12 +2,16 @@
 
 
 #include "DoorTile.h"
+#include "Components/StaticMeshComponent.h"
 
 // Sets default values
 ADoorTile::ADoorTile()
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = false;
+	DoorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DoorMesh"));
+	SetRootComponent(DoorMesh);
+	DoorMesh->SetCollisionProfileName(TEXT("BlockAll"));
 
 }
 
@@ -24,4 +28,3 @@ void ADoorTile::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 }
-

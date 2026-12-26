@@ -2,7 +2,7 @@
 
 
 #include "HotbarWidget.h"
-#include "UMG/Public/Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "DragWidgetOp.h"
 #include "DragItemOp.h"
 

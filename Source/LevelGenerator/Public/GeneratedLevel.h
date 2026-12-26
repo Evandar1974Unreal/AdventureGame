@@ -1,28 +1,32 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "LevelRecipe.h"
 #include "GeneratedLevel.generated.h"
 
 UCLASS()
 class LEVELGENERATOR_API AGeneratedLevel : public AActor
 {
 	GENERATED_BODY()
-	
-public:	
-	// Sets default values for this actor's properties
+public:
 	AGeneratedLevel();
-
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) FLevelLayout Layout;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TArray<TObjectPtr<class ALevelMechanism>> Mechanisms;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TArray<TObjectPtr<AActor>> GameplayActors;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) int32 ProgressFlags = 0;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) bool bReady = false;
+	bool Build(const FLevelLayout& InLayout, const ULevelModuleCatalog& Catalog, FString& Error);
+	FVector PlacementLocation(const FLevelPlacement& Placement) const;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 protected:
-	// Called when the game starts or when spawned
-	virtual void BeginPlay() override;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = true), Category = "Tiles")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiles")
 	TArray<TSubclassOf<class ATileSet>> Tilesets;
-
-public:	
-	// Called every frame
-	virtual void Tick(float DeltaTime) override;
-
+private:
+	UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Structure;
+	UPROPERTY() TArray<TObjectPtr<class UInstancedStaticMeshComponent>> Details;
+	UPROPERTY() TObjectPtr<class ALevelNavigationBounds> NavigationBounds;
+	UPROPERTY() TObjectPtr<class ALevelNavigationData> NavigationData;
+	void Box(const FVector& Center, const FVector& Size, const FRotator& Rotation = FRotator::ZeroRotator);
+	void Passage(const FLevelLink& Link);
 };

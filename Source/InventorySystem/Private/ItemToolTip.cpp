@@ -30,7 +30,6 @@ enum ESlateVisibility UItemToolTip::GetBorderVisibility()
 
 FLinearColor UItemToolTip::GetBorderColor()
 {
-	FLinearColor LocalColour;
 	F_QualityColours LocalQualityColours;
 	switch (ItemToolTipInfo.Quality)
 	{
@@ -65,55 +64,46 @@ FText UItemToolTip::GetNameText()
 
 FText UItemToolTip::GetTypeText()
 {
-	TEnumAsByte<E_ItemType> YourEnumValue = ItemToolTipInfo.Type;
-	TEnumAsByte<E_EquipmentType> ETypeValue = ItemToolTipInfo.EquipmentType;
-	TEnumAsByte<E_EquipmentSlot> ESlotValue = ItemToolTipInfo.EquipmentSlot;
-	UEnum* EnumPtr = FindObject<UEnum>(ANY_PACKAGE, TEXT("E_ItemType"), true);
-	UEnum* TypeEnumPtr = FindObject<UEnum>(ANY_PACKAGE, TEXT("E_EquipmentType"), true);
-	UEnum* SlotEnumPtr = FindObject<UEnum>(ANY_PACKAGE, TEXT("E_EquipmentSlot"), true);
-	FText ItemType;
-	FText TypeText;
-	FText SlotText;
-	if (!TypeEnumPtr)
+	const E_ItemType ItemTypeValue = ItemToolTipInfo.Type;
+	const E_EquipmentType EquipmentTypeValue = ItemToolTipInfo.EquipmentType;
+	const E_EquipmentSlot EquipmentSlotValue = ItemToolTipInfo.EquipmentSlot;
+	const UEnum* ItemTypeEnum = StaticEnum<E_ItemType>();
+	const UEnum* EquipmentTypeEnum = StaticEnum<E_EquipmentType>();
+	const UEnum* EquipmentSlotEnum = StaticEnum<E_EquipmentSlot>();
+	if (!ItemTypeEnum || !EquipmentTypeEnum || !EquipmentSlotEnum)
 	{
-		return FText::FromString("Bad Enum");
+		return FText::FromString(TEXT("Bad Enum"));
 	}
-	if (ItemToolTipInfo.Type != E_ItemType::IT_Equipment)
+
+	if (ItemTypeValue != E_ItemType::IT_Equipment)
 	{
 #if WITH_EDITOR
-		ItemType = EnumPtr->GetDisplayNameTextByValue(YourEnumValue.GetIntValue());
-		return ItemType;
+		return ItemTypeEnum->GetDisplayNameTextByValue(static_cast<int64>(ItemTypeValue));
 #else
-
-		ItemType = EnumPtr->GetEnumName(YourEnumValue.GetIntValue());
-		return ItemType;
+		return FText::FromString(ItemTypeEnum->GetNameStringByValue(static_cast<int64>(ItemTypeValue)));
 #endif
 	}
-	switch (ItemToolTipInfo.EquipmentType)
+
+	switch (EquipmentTypeValue)
 	{
 	case E_EquipmentType::ET_Armor:
+	{
 #if WITH_EDITOR
-
-		TypeText = TypeEnumPtr->GetDisplayNameTextByValue(ETypeValue.GetIntValue());
-		SlotText = SlotEnumPtr->GetDisplayNameTextByValue(ESlotValue.GetIntValue());
-		return FText::Format(FText::FromString("{0} {1}"), TypeText, SlotText);
+		const FText TypeText = EquipmentTypeEnum->GetDisplayNameTextByValue(static_cast<int64>(EquipmentTypeValue));
+		const FText SlotText = EquipmentSlotEnum->GetDisplayNameTextByValue(static_cast<int64>(EquipmentSlotValue));
 #else
-		TypeText = TypeEnumPtr->GetEnumName(ETypeValue.GetIntValue());
-		SlotText = SlotEnumPtr->GetEnumName(ESlotValue.GetIntValue());
-		return FText::Format(FText::FromString("{0} {1}"), TypeText, SlotText);
-#endif		
-		break;
+		const FText TypeText = FText::FromString(EquipmentTypeEnum->GetNameStringByValue(static_cast<int64>(EquipmentTypeValue)));
+		const FText SlotText = FText::FromString(EquipmentSlotEnum->GetNameStringByValue(static_cast<int64>(EquipmentSlotValue)));
+#endif
+		return FText::Format(FText::FromString(TEXT("{0} {1}")), TypeText, SlotText);
+	}
 	default:
 #if WITH_EDITOR
-		TypeText = TypeEnumPtr->GetDisplayNameTextByValue(ETypeValue.GetIntValue());
-		return TypeText;
+		return EquipmentTypeEnum->GetDisplayNameTextByValue(static_cast<int64>(EquipmentTypeValue));
 #else
-		TypeText = TypeEnumPtr->GetEnumName(ETypeValue.GetIntValue());
-		return TypeText;
+		return FText::FromString(EquipmentTypeEnum->GetNameStringByValue(static_cast<int64>(EquipmentTypeValue)));
 #endif
-		break;
 	}
-	FText LocalText;
 }
 
 enum ESlateVisibility UItemToolTip::GetVisibility()

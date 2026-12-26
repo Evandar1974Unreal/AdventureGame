@@ -1,0 +1,110 @@
+# Generated sci-fi campaign
+
+## Play
+
+Open the **Generated / CampaignEntry** map in the Content Browser and play
+standalone. Existing startup maps and game modes are unchanged.
+
+- WASD: move; mouse: look; E: use a pickup or terminal.
+- Click: attack an enemy.
+- F5: checkpoint while standing inside a room; F9: restore.
+- Collect the keycard, activate the security switch, route source -> relay ->
+  security -> lifts, complete the objective, and use the exit.
+- Landing lift terminals **call** the platform; the platform terminal **travels**.
+- A mission has eleven bases. Completing base eleven validates the next complete
+  mission before advancing. Inventory and health carry forward.
+
+An existing checkpoint loads at startup. An incompatible or damaged checkpoint
+is reported and is not silently replaced. Launch a separate campaign with a
+`?CampaignSlot=MyCampaign` map URL option; names accept letters, digits, and
+underscores. Multiplayer is intentionally rejected in this first implementation.
+
+## Determinism
+
+Captive's numbering is used for **new layouts**, not replicas of its maps:
+
+`Seed = ((Mission - 1) * 11) + Base`
+
+Mission starts at one; base is 1-11; arithmetic overflow is rejected. Level
+identity also includes generator version, catalog fingerprint, settings, and
+the approved retry index. Changing code or content without changing the
+appropriate version is not supported.
+
+Topology uses versioned xorshift32 and unbiased bounded sampling. Encounters and
+loot use independent streams. Catalog entries and socket IDs are sorted before use.
+Integer positions and quarter-turn rotations produce canonical layout records
+and a checksum independently of actor spawning, asset load order, or world
+physics. Client/server reconstruction can build on this contract later; AI,
+player actions, physics, doors, and lifts will still need server authority.
+
+## Modules and construction
+
+The default catalog uses the audited **740 x 340** sci-fi hallway floor mesh.
+Two-by-four, two-by-six, and three-by-four assemblies retain its native scale and
+account for its pivot. Floors are slightly offset visually above their collision
+surface to prevent coplanar rendering. Repeated meshes use instancing.
+
+Rooms, corridors, caps, ceilings, stairs, doors, and lift shafts currently use
+deterministic collision shells. This is a playable structural kit, not a complete
+art pass of every available modular pack. The supplied stair/lift geometry is
+purpose-built; imported stair meshes require their own measured adapters.
+
+Create a **LevelModuleCatalog** data asset to author additional room definitions:
+
+- Give every module a unique stable ID and a half-size quantized to ten units.
+- Pair each detail mesh with its local transform. These meshes are visual;
+  collision comes from the structural shell.
+- Empty socket lists derive four face-centre sockets. Authored sockets may be
+  offset along a face, with one per face, stable IDs, and matching compatibility
+  tags. Keep at least 300 units between a socket centre and a corner.
+- Use cardinal socket directions and quarter-turn orientations. The topology
+  connects modules freely in 3D; it is not a room-per-cell grid.
+- Detail assets must be referenced by cooked data assets or hard references.
+  The default floor kit has an explicit cooked reference in the campaign mode.
+- Increment the catalog version when changing mesh content in place.
+
+The builder's **Preview Level** and **Clear Generated Level** buttons support
+editor inspection. For playable generated maps, select the generated campaign
+game mode and set the navigation system class to **LevelNavigationSystem** in
+World Settings. The supplied entry map already has both.
+
+Legacy tile-set, dimension, and difficulty fields remain for serialized
+compatibility; the new generator uses its catalog and generation settings.
+
+## Validation and saves
+
+Generation uses bounded placement attempts and whole-recipe retries. A complete
+mission is approved atomically, with the accepted attempts recorded. Runtime
+never substitutes a different base number. Occupied volumes include wall and
+ceiling thickness; optional loops cannot bypass progression gates. A state-space
+solver checks keycards, switches, power routes, objectives, and reachability.
+
+The validation commandlet regenerates every approved recipe and writes an
+approval manifest plus optional mesh bounds/collision audit. The default run
+checks **91 missions / 1,001 bases**:
+
+```powershell
+$Project = (Get-Location).Path + '\TestProject.uproject'
+& 'E:\EpicEngines\UE_5.7\Engine\Binaries\Win64\UnrealEditor-Cmd.exe' $Project -run=ValidateGeneratedLevels -Missions=91 -AuditAssets -nullrhi -unattended -nop4
+```
+
+Use `-Catalog=/Game/MyCatalog.MyCatalog` for an authored catalog and
+`-Output=C:\Reports\ApprovedLevels.json` to choose the report destination.
+`-CreateEntryMap` creates the opt-in entry map only when it does not already
+exist; it deliberately refuses to overwrite an existing map.
+
+Run Unreal automation tests under **Adventure.LevelGenerator**. They cover
+numbering/RNG vectors, repeatability, invalid layouts, authored sockets, save
+integrity, physical floors/stairs/lifts, pickups, enemy damage, and restored
+entity state, use-action traces, player stair/lift traversal, queued lift
+passengers, and all eleven base transitions including mission rollover and
+inventory/health continuity. These are Unreal automation tests, not Visual Studio
+native tests.
+
+Schema-one saves preserve full recipe identity, inventory, health, safe player
+position, and stable-ID mutable entity states. Two alternating slots retain the
+previous checkpoint; every write is read back and verified. Checksums use
+canonical reflected state with invariant text content and normalized signed zero,
+not unstable binary text serialization metadata. Unsupported schemas/content,
+external save changes, corruption, missing assets, exhausted generation, and navigation failures are
+reported explicitly.

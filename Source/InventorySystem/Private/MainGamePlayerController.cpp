@@ -442,14 +442,14 @@ void AMainGamePlayerController::SetPlayerViewMode(bool bIsThirdPerson)
 		CharacterReference->bUseControllerRotationYaw = false;
 		CharacterReference->GetCharacterMovement()->bOrientRotationToMovement = true;
 		CharacterReference->FollowCamera->bUsePawnControlRotation = false;
-		CharacterReference->FollowCamera->AddLocalOffset(FVector(0, 24, 16), false, false);
+		CharacterReference->FollowCamera->AddLocalOffset(FVector(0, 24, 16), false);
 		CharacterReference->CameraBoom->TargetArmLength = 372;
 		return;
 	}
 	CharacterReference->bUseControllerRotationYaw = true;
 	CharacterReference->GetCharacterMovement()->bOrientRotationToMovement = false;
 	CharacterReference->FollowCamera->bUsePawnControlRotation = true;
-	CharacterReference->FollowCamera->AddLocalOffset(FVector(0, -24, -16), false, false);
+	CharacterReference->FollowCamera->AddLocalOffset(FVector(0, -24, -16), false);
 	CharacterReference->CameraBoom->TargetArmLength = 0;
 }
 

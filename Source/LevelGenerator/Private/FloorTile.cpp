@@ -2,12 +2,16 @@
 
 
 #include "FloorTile.h"
+#include "Components/StaticMeshComponent.h"
 
 // Sets default values
 AFloorTile::AFloorTile()
 {
  	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = false;
+	FloorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FloorMesh"));
+	SetRootComponent(FloorMesh);
+	FloorMesh->SetCollisionProfileName(TEXT("BlockAll"));
 
 }
 
@@ -24,4 +28,3 @@ void AFloorTile::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 }
-

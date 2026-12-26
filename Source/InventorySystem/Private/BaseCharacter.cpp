@@ -61,27 +61,27 @@ ABaseCharacter::ABaseCharacter(const FObjectInitializer& ObjectInitializer) : Su
 	L_Toes = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("L_Toes"));
 	Neck = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Neck"));
 	
-	Head->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("head"));
-	Torso->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("spine_03"));
-	L_LowerLeg->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("calf_l"));
-	L_UpperLeg->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("thigh_l"));
-	L_Foot->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("foot_l"));
-	L_Hand->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("hand_l"));
-	L_UpperArm->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("upperarm_l"));
-	L_LowerArm->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("lowerarm_l"));
-	R_LowerLeg->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("calf_r"));
-	R_UpperLeg->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("thigh_r"));
-	R_Foot->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("foot_r"));
-	R_Hand->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("hand_r"));
-	R_UpperArm->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("upperarm_r"));
-	R_LowerArm->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("lowerarm_r"));
-	Pelvis->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("pelvis"));
-	Belly->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("spine_01"));
-	R_Toes->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("ball_r"));
-	L_Toes->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("ball_l"));
-	Neck->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("neck_01"));
-	L_Clavicle->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("clavicle_l"));
-	R_Clavicle->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("clavicle_r"));
+	Head->SetupAttachment(GetMesh(), FName("head"));
+	Torso->SetupAttachment(GetMesh(), FName("spine_03"));
+	L_LowerLeg->SetupAttachment(GetMesh(), FName("calf_l"));
+	L_UpperLeg->SetupAttachment(GetMesh(), FName("thigh_l"));
+	L_Foot->SetupAttachment(GetMesh(), FName("foot_l"));
+	L_Hand->SetupAttachment(GetMesh(), FName("hand_l"));
+	L_UpperArm->SetupAttachment(GetMesh(), FName("upperarm_l"));
+	L_LowerArm->SetupAttachment(GetMesh(), FName("lowerarm_l"));
+	R_LowerLeg->SetupAttachment(GetMesh(), FName("calf_r"));
+	R_UpperLeg->SetupAttachment(GetMesh(), FName("thigh_r"));
+	R_Foot->SetupAttachment(GetMesh(), FName("foot_r"));
+	R_Hand->SetupAttachment(GetMesh(), FName("hand_r"));
+	R_UpperArm->SetupAttachment(GetMesh(), FName("upperarm_r"));
+	R_LowerArm->SetupAttachment(GetMesh(), FName("lowerarm_r"));
+	Pelvis->SetupAttachment(GetMesh(), FName("pelvis"));
+	Belly->SetupAttachment(GetMesh(), FName("spine_01"));
+	R_Toes->SetupAttachment(GetMesh(), FName("ball_r"));
+	L_Toes->SetupAttachment(GetMesh(), FName("ball_l"));
+	Neck->SetupAttachment(GetMesh(), FName("neck_01"));
+	L_Clavicle->SetupAttachment(GetMesh(), FName("clavicle_l"));
+	R_Clavicle->SetupAttachment(GetMesh(), FName("clavicle_r"));
 
 }
 
@@ -406,7 +406,6 @@ void ABaseCharacter::EquipArmour()
 	L_Clavicle->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("clavicle_l"));
 	R_Clavicle->AttachToComponent(GetMesh(), FAttachmentTransformRules(EAttachmentRule::SnapToTarget, true), FName("clavicle_r"));
 }
-
 
 
 

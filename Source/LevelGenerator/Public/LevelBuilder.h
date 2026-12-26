@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "TileSet.h"
+#include "LevelRecipe.h"
 #include "LevelBuilder.generated.h"
 
 UCLASS()
@@ -31,6 +32,22 @@ public:
 	int32 MaxRooms;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Level Generation")
 	int32 PuzzleDificulty;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Level Generation")
+	TObjectPtr<ULevelModuleCatalog> Catalog;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Level Generation")
+	FLevelSettings Settings;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Level Generation")
+	TObjectPtr<class AGeneratedLevel> CurrentLevel;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Level Generation")
+	FString LastError;
+	UFUNCTION(BlueprintCallable, Category = "Level Generation")
+	class AGeneratedLevel* GenerateBase(int32 Mission, int32 Base);
+	class AGeneratedLevel* BuildCandidate(const FLevelLayout& Layout);
+	void Commit(class AGeneratedLevel* Candidate);
+	UFUNCTION(CallInEditor, BlueprintCallable, Category = "Level Generation")
+	void PreviewLevel();
+	UFUNCTION(CallInEditor, BlueprintCallable, Category = "Level Generation")
+	void ClearGeneratedLevel();
 	AActor* GenerateLevel();
 
 	AActor* GenerateLevel(int32 Seed);

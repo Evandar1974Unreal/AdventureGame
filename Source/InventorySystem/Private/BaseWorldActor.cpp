@@ -70,11 +70,11 @@ bool ABaseWorldActor::LoadItemFromList()
 						if (InventoryItem.WorldMesh)
 						{
 							WorldMesh = InventoryItem.WorldMesh;
-							return true;
 							if (InventoryItem.EquipmentMaterial)
 							{
 								ActorMaterial = InventoryItem.EquipmentMaterial;
 							}
+							return true;
 						}
 						UE_LOG(LogTemp, Warning, TEXT("Item does not have a WorldMesh"));
 						WorldMesh = nullMesh;

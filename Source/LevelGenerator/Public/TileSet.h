@@ -24,6 +24,8 @@ protected:
 	TArray<TSubclassOf<class AFloorTile>> FloorTiles;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (AllowPrivateAccess = true), Category = "Tiles")
 	TArray<class ADoorTile*> DoorTiles;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiles")
+	TArray<TSubclassOf<class ADoorTile>> DoorTileClasses;
 public:	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
