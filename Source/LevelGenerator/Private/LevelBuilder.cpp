@@ -50,7 +50,7 @@ AGeneratedLevel* ALevelBuilder::GenerateBase(int32 Mission, int32 Base)
 	return Candidate;
 }
 
-AGeneratedLevel* ALevelBuilder::BuildCandidate(const FLevelLayout& Layout)
+AGeneratedLevel* ALevelBuilder::BuildCandidate(const FLevelLayout& Layout, bool GeometryOnly)
 {
 	if (!Catalog) { Catalog = ULevelModuleCatalog::CreatePrototype(this); }
 	FActorSpawnParameters Parameters;
@@ -58,7 +58,7 @@ AGeneratedLevel* ALevelBuilder::BuildCandidate(const FLevelLayout& Layout)
 	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	AGeneratedLevel* Candidate = GetWorld()->SpawnActor<AGeneratedLevel>(GetActorLocation(), FRotator::ZeroRotator, Parameters);
 	if (!Candidate) { LastError = TEXT("Failed to spawn generated level."); }
-	else if (!Candidate->Build(Layout, *Catalog, LastError)) { Candidate->Destroy(); Candidate = nullptr; }
+	else if (!Candidate->Build(Layout, *Catalog, LastError, GeometryOnly)) { Candidate->Destroy(); Candidate = nullptr; }
 	if (!Candidate) { UE_LOG(LogTemp, Error, TEXT("%s"), *LastError); }
 	return Candidate;
 }

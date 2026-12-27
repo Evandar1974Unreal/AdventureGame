@@ -55,6 +55,7 @@ bool UBaseInventoryComponent::InitInventory(int32 InventorySize)
 
 F_InventoryItem UBaseInventoryComponent::GetInventoryItem(int32 Index)
 {
+	if (!Inventory.IsValidIndex(Index)) { UE_LOG(LogTemp, Warning, TEXT("Invalid inventory read index %d"), Index); return F_InventoryItem(); }
 	F_InventoryItem item = Inventory[Index];
 	return ItemIsValid(item) ? item : F_InventoryItem();
 
@@ -62,12 +63,14 @@ F_InventoryItem UBaseInventoryComponent::GetInventoryItem(int32 Index)
 
 bool UBaseInventoryComponent::SetInventoryItem(int32 Index, F_InventoryItem Item)
 {
+	if (!Inventory.IsValidIndex(Index)) { UE_LOG(LogTemp, Warning, TEXT("Invalid inventory write index %d"), Index); return false; }
 	Inventory[Index] = Item;
 	return true;
 }
 
 bool UBaseInventoryComponent::ClearInventoryItem(int32 Index)
 {
+	if (!Inventory.IsValidIndex(Index)) { UE_LOG(LogTemp, Warning, TEXT("Invalid inventory clear index %d"), Index); return false; }
 	if (ItemIsValid(Inventory[Index]))
 	{
 		Inventory[Index] = F_InventoryItem();
@@ -132,11 +135,8 @@ bool UBaseInventoryComponent::DecreaseInventorySize(int32 Amount)
 
 bool UBaseInventoryComponent::LoadInventoryItems(TArray<F_InventoryItem> InventoryItems, int32 InventorySize)
 {
-	Inventory.Empty();
-	for (int32 i = 0; i < InventorySize-1; i++)
-	{
-		Inventory.Add(F_InventoryItem());
-	}
+	if (InventorySize < 0 || InventoryItems.Num() > InventorySize) { UE_LOG(LogTemp, Warning, TEXT("Inventory load exceeds available slots.")); return false; }
+	Inventory.Init(F_InventoryItem(), InventorySize);
 	for (int32 i = 0; i < InventoryItems.Num(); i++)
 	{
 		SetInventoryItem(i, InventoryItems[i]);

@@ -6,13 +6,20 @@ Open the **Generated / CampaignEntry** map in the Content Browser and play
 standalone. Existing startup maps and game modes are unchanged.
 
 - WASD: move; mouse: look; E: use a pickup or terminal.
-- Click: attack an enemy.
+- Left click: attack; hold for automatic/spray weapons. R: reload; V: sensor scan.
+- F1-F4: select droid; H: toggle squad hold/follow; G: rally; P: chip editor.
+- I: inventory; Up/Down: select; Enter: equip/unequip; C: supplies; X: drop.
 - F5: checkpoint while standing inside a room; F9: restore.
 - Collect the keycard, activate the security switch, route source -> relay ->
   security -> lifts, complete the objective, and use the exit.
 - Landing lift terminals **call** the platform; the platform terminal **travels**.
 - A mission has eleven bases. Completing base eleven validates the next complete
-  mission before advancing. Inventory and health carry forward.
+  mission before advancing. Inventory, equipment, ammunition and health carry forward.
+
+The campaign starts with a Knuckle-Duster. Rolled loot uses an independent,
+recipe-derived item stream; equipment never changes layout or required puzzles.
+See [itemisation documentation](../InventorySystem/README.md) for weapon families,
+rarity, armour/internal devices, resource behavior and prototype-art limitations.
 
 An existing checkpoint loads at startup. An incompatible or damaged checkpoint
 is reported and is not silently replaced. Launch a separate campaign with a
@@ -101,10 +108,16 @@ passengers, and all eleven base transitions including mission rollover and
 inventory/health continuity. These are Unreal automation tests, not Visual Studio
 native tests.
 
-Schema-one saves preserve full recipe identity, inventory, health, safe player
-position, and stable-ID mutable entity states. Two alternating slots retain the
-previous checkpoint; every write is read back and verified. Checksums use
-canonical reflected state with invariant text content and normalized signed zero,
-not unstable binary text serialization metadata. Unsupported schemas/content,
-external save changes, corruption, missing assets, exhausted generation, and navigation failures are
-reported explicitly.
+Schema-three squad saves preserve full recipe identity, four independent droids,
+exact bags/equipment/programs, health/resources/cooldowns and stable-ID mutable
+entity states including dropped items. Original schema-one and schema-two saves
+are verified against their legacy projections before migration into a verified
+squad checkpoint, retaining bag contents and the original alternating-slot copy.
+Unknown legacy definitions and incompatible item catalogs are rejected explicitly.
+
+Two alternating slots retain the previous checkpoint; every write is read back
+and verified. Checksums use canonical reflected state with invariant text content
+and normalized signed zero, not unstable binary text serialization metadata.
+Schema-two keys are lowercased and sorted recursively for editor/cooked consistency.
+Unsupported schemas/content, external save changes, corruption, missing assets,
+exhausted generation, and navigation failures are reported explicitly.

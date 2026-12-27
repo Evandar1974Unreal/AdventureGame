@@ -317,22 +317,58 @@ bool FGeneratedGameplayTest::RunTest(const FString& Parameters)
 	UGameplayStatics::ApplyDamage(Enemy, 100, PC, Pawn, nullptr);
 	TestEqual(TEXT("Enemy dies"), Enemy->Health, 0.0f);
 	TestFalse(TEXT("Dead enemy cannot obstruct progression"), Enemy->GetActorEnableCollision());
+	F_InventoryItem Weapon, Armour, Module;
+	if (!UItemisationLibrary::RollItem(Mode->ItemCatalog, TEXT("Weapon.Pistol"), 123, 6, E_Quality::Q_Rare, Weapon, Error) ||
+		!UItemisationLibrary::RollItem(Mode->ItemCatalog, TEXT("Armour.Tindron.2"), 124, 6, E_Quality::Q_Epic, Armour, Error) ||
+		!UItemisationLibrary::RollItem(Mode->ItemCatalog, TEXT("Internal.1"), 125, 6, E_Quality::Q_Legendary, Module, Error)) { AddError(Error); return false; }
+	PC->Inventory->SetInventoryItem(63, Weapon);
+	TestTrue(TEXT("Bag action equips weapon without shifting 64 slots"), Pawn->Items->EquipFromBag(PC->Inventory, 63));
+	Pawn->Items->Equipment[2] = Armour; Pawn->Items->Equipment[23] = Module;
+	Pawn->Items->Equipment[21].Instance.Ammo = 4; Pawn->Items->Equipment[21].Instance.Reserve = 7;
+	Pawn->Items->Energy = 22; Pawn->Items->AttackWait = .2f; Pawn->Items->ReloadWait = .7f;
+	const FGuid EquippedIdentity = Pawn->Items->Equipment[21].Instance.Identity;
+	const FGuid BagIdentity = PC->Inventory->Inventory[63].Instance.Identity;
+	const float Capacity = Pawn->Items->Stats().Capacity;
+	F_InventoryItem DroppedItem;
+	if (!UItemisationLibrary::RollItem(Mode->ItemCatalog, TEXT("Weapon.Pistol"), 126, 6, E_Quality::Q_Rare, DroppedItem, Error)) { AddError(Error); return false; }
+	DroppedItem.Instance.Ammo = 3; DroppedItem.Instance.Reserve = 8;
+	for (int32 Id = 9000; Id <= 9001; ++Id)
+	{
+		FActorSpawnParameters DropParameters; DropParameters.Owner = Level; DropParameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AGeneratedLevelLoot* Drop = Context.World->SpawnActor<AGeneratedLevelLoot>(FVector(130, 0, 90), FRotator::ZeroRotator, DropParameters);
+		if (!TestNotNull(TEXT("Dynamic drop fixture"), Drop)) { return false; }
+		Drop->StableId = Id; Drop->InventoryItem = DroppedItem; Drop->bWasUsed = Id == 9001;
+		Level->GameplayActors.Add(Drop);
+	}
 	Pawn->Health = 73;
 	TestTrue(TEXT("Checkpoint persisted and verified"), Mode->SaveCampaign());
 	PC->Inventory->InitInventory(64);
+	Pawn->Items->Equipment.Init(F_InventoryItem(), 26); Pawn->Items->Energy = 100;
 	Pawn->Health = 19;
 	TestTrue(TEXT("Restore accepted"), Mode->LoadCampaign());
 	AGeneratedLevel* Restored = Mode->Builder->CurrentLevel;
 	TestEqual(TEXT("Same base hash after restoring"), Restored->Layout.Hash, Mode->Approved[0].Hash);
 	TestEqual(TEXT("Puzzle states restored"), Restored->ProgressFlags, 127);
 	int32 Collected = 0, Dead = 0;
+	AGeneratedLevelLoot* RestoredDrop = nullptr;
+	AGeneratedLevelLoot* ConsumedDrop = nullptr;
 	for (AActor* Actor : Restored->GameplayActors)
 	{
-		if (const AGeneratedLevelLoot* Item = Cast<AGeneratedLevelLoot>(Actor)) { Collected += Item->bWasUsed; }
+		if (AGeneratedLevelLoot* Item = Cast<AGeneratedLevelLoot>(Actor))
+		{
+			Collected += Item->StableId < 9000 && Item->bWasUsed;
+			if (Item->StableId == 9000) { RestoredDrop = Item; }
+			if (Item->StableId == 9001) { ConsumedDrop = Item; }
+		}
 		if (const AGeneratedLevelEnemy* Target = Cast<AGeneratedLevelEnemy>(Actor)) { Dead += Target->Health == 0; }
 	}
 	TestEqual(TEXT("Collected pickup stays consumed"), Collected, 1);
 	TestEqual(TEXT("Dead enemy stays dead"), Dead, 1);
+	if (!TestNotNull(TEXT("Active dynamic drop restored"), RestoredDrop) || !TestNotNull(TEXT("Consumed dynamic drop restored"), ConsumedDrop)) { return false; }
+	TestTrue(TEXT("Drop identity and ownership retained"), RestoredDrop->InventoryItem.Instance.Identity == DroppedItem.Instance.Identity && RestoredDrop->GetOwner() == Restored);
+	TestEqual(TEXT("Drop ammunition retained"), RestoredDrop->InventoryItem.Instance.Ammo, 3);
+	TestEqual(TEXT("Drop reserve retained"), RestoredDrop->InventoryItem.Instance.Reserve, 8);
+	TestTrue(TEXT("Consumed drop stays hidden and noncolliding"), ConsumedDrop->bWasUsed && ConsumedDrop->IsHidden() && !ConsumedDrop->GetActorEnableCollision());
 	auto FinishLoading = [&]()
 	{
 		for (int32 I = 0; I < 3000 && Mode->IsLoading(); ++I)
@@ -344,8 +380,19 @@ bool FGeneratedGameplayTest::RunTest(const FString& Parameters)
 		return TestFalse(TEXT("Navigation and player restore complete"), Mode->IsLoading());
 	};
 	if (!FinishLoading()) { return false; }
-	TestEqual(TEXT("Player inventory restored after readiness"), PC->Inventory->GetInventoryItemCount(), 1);
+	TestEqual(TEXT("Player inventory restored after readiness"), PC->Inventory->GetInventoryItemCount(), 2);
 	TestEqual(TEXT("Player health restored after readiness"), Pawn->Health, 73.0f);
+	TestTrue(TEXT("Exact equipped weapon restored"), Pawn->Items->Equipment[21].Instance.Identity == EquippedIdentity);
+	TestTrue(TEXT("Last bag slot instance restored"), PC->Inventory->Inventory[63].Instance.Identity == BagIdentity);
+	TestEqual(TEXT("Spent ammunition remains spent"), Pawn->Items->Equipment[21].Instance.Ammo, 4);
+	TestEqual(TEXT("Reserve ammunition restored"), Pawn->Items->Equipment[21].Instance.Reserve, 7);
+	TestEqual(TEXT("Internal capacity recomputed, not accumulated"), Pawn->Items->Stats().Capacity, Capacity);
+	TestTrue(TEXT("Energy restored with at most one normal frame of recharge"), Pawn->Items->Energy >= 22.f &&
+		Pawn->Items->Energy <= 22.f + Pawn->Items->Stats().Recharge / 60.f + UE_KINDA_SMALL_NUMBER);
+	TestFalse(TEXT("Consumed drop cannot grant another reward"), ConsumedDrop->OnActorUsed_Implementation(PC));
+	TestTrue(TEXT("Restored active drop can be collected"), RestoredDrop->OnActorUsed_Implementation(PC));
+	TestFalse(TEXT("Restored drop cannot be collected twice"), RestoredDrop->OnActorUsed_Implementation(PC));
+	TestEqual(TEXT("Only one dynamic-drop reward"), PC->Inventory->GetInventoryItemCount(), 3);
 	for (int32 Base = 1; Base <= 11; ++Base)
 	{
 		for (AActor* Actor : Mode->Builder->CurrentLevel->GameplayActors)
@@ -360,8 +407,16 @@ bool FGeneratedGameplayTest::RunTest(const FString& Parameters)
 		if (!FinishLoading()) { return false; }
 		TestEqual(TEXT("Base numbering advances correctly"), Mode->Builder->CurrentLevel->Layout.Recipe.Base, Base == 11 ? 1 : Base + 1);
 		TestEqual(TEXT("Mission advances only after base eleven"), Mode->Builder->CurrentLevel->Layout.Recipe.Mission, Base == 11 ? 2 : 1);
-		TestEqual(TEXT("Inventory carried across each base"), PC->Inventory->GetInventoryItemCount(), 1);
+		TestEqual(TEXT("Inventory carried across each base"), PC->Inventory->GetInventoryItemCount(), 3);
 		TestEqual(TEXT("Player health carried across each base"), Pawn->Health, 73.0f);
+		TestTrue(TEXT("Exact equipped weapon carried across each base"), Pawn->Items->Equipment[21].Instance.Identity == EquippedIdentity);
+		TestTrue(TEXT("Last bag slot carried across each base"), PC->Inventory->Inventory[63].Instance.Identity == BagIdentity);
+		TestTrue(TEXT("Collected drop carried across each base"), PC->Inventory->Inventory[1].Instance.Identity == DroppedItem.Instance.Identity);
+		TestEqual(TEXT("Collected drop ammunition carried across each base"), PC->Inventory->Inventory[1].Instance.Ammo, 3);
+		TestEqual(TEXT("Collected drop reserve carried across each base"), PC->Inventory->Inventory[1].Instance.Reserve, 8);
+		TestEqual(TEXT("Spent ammunition carried across each base"), Pawn->Items->Equipment[21].Instance.Ammo, 4);
+		TestEqual(TEXT("Reserve ammunition carried across each base"), Pawn->Items->Equipment[21].Instance.Reserve, 7);
+		TestEqual(TEXT("Internal effects carried across each base"), Pawn->Items->Stats().Capacity, Capacity);
 		TestEqual(TEXT("New-base puzzle state resets"), Mode->Builder->CurrentLevel->ProgressFlags, 0);
 	}
 	return true;

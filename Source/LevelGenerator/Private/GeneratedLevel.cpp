@@ -47,7 +47,7 @@ void AGeneratedLevel::Passage(const FLevelLink& Link)
 		FActorSpawnParameters Parameters;
 		Parameters.Owner = this;
 		Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		ALevelMechanism* Lift = GetWorld()->SpawnActor<ALevelMechanism>(GetActorTransform().TransformPosition(Base), Rotation, Parameters);
+		ALevelMechanism* Lift = bGeometryOnly ? nullptr : GetWorld()->SpawnActor<ALevelMechanism>(GetActorTransform().TransformPosition(Base), Rotation, Parameters);
 		if (Lift)
 		{
 			Lift->bLift = true; Lift->StableId = Link.Id; Lift->RequiredFlags = Link.RequiredFlags;
@@ -78,7 +78,7 @@ void AGeneratedLevel::Passage(const FLevelLink& Link)
 		Box(Center - Side * 210 + FVector(0, 0, 150), FVector(Length / Segments, 20, 300), Rotation);
 		Box(Center + FVector(0, 0, 310), FVector(Length / Segments, 440, 20), Rotation);
 	}
-	if (Link.RequiredFlags != 0)
+	if (Link.RequiredFlags != 0 && !bGeometryOnly)
 	{
 		FActorSpawnParameters Parameters;
 		Parameters.Owner = this;
@@ -93,9 +93,10 @@ void AGeneratedLevel::Passage(const FLevelLink& Link)
 	}
 }
 
-bool AGeneratedLevel::Build(const FLevelLayout& InLayout, const ULevelModuleCatalog& Catalog, FString& Error)
+bool AGeneratedLevel::Build(const FLevelLayout& InLayout, const ULevelModuleCatalog& Catalog, FString& Error, bool GeometryOnly)
 {
 	if (bReady || !FLevelArchitect::Validate(InLayout, Error) || !Catalog.Validate(Error)) { return false; }
+	bGeometryOnly = GeometryOnly;
 	if (!GetActorRotation().IsNearlyZero() || !GetActorScale3D().Equals(FVector::OneVector))
 	{
 		Error = TEXT("Generated level origin must have identity rotation and scale.");
@@ -164,6 +165,7 @@ bool AGeneratedLevel::Build(const FLevelLayout& InLayout, const ULevelModuleCata
 		}
 	}
 	for (const FLevelLink& Link : Layout.Links) { Passage(Link); }
+	if (bGeometryOnly) { bReady = true; return true; }
 	const int32 Expected = Layout.Links.FilterByPredicate([](const FLevelLink& L) { return L.Kind == ELevelConnection::Lift || L.RequiredFlags != 0; }).Num();
 	if (Mechanisms.Num() != Expected) { Error = TEXT("Failed to spawn a door/lift."); return false; }
 	if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))

@@ -6,6 +6,7 @@
 #include "BaseCharacter.h"
 #include "InputActionValue.h"
 #include "PlayerMovementInterface.h"
+#include "Itemisation.h"
 #include "MainGameCharacter.generated.h"
 
 class UInputMappingContext;
@@ -110,9 +111,16 @@ class INVENTORYSYSTEM_API AMainGameCharacter : public ABaseCharacter, public IPl
 	class UInputAction* TestActionDecreaseInventorySizeAction;
 
 	APlayerController* PlayerController;
+	bool ItemFiring = false;
 
 public:
 	AMainGameCharacter(const FObjectInitializer& ObjectInitializer);
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Itemisation") TObjectPtr<UItemEquipmentComponent> Items;
+	UFUNCTION(BlueprintCallable, Category="Itemisation") void AttackItem();
+	UFUNCTION(BlueprintCallable, Category="Itemisation") void ReloadItem();
+	virtual float TakeDamage(float Damage, const FDamageEvent& Event, AController* EventInstigator, AActor* Causer) override;
+	virtual void Tick(float DeltaSeconds) override;
+	void StopItemAttack() { ItemFiring = false; }
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "DroidComponent")
 	class UCameraComponent* FollowCamera = nullptr;

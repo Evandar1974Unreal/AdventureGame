@@ -8,7 +8,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGeneratedSaveTest, "Adventure.LevelGenerator.C
 bool FGeneratedSaveTest::RunTest(const FString& Parameters)
 {
 	UGeneratedCampaignSave* Save = NewObject<UGeneratedCampaignSave>();
+	Save->Schema = 2;
 	Save->Sequence = 1;
+	Save->ItemCatalogHash = UItemCatalog::CreateDefault(Save)->Fingerprint();
 	Save->LayoutHash = TEXT("1234567890123456789012345678901234567890");
 	Save->Inventory.SetNum(64);
 	Save->PlayerTransform = FTransform(FVector(0, 0, 90));
@@ -23,7 +25,7 @@ bool FGeneratedSaveTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Inventory shape retained"), Loaded->Inventory.Num(), 64);
 	Loaded->Flags = 1;
 	TestFalse(TEXT("Corrupt state rejected"), Loaded->Validate(Error));
-	Save->Schema = 2;
+	Save->Schema = 3;
 	TestFalse(TEXT("Unsupported schema rejected"), Save->Validate(Error));
 	Save->Schema = 1;
 	FGeneratedEntitySave Entity;

@@ -6,10 +6,12 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Net/UnrealNetwork.h"
 
 ALevelMechanism::ALevelMechanism()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true; bAlwaysRelevant = true; SetReplicateMovement(true);
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	SetRootComponent(Mesh);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -20,6 +22,7 @@ ALevelMechanism::ALevelMechanism()
 
 bool ALevelMechanism::Use(int32 Flags, bool bUpperCall, FString& Error, bool bTravel)
 {
+	if (!HasAuthority()) { Error = TEXT("Mechanisms can only be operated by the server."); return false; }
 	if ((Flags & RequiredFlags) != RequiredFlags)
 	{
 		Error = TEXT("Locked: find the keycard, activate the switch, or restore power.");
@@ -58,10 +61,25 @@ void ALevelMechanism::Restore(float Position, float Destination, bool Open)
 	}
 }
 
+void ALevelMechanism::OnRep_Open()
+{
+	Mesh->SetCollisionEnabled(bOpen ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+	Mesh->SetVisibility(!bOpen);
+}
+
+void ALevelMechanism::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ALevelMechanism, StableId); DOREPLIFETIME(ALevelMechanism, bLift); DOREPLIFETIME(ALevelMechanism, bOpen);
+	DOREPLIFETIME(ALevelMechanism, bBlocked); DOREPLIFETIME(ALevelMechanism, RequiredFlags);
+	DOREPLIFETIME(ALevelMechanism, Bottom); DOREPLIFETIME(ALevelMechanism, Top);
+	DOREPLIFETIME(ALevelMechanism, Travel); DOREPLIFETIME(ALevelMechanism, Target);
+}
+
 void ALevelMechanism::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (!bLift || FMath::IsNearlyEqual(Travel, Target)) { return; }
+	if (!HasAuthority() || !bLift || FMath::IsNearlyEqual(Travel, Target)) { return; }
 	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
 	{
 		Mesh->IgnoreActorWhenMoving(*It, It->GetCharacterMovement()->GetMovementBase() == Mesh);

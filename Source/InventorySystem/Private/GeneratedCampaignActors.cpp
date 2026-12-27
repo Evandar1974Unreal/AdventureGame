@@ -9,19 +9,36 @@
 #include "Engine/DataTable.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
 AGeneratedLevelControl::AGeneratedLevelControl()
 {
-	bReplicates = false;
+	bReplicates = true;
+	bAlwaysRelevant = true;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	StaticMesh->SetStaticMesh(Cube.Object);
 	StaticMesh->SetCollisionProfileName(TEXT("BlockAll"));
 	StaticMesh->SetRelativeScale3D(FVector(0.8));
 }
 
+void AGeneratedLevelControl::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ABaseUsableActor, ActorName);
+	DOREPLIFETIME(AGeneratedLevelControl, Consumed);
+}
+
+void AGeneratedLevelControl::OnRep_Consumed()
+{
+	SetActorHiddenInGame(Consumed);
+	SetActorEnableCollision(!Consumed);
+}
+
 bool AGeneratedLevelControl::OnActorUsed_Implementation(APlayerController* Controller)
 {
+	if (!HasAuthority()) { return false; }
 	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
 	if (!PC || !IsValid(Level)) { UE_LOG(LogTemp, Error, TEXT("Generated control has no campaign controller/level.")); return false; }
 	if (Mechanism)
@@ -39,6 +56,8 @@ bool AGeneratedLevelControl::OnActorUsed_Implementation(APlayerController* Contr
 	}
 	if (Placement.Kind == ELevelFeature::Exit)
 	{
+		if (GetNetMode() != NM_Standalone && !PC->IsLocalController())
+		{ PC->ClientCampaignStatus(TEXT("Only the host can advance the campaign.")); return false; }
 		AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>();
 		return Mode && Mode->AdvanceBase();
 	}
@@ -48,15 +67,16 @@ bool AGeneratedLevelControl::OnActorUsed_Implementation(APlayerController* Contr
 	PC->Message(FString::Printf(TEXT("%s activated."), *ActorName.ToString()));
 	if (Placement.Kind == ELevelFeature::Keycard)
 	{
-		SetActorHiddenInGame(true);
-		SetActorEnableCollision(false);
+		Consumed = true;
+		OnRep_Consumed();
 	}
 	return true;
 }
 
 AGeneratedLevelLoot::AGeneratedLevelLoot()
 {
-	bReplicates = false;
+	bReplicates = true;
+	bAlwaysRelevant = true;
 	bStartWithPhysicsEnabled = false;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UTexture2D> Icon(TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
@@ -75,30 +95,59 @@ AGeneratedLevelLoot::AGeneratedLevelLoot()
 	StaticMesh->SetCollisionProfileName(TEXT("BlockAll"));
 }
 
+void AGeneratedLevelLoot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ABaseUsableActor, ActorName);
+	DOREPLIFETIME(ABaseWorldActor, WorldMesh);
+	DOREPLIFETIME(AGeneratedLevelLoot, StableId);
+	DOREPLIFETIME(AGeneratedLevelLoot, Consumed);
+}
+
+void AGeneratedLevelLoot::OnRep_Consumed()
+{
+	SetActorHiddenInGame(Consumed);
+	SetActorEnableCollision(!Consumed);
+}
+
 void AGeneratedLevelLoot::Configure(int32 Variant)
 {
+	InventoryItem = GetDefault<AGeneratedLevelLoot>()->InventoryItem;
 	InventoryItem.ID = FName(*FString::Printf(TEXT("GeneratedSupplies%d"), Variant));
 	InventoryItem.Name = FName(*FString::Printf(TEXT("Supply pack %d"), Variant + 1));
 	ID = InventoryItem.ID;
 	ActorName = InventoryItem.Name;
+	WorldMesh = InventoryItem.WorldMesh;
+	StaticMesh->SetStaticMesh(WorldMesh);
 	ItemList->AddRow(ID, InventoryItem);
+}
+
+bool AGeneratedLevelLoot::ConfigureItem(UItemCatalog* Catalog, const FLevelRecipe& Recipe, int32 PlacementId, FString& Error)
+{
+	if (!UItemisationLibrary::RollLoot(Catalog, Recipe, PlacementId, InventoryItem, Error)) { return false; }
+	ID = InventoryItem.ID; ActorName = InventoryItem.Name;
+	WorldMesh = InventoryItem.WorldMesh; StaticMesh->SetStaticMesh(WorldMesh);
+	ItemList->AddRow(ID, InventoryItem);
+	return true;
 }
 
 bool AGeneratedLevelLoot::OnActorUsed_Implementation(APlayerController* Controller)
 {
+	if (!HasAuthority()) { return false; }
 	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
 	if (!PC) { UE_LOG(LogTemp, Error, TEXT("Generated pickup requires the campaign controller.")); return false; }
 	if (bWasUsed) { PC->Message(TEXT("Pickup already collected.")); return false; }
 	if (!PC->AddLoot(InventoryItem)) { return false; }
-	bWasUsed = true;
-	SetActorHiddenInGame(true);
-	SetActorEnableCollision(false);
+	bWasUsed = true; Consumed = true;
+	OnRep_Consumed();
 	return true;
 }
 
 AGeneratedLevelEnemy::AGeneratedLevelEnemy()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true;
+	bAlwaysRelevant = true;
 	AIControllerClass = AAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	GetCapsuleComponent()->InitCapsuleSize(34, 88);
@@ -109,6 +158,18 @@ AGeneratedLevelEnemy::AGeneratedLevelEnemy()
 	Body->SetRelativeScale3D(FVector(0.6, 0.6, 1.4));
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GetCharacterMovement()->MaxWalkSpeed = 180;
+}
+
+void AGeneratedLevelEnemy::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AGeneratedLevelEnemy, StableId);
+	DOREPLIFETIME(AGeneratedLevelEnemy, Health);
+}
+
+void AGeneratedLevelEnemy::OnRep_Health()
+{
+	RestoreHealth(Health);
 }
 
 void AGeneratedLevelEnemy::RestoreHealth(float Value)
@@ -125,7 +186,7 @@ void AGeneratedLevelEnemy::RestoreHealth(float Value)
 
 float AGeneratedLevelEnemy::TakeDamage(float Damage, const FDamageEvent& Event, AController* EventInstigator, AActor* Causer)
 {
-	if (!FMath::IsFinite(Damage) || Damage <= 0 || Health <= 0) { return 0; }
+	if (!HasAuthority() || !FMath::IsFinite(Damage) || Damage <= 0 || Health <= 0) { return 0; }
 	const float Applied = FMath::Min(Health, Damage);
 	RestoreHealth(Health - Applied);
 	return Applied;
@@ -134,20 +195,30 @@ float AGeneratedLevelEnemy::TakeDamage(float Damage, const FDamageEvent& Event, 
 void AGeneratedLevelEnemy::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (Health <= 0) { return; }
+	if (!HasAuthority() || Health <= 0) { return; }
+	if (const AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>(); Mode && Mode->IsLoading())
+	{ if (AAIController* AI = Cast<AAIController>(Controller)) { AI->StopMovement(); } return; }
 	Decision -= DeltaSeconds; Attack -= DeltaSeconds;
 	if (Decision > 0) { return; }
 	Decision = 0.5f;
 	AAIController* AI = Cast<AAIController>(Controller);
-	AGeneratedCampaignPlayer* Player = Cast<AGeneratedCampaignPlayer>(UGameplayStatics::GetPlayerPawn(this, 0));
 	if (!AI) { return; }
-	const bool Detected = Player && Player->Health > 0 && FVector::DistSquared(Player->GetActorLocation(), GetActorLocation()) < FMath::Square(1500.0) && AI->LineOfSightTo(Player);
-	if (Detected)
+	TargetDroid = nullptr;
+	double BestDistance = FMath::Square(1500.0);
+	for (TActorIterator<AGeneratedCampaignPlayer> It(GetWorld()); It; ++It)
 	{
-		AI->MoveToActor(Player, 100);
-		if (Attack <= 0 && FVector::DistSquared(Player->GetActorLocation(), GetActorLocation()) < FMath::Square(130.0))
+		AGeneratedCampaignPlayer* Candidate = *It;
+		if (Candidate->Health <= 0) { continue; }
+		const double Distance = FVector::DistSquared(Candidate->GetActorLocation(), GetActorLocation());
+		if ((Distance < BestDistance || (Distance == BestDistance && TargetDroid && Candidate->SquadSlot < TargetDroid->SquadSlot)) && AI->LineOfSightTo(Candidate))
+		{ TargetDroid = Candidate; BestDistance = Distance; }
+	}
+	if (TargetDroid)
+	{
+		AI->MoveToActor(TargetDroid, 100);
+		if (Attack <= 0 && BestDistance < FMath::Square(130.0))
 		{
-			UGameplayStatics::ApplyDamage(Player, 5, Controller, this, nullptr);
+			UGameplayStatics::ApplyDamage(TargetDroid, 5, Controller, this, nullptr);
 			Attack = 1;
 		}
 	}

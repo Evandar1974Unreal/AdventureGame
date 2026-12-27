@@ -52,6 +52,7 @@ public:
 	int32 Phase = 0;
 	UPROPERTY() TArray<FLevelLiftTicket> Waiting;
 	void Configure(class ALevelMechanism* InLift, const FVector& Start, const FVector& End);
+	void CancelPassenger(class ACharacter* Character);
 	virtual void Tick(float DeltaSeconds) override;
 private:
 	UFUNCTION() void Reached(AActor* Agent, const FVector& Point);

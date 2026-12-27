@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ItemInstance.h"
 //#include "Engine/DataTable.h"
 #include "GlobalValues.generated.h"
 
@@ -292,6 +293,12 @@ struct F_ItemInformation
 	GENERATED_BODY()
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FGuid InstanceId;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	F_ToolTipInfo ToolTip;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FText Details;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FName ID = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FName Name = "None";
@@ -322,6 +329,8 @@ struct F_InventoryItem : public FTableRowBase
 {
 	GENERATED_USTRUCT_BODY()
 public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite)
+	FItemInstance Instance;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	FName ID = "None";
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)

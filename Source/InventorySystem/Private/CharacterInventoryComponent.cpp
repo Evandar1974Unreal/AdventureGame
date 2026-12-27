@@ -50,8 +50,9 @@ bool UCharacterInventoryComponent::InitInventory(int32 InventorySize)
 void UCharacterInventoryComponent::GetEmptyInventorySpace(int32& Index, bool& Success)
 {
 	uint8 byte = (uint8)E_EquipmentSlot::ES_TotalCount;
-
-	for (int32 i = 0; i < Inventory.Num(); i++)
+	LocalIndex = INDEX_NONE;
+	bLocalSuccess = false;
+	for (int32 i = byte; i < Inventory.Num(); i++)
 	{
 		if (!Inventory[i].Icon)
 		{
@@ -70,15 +71,23 @@ void UCharacterInventoryComponent::GetEmptyInventorySpace(int32& Index, bool& Su
 
 bool UCharacterInventoryComponent::SetInventoryItem(int32 Index, F_InventoryItem Item)
 {
+	const bool WasRolled = Inventory.IsValidIndex(Index) && Inventory[Index].Instance.Version != 0;
 	bool result = Super::SetInventoryItem(Index, Item);
-	UpdateEquipedMeshes(Index);
+	if (result && !Item.Instance.Version && (!WasRolled || Item.Icon)) { UpdateEquipedMeshes(Index); }
+	if (result && DroidCharacter)
+	{
+		if (Item.Instance.Version && Index == int32(E_EquipmentSlot::ES_Weapon)) { UpdateWeaponMeshes(nullptr, nullptr); }
+		DroidCharacter->Items->BindEquipmentInventory(this);
+	}
 	return result;
 }
 
 bool UCharacterInventoryComponent::ClearInventoryItem(int32 Index)
 {
+	const bool WasRolled = Inventory.IsValidIndex(Index) && Inventory[Index].Instance.Version != 0;
 	bool result = Super::ClearInventoryItem(Index);
-	UpdateEquipedMeshes(Index);
+	if (result && !WasRolled) { UpdateEquipedMeshes(Index); }
+	if (result && DroidCharacter) { DroidCharacter->Items->BindEquipmentInventory(this); }
 	return result;
 }
 
@@ -91,9 +100,11 @@ bool UCharacterInventoryComponent::LoadInventoryItems(TArray<F_InventoryItem> In
 void UCharacterInventoryComponent::UpdateEquipedMeshes(int32 index)
 {
 	uint8 byte = (uint8)E_EquipmentSlot::ES_TotalCount;
-	if (DroidCharacter && index < byte)
+	if (DroidCharacter && index >= 0 && index < byte)
 	{
 		F_InventoryItem item = GetInventoryItem(index);
+		// Rolled prototype gear changes stats, not the existing droid's body geometry.
+		if (item.Instance.Version || index > int32(E_EquipmentSlot::ES_Weapon)) { return; }
 		LocalWeapon = item.Weapon;
 		LocalEquipmentMesh = item.EquipmentMesh;
 		UStaticMeshComponent* EquipmentMeshComponent = nullptr;

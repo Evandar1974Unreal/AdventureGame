@@ -42,7 +42,7 @@ public:
 	FString LastError;
 	UFUNCTION(BlueprintCallable, Category = "Level Generation")
 	class AGeneratedLevel* GenerateBase(int32 Mission, int32 Base);
-	class AGeneratedLevel* BuildCandidate(const FLevelLayout& Layout);
+	class AGeneratedLevel* BuildCandidate(const FLevelLayout& Layout, bool GeometryOnly = false);
 	void Commit(class AGeneratedLevel* Candidate);
 	UFUNCTION(CallInEditor, BlueprintCallable, Category = "Level Generation")
 	void PreviewLevel();

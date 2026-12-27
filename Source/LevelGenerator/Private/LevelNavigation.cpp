@@ -61,6 +61,17 @@ void ALevelLiftLink::Reached(AActor* Agent, const FVector& Point)
 	Phase = 0;
 }
 
+void ALevelLiftLink::CancelPassenger(ACharacter* Character)
+{
+	Waiting.RemoveAll([Character](const FLevelLiftTicket& Ticket) { return Ticket.Character == Character; });
+	if (Passenger == Character)
+	{
+		ResumePathFollowing(Character);
+		Passenger = nullptr;
+		Phase = 0;
+	}
+}
+
 void ALevelLiftLink::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

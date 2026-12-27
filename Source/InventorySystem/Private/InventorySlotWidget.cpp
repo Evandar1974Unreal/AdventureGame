@@ -12,6 +12,8 @@
 #include "MainGamePlayerController.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "ItemToolTip.h"
+#include "Itemisation.h"
+#include "CharacterInventoryComponent.h"
 
 UInventorySlotWidget::UInventorySlotWidget(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
@@ -69,28 +71,15 @@ UUserWidget* UInventorySlotWidget::GetToolTipWidget()
 {
 	UE_LOG(LogTemp, Warning, TEXT("GetToolTipWidget"));
 	UItemToolTip* Widget = CreateWidget<UItemToolTip>(this, ToolTipWidgetStyle);
-	if (ItemInformation.Icon == nullptr) return Widget;
+	if (!Widget || ItemInformation.Icon == nullptr) return Widget;
+	if (ItemInformation.InstanceId.IsValid())
+	{ Widget->ItemToolTipInfo = UItemisationLibrary::ResolveToolTip(ItemInformation, ControllerReference ? ControllerReference->CharacterInventoryComponent : nullptr); return Widget; }
 	if (ControllerReference)
 	{
 		F_InventoryItem item;
 		IMainHUDInterface::Execute_UIGetToolTipInfo(ControllerReference, ItemInformation.ID, item);
-		F_ToolTipInfo* Info = new F_ToolTipInfo();
-		Info->Name = item.Name;
-		Info->Description = item.Description;
-		Info->Icon = item.Icon;
-		Info->Quality = ItemInformation.Quality;
-		Info->Type = ItemInformation.Type;
-		Info->bStackable = item.bStackable;
-		Info->MaxStackSize = item.MaxStackSize;
-		Info->Health = item.Health;
-		Info->Duration = item.Duration;
-		Info->Damage = item.Damage;
-		Info->Armor = item.Armor;
-		Info->Strength = item.Strength;
-		Info->Dexterity = item.Dexterity;
-		Info->EquipmentType = item.EquipmentType;
-		Info->EquipmentSlot = item.EquipmentSlot;
-		Widget->ItemToolTipInfo = *Info;
+		Widget->ItemToolTipInfo = UItemisationLibrary::MakeToolTip(item);
+		Widget->ItemToolTipInfo.Quality = ItemInformation.Quality;
 
 	}
 	return Widget;

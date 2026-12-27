@@ -33,11 +33,11 @@ public:
 	F_EquipmentSockets sockets;
 
 	UFUNCTION(BlueprintCallable)
-	bool InitInventory(int32 InventorySize);
-	void GetEmptyInventorySpace(int32& Index, bool& Success);
-	bool SetInventoryItem(int32 Index, F_InventoryItem Item);
-	bool ClearInventoryItem(int32 Index);
-	bool LoadInventoryItems(TArray<F_InventoryItem> InventoryItems, int32 InventorySize);
+	bool InitInventory(int32 InventorySize) override;
+	void GetEmptyInventorySpace(int32& Index, bool& Success) override;
+	bool SetInventoryItem(int32 Index, F_InventoryItem Item) override;
+	bool ClearInventoryItem(int32 Index) override;
+	bool LoadInventoryItems(TArray<F_InventoryItem> InventoryItems, int32 InventorySize) override;
 	void UpdateEquipedMeshes(int32 index);
 	void UpdateWeaponMeshes(class ABaseWeaponActor* Weapon, class UStaticMesh* EquipmentMesh);
 

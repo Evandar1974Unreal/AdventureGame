@@ -11,6 +11,8 @@
 #include "Engine/Texture2D.h"
 #include "MainGamePlayerController.h"
 #include "ItemToolTip.h"
+#include "Itemisation.h"
+#include "CharacterInventoryComponent.h"
 
 
 UHotbarSlotWidget::UHotbarSlotWidget(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
@@ -26,7 +28,9 @@ FText UHotbarSlotWidget::GetNumberText()
 UWidget* UHotbarSlotWidget::GetToolTipWidget()
 {
 	UItemToolTip* Widget = CreateWidget<UItemToolTip>(this, ToolTipWidgetStyle);
-	if (ItemInformation.Icon == nullptr) return Widget;
+	if (!Widget || ItemInformation.Icon == nullptr) return Widget;
+	if (ItemInformation.InstanceId.IsValid())
+	{ Widget->ItemToolTipInfo = UItemisationLibrary::ResolveToolTip(ItemInformation, ControllerReference ? ControllerReference->CharacterInventoryComponent : nullptr); return Widget; }
 	if(ControllerReference)
 	{
 	F_InventoryItem Item; 

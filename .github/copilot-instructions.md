@@ -6,6 +6,8 @@
   limitations, and proposed next work. Do not treat proposals as approved scope.
 - [Generator documentation](../Source/LevelGenerator/README.md): catalog authoring,
   runtime setup, controls, validation, and saves.
+- [Itemisation documentation](../Source/InventorySystem/README.md): exact instances,
+  equipment adapters, native catalog, combat, prototype-art boundaries and migration.
 - Read the current source before editing; these documents are a guide, not a
   substitute for checking implementation details.
 
@@ -13,8 +15,9 @@
 
 AdventureGame is an Unreal Engine C++ sci-fi adventure inspired by Captive.
 Generate original modular 3D bases, not replicas of Captive's maps.
-The generated campaign is standalone-first; multiplayer gameplay is deferred.
-Do not implement multiplayer or change this boundary without an explicit request.
+The user has approved a four-droid third-person squad, physical instruction chips
+and listen-server co-op. Keep standalone behavior intact and do not claim network
+support until separate-process authority, recipe/hash and ownership checks pass.
 
 - `TestProject.uproject` is the Unreal project; targets are `TestProject` and
   `TestProjectEditor`. Check its engine association before building.
@@ -66,6 +69,53 @@ Do not implement multiplayer or change this boundary without an explicit request
 - Increment appropriate generator/catalog versions for incompatible changes and
   revalidate recipes. Static determinism does not make AI/physics multiplayer-safe.
 
+## Itemisation invariants
+
+- Preserve existing inventory/equipment enum ordering and reflected legacy fields.
+  New rolled state belongs in `F_InventoryItem.Instance`; do not reroll on lookup,
+  tooltip display, transfer, drop, restore or base advancement.
+- Use exact definition plus instance identity for moves and hotbar actions. Rolled
+  items never stack. Validate capacity/slots before mutation; preserve both sides
+  when pickup, equip, unequip or drop fails.
+- Each campaign droid has a 64-slot bag with separate equipment. Only the existing
+  droid's `UCharacterInventoryComponent` has the 26-slot equipment prefix.
+  Never bind a plain campaign bag as an equipment prefix. Preserve virtual dispatch
+  for inventory init/load/mutations and empty-slot lookup through base pointers;
+  empty anatomical slots are never available bag space.
+- Share `UItemisationLibrary` evaluation and `UItemEquipmentComponent` combat.
+  Prefix ammunition must be written back; bonuses are recomputed, not accumulated.
+  Evaluate weapon requirements without the weapon's own bonuses. Preserve fully
+  legacy integer/uncapped stats; disarm legacy weapon actors when equipping rolls.
+  Real legacy mesh replacement must still work after prototype equipment.
+- Loot uses a private full-recipe/placement/catalog-derived stream. Catalog changes
+  require an explicit compatibility decision; do not modify layout generation
+  merely to change items. Family, tier, engineering mark and rarity remain separate.
+- Native default items use prototype cube/white-icon art. Rolled gear must not
+  replace anatomical meshes until real slot-compatible art is intentionally wired.
+  Do not claim imported weapon packs, elemental effects or multiplayer are integrated.
+- Schema-3 saves add all four droids and physical programs to the exact itemisation
+  state. Preserve the schema property's original default of 1; explicitly stamp
+  new snapshots 3, since old binary saves omitted default 1.
+- Verify schema-1 legacy checksums before migration; preserve all bag slots and
+  reject unknown definitions. Schema-2 JSON keys are recursively sorted/lowercased
+  to avoid reflected FName editor/cooked differences. Test both targets.
+
+## Droid instruction invariants
+
+- Store programs on exact Processor chip instances, not controllers or catalog
+  definitions. Editing does not change v1 roll identity or catalog fingerprint.
+- Mark 1-8 capacities are 2, 3, 4, 6, 8, 10, 12 and 16 rows. Disabled rows count.
+  Validate version, enums, compatible targets/actions and finite thresholds before
+  atomic mutation. Server handlers must also validate ownership and the live chip.
+- Selection is ordered and skips unavailable actions. Human control and disabled
+  state suspend AI. Reuse shared combat/resources rather than inventing AI damage.
+- Keep the instruction types cycle-free for exact item reflection. Legacy schema
+  projections must exclude the additive Program field before checking old digests.
+- Native UMG trees must be built in RebuildWidget before calling the superclass;
+  constructing the root only in NativeConstruct produces an empty rendered widget.
+- AI handoff cancels only that droid's lift ticket and preserves its physical base.
+  Client geometry-only construction must not duplicate server mechanisms or AI links.
+
 ## Runtime, navigation, and persistence
 
 - Build replacement levels transactionally; a failed candidate must not destroy
@@ -107,10 +157,15 @@ Generator tests are Unreal automation tests, not Visual Studio native tests:
 & "$UE\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" $Project -NoLoadStartupMap -nullrhi -unattended -nosound -nop4 '-ExecCmds=Automation RunTests Adventure.LevelGenerator' '-TestExit=Automation Test Queue Empty'
 ```
 
-Narrow the automation prefix for focused changes. Inspect actual test results/logs;
-the process may exit successfully even when an automation test fails. Movement
-integration tests require successive engine frames, not repeated world ticks
-within one frame, and a correctly configured controller.
+Use `Adventure.Itemisation` for focused roll/inventory/combat/persistence tests,
+`Adventure.DroidInstructions` for chips/UI, `Adventure.Squad` for squad integration,
+or `Adventure` for the complete suite (25 verified editor tests).
+Inspect actual test results/logs; the process may exit successfully even when an
+automation test fails. Movement integration tests require successive engine frames,
+not repeated world ticks within one frame, and a correctly configured controller.
+Memory round-trips must retain exact energy; runtime checks must distinguish exact
+restore from subsequent ordinary recharge. Recook reflected changes rather than
+reusing stale unversioned Blueprint exports.
 
 After generation/catalog changes, regenerate the acceptance sample:
 

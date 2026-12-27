@@ -11,16 +11,19 @@ class LEVELGENERATOR_API ALevelMechanism : public AActor
 public:
 	ALevelMechanism();
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class UStaticMeshComponent> Mesh;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) int32 StableId = 0;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) bool bLift = false;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) bool bOpen = false;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) bool bBlocked = false;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) int32 RequiredFlags = 0;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) FVector Bottom = FVector::ZeroVector;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) FVector Top = FVector::ZeroVector;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) float Travel = 0;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) float Target = 0;
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) int32 StableId = 0;
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) bool bLift = false;
+	UPROPERTY(ReplicatedUsing=OnRep_Open, VisibleAnywhere, BlueprintReadOnly) bool bOpen = false;
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) bool bBlocked = false;
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) int32 RequiredFlags = 0;
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) FVector Bottom = FVector::ZeroVector;
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) FVector Top = FVector::ZeroVector;
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) float Travel = 0;
+	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) float Target = 0;
 	bool Use(int32 Flags, bool bUpperCall, FString& Error, bool bTravel = false);
 	void Restore(float Position, float Destination, bool Open);
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+private:
+	UFUNCTION() void OnRep_Open();
 };

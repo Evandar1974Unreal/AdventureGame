@@ -9,6 +9,10 @@
 #include "Net/UnrealNetwork.h"
 #include "DroidAnimInstance.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "MainGamePlayerController.h"
+#include "CharacterInventoryComponent.h"
+#include "Components/InputComponent.h"
+#include "InputCoreTypes.h"
 
 AMainGameCharacter::AMainGameCharacter(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer.SetDefaultSubobjectClass<UCharacterMovementComponent>(CharacterMovementComponentName))
 {
@@ -17,14 +21,14 @@ AMainGameCharacter::AMainGameCharacter(const FObjectInitializer& ObjectInitializ
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	CameraBoom->SetupAttachment(RootComponent);
 	PlayerController = Cast<APlayerController>(GetController());
-	
+	Items = CreateDefaultSubobject<UItemEquipmentComponent>(TEXT("ItemEquipment"));
 }
 
 void AMainGameCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	PlayerController = Cast<APlayerController>(GetController());	
-	PlayerController->EnableInput(PlayerController);
+	if (PlayerController) { PlayerController->EnableInput(PlayerController); }
 	animInstance = Cast<UDroidAnimInstance>(GetMesh()->GetAnimInstance());
 }
 
@@ -86,11 +90,50 @@ void AMainGameCharacter::Jump_Implementation()
 void AMainGameCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
+	PlayerInputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AMainGameCharacter::AttackItem);
+	PlayerInputComponent->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AMainGameCharacter::StopItemAttack);
+	PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &AMainGameCharacter::ReloadItem);
 	if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
 
 
 	}
+}
+
+void AMainGameCharacter::AttackItem()
+{
+	AMainGamePlayerController* PC = Cast<AMainGamePlayerController>(Controller);
+	if (!PC || PC->bIsMouseOverUI || PC->Health <= 0 || !PC->CharacterInventoryComponent) { ItemFiring = false; return; }
+	if (!Items->BindEquipmentInventory(PC->CharacterInventoryComponent)) { ItemFiring = false; return; }
+	if (PC->CharacterInventoryComponent->Inventory[int32(E_EquipmentSlot::ES_Weapon)].Instance.Version)
+	{ ItemFiring = Items->Attack(FollowCamera->GetComponentLocation(), FollowCamera->GetForwardVector(), PC); }
+}
+
+void AMainGameCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const EItemWeaponFamily Family = Items->Equipment[int32(E_EquipmentSlot::ES_Weapon)].Instance.Family;
+	if (ItemFiring && Items->AttackWait == 0 && Items->ReloadWait == 0 && (Family == EItemWeaponFamily::Automatic || Family == EItemWeaponFamily::Spray)) { AttackItem(); }
+}
+
+void AMainGameCharacter::ReloadItem()
+{
+	AMainGamePlayerController* PC = Cast<AMainGamePlayerController>(Controller);
+	if (!PC || PC->bIsMouseOverUI || PC->Health <= 0 || !PC->CharacterInventoryComponent) { return; }
+	Items->BindEquipmentInventory(PC->CharacterInventoryComponent); Items->Reload();
+}
+
+float AMainGameCharacter::TakeDamage(float Damage, const FDamageEvent& Event, AController* EventInstigator, AActor* Causer)
+{
+	AMainGamePlayerController* PC = Cast<AMainGamePlayerController>(Controller);
+	if (!PC || !PC->CharacterInventoryComponent) { return Super::TakeDamage(Damage, Event, EventInstigator, Causer); }
+	Items->BindEquipmentInventory(PC->CharacterInventoryComponent);
+	const bool Rolled = Items->Equipment.ContainsByPredicate([](const F_InventoryItem& Item) { return Item.Instance.Version != 0; });
+	if (!Rolled) { return Super::TakeDamage(Damage, Event, EventInstigator, Causer); }
+	if (!FMath::IsFinite(Damage) || Damage <= 0 || PC->Health <= 0) { return 0; }
+	const float Applied = FMath::Min(PC->Health, Items->Mitigate(Damage)); PC->Health -= Applied;
+	if (PC->Health == 0) { UE_LOG(LogTemp, Warning, TEXT("Droid disabled by itemised combat.")); }
+	return Applied;
 }
 
 void AMainGameCharacter::Move(const FInputActionValue& Value)

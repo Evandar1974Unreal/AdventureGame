@@ -49,6 +49,12 @@ bool ABaseWorldActor::LoadItemFromList()
 {
 	if (HasAuthority())
 	{
+		if (InventoryItem.Instance.Version)
+		{
+			ID = InventoryItem.ID; Amount = InventoryItem.Amount; ActorName = InventoryItem.Name;
+			WorldMesh = InventoryItem.WorldMesh; ActorMaterial = InventoryItem.EquipmentMaterial;
+			return WorldMesh != nullptr;
+		}
 		UDataTable* LocalItemList = ItemList;
 		if (LocalItemList == nullptr)
 		{

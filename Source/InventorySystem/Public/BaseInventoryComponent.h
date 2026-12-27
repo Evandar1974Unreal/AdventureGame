@@ -32,15 +32,15 @@ public:
 	UFUNCTION(BlueprintCallable, Server, Reliable, WithValidation)
 	void Server_InitInventory(int32 InventorySize);
 
-	bool InitInventory(int32 InventorySize);
+	virtual bool InitInventory(int32 InventorySize);
 	F_InventoryItem GetInventoryItem(int32 Index);
-	bool SetInventoryItem(int32 Index, F_InventoryItem Item);
-	bool ClearInventoryItem(int32 Index);
-	void GetEmptyInventorySpace(int32& Index, bool& bFound);
+	virtual bool SetInventoryItem(int32 Index, F_InventoryItem Item);
+	virtual bool ClearInventoryItem(int32 Index);
+	virtual void GetEmptyInventorySpace(int32& Index, bool& bFound);
 	int32 GetInventoryItemCount();
 	bool IncreaseInventorySize(int32 Amount);
 	bool DecreaseInventorySize(int32 Amount);
-	bool LoadInventoryItems(TArray<F_InventoryItem> InventoryItems, int32 InventorySize);
+	virtual bool LoadInventoryItems(TArray<F_InventoryItem> InventoryItems, int32 InventorySize);
 	void GetInventoryItems(TArray<F_InventoryItem>& InventoryItems);
 
 	bool ItemIsValid(F_InventoryItem Item);

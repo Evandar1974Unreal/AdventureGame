@@ -3,6 +3,7 @@
 
 #include "BaseInventoryManagementComponent.h"
 #include "BaseInventoryComponent.h"
+#include "Itemisation.h"
 #include "CharacterInventoryComponent.h"
 #include "InventoryLayoutWidget.h"
 #include "InventoryWidget.h"
@@ -349,6 +350,8 @@ void UBaseInventoryManagementComponent::CreateInventorySlots(int32 RequiredInven
 
 void UBaseInventoryManagementComponent::ClearInventorySlotItem(int32 Index)
 {
+	if (!InventoryUI) { return; }
+	if (!InventoryUI->InventorySlots.IsValidIndex(Index)) { UE_LOG(LogTemp, Warning, TEXT("Invalid inventory UI slot %d"), Index); return; }
 	InventoryUI->InventorySlots[Index]->ItemInformation = F_ItemInformation();
 }
 
@@ -362,6 +365,8 @@ void UBaseInventoryManagementComponent::ClearInventorySlotItems()
 
 void UBaseInventoryManagementComponent::SetInventorySlotItem(int32 Index, F_ItemInformation Item)
 {
+	if (!InventoryUI) { return; }
+	if (!InventoryUI->InventorySlots.IsValidIndex(Index)) { UE_LOG(LogTemp, Warning, TEXT("Invalid inventory UI slot %d"), Index); return; }
 	InventoryUI->InventorySlots[Index]->ItemInformation = Item;
 }
 
@@ -666,7 +671,8 @@ void UBaseInventoryManagementComponent::UseHotbarSlot(int32 Index)
 		UE_LOG(LogTemp, Warning, TEXT("Item Found %s"), *LocalItemInfo.Name.ToString());
 		for (int32 i = 0; i < InventoryUI->InventorySlots.Num(); i++)
 		{
-			if (InventoryUI->InventorySlots[i]->ItemInformation.ID == LocalItemInfo.ID)
+			if (InventoryUI->InventorySlots[i]->ItemInformation.ID == LocalItemInfo.ID &&
+							InventoryUI->InventorySlots[i]->ItemInformation.InstanceId == LocalItemInfo.InstanceId)
 			{
 				LocalIndex = i;
 				bLocalSuccess = true;
@@ -690,7 +696,7 @@ int32 UBaseInventoryManagementComponent::FindAndAddAmountToStacks(UBaseInventory
 	int32 LocalAmount = Amount;
 	for (int32 i = 0; i < Inventory->Inventory.Num(); i++)
 	{
-		if (Inventory->Inventory[i].ID == name)
+		if (Inventory->Inventory[i].ID == name && ItemIsStackable(Inventory->Inventory[i]))
 		{
 			LocalAmount = AddItemToStack(Inventory, i, LocalAmount);
 			if (LocalAmount == 0)
@@ -709,6 +715,7 @@ int32 UBaseInventoryManagementComponent::AddItemToStack(UBaseInventoryComponent*
 	int32 LocalAmount = Amount;
 	int32 LocalRemainingAmount = LocalAmount;
 	F_InventoryItem LocalInventoryItem = LocalInventory->GetInventoryItem(LocalIndex);
+	if (!ItemIsStackable(LocalInventoryItem) || Amount <= 0) { UE_LOG(LogTemp, Warning, TEXT("Cannot add to nonstackable item or invalid amount.")); return Amount; }
 	if (LocalInventoryItem.Amount < LocalInventoryItem.MaxStackSize)
 	{
 		int32 freeSpace = LocalInventoryItem.MaxStackSize - LocalInventoryItem.Amount;
@@ -716,12 +723,12 @@ int32 UBaseInventoryManagementComponent::AddItemToStack(UBaseInventoryComponent*
 		{
 			LocalRemainingAmount = 0;
 			F_InventoryItem outItem = AddToItemAmount(LocalInventoryItem, LocalAmount);
-			AddItem(LocalInventory, outItem, LocalAmount);
+			AddItem(LocalInventory, outItem, LocalIndex);
 			return LocalRemainingAmount;
 		}
 		LocalRemainingAmount = LocalAmount - freeSpace;
 		F_InventoryItem outItem = AddToItemAmount(LocalInventoryItem, freeSpace);
-		AddItem(LocalInventory, outItem, freeSpace);
+		AddItem(LocalInventory, outItem, LocalIndex);
 		return LocalRemainingAmount;
 	}
 	return LocalRemainingAmount;
@@ -761,7 +768,7 @@ void UBaseInventoryManagementComponent::RemoveFromItemAmount(F_InventoryItem Ite
 void UBaseInventoryManagementComponent::AddItem(UBaseInventoryComponent* Inventory, F_InventoryItem Item, int32 Index)
 {
 
-	//UE_LOG(LogTemp, Warning, TEXT("AddItem"));
+	if (!Inventory || !Inventory->Inventory.IsValidIndex(Index)) { UE_LOG(LogTemp, Warning, TEXT("Invalid item destination slot %d"), Index); return; }
 	int32 LocalIndex = Index;
 	if (PlayerInventory == Inventory)
 	{
@@ -776,13 +783,13 @@ void UBaseInventoryManagementComponent::AddItem(UBaseInventoryComponent* Invento
 		//UE_LOG(LogTemp, Warning, TEXT("AddItem OtherInventory"));
 		Inventory->SetInventoryItem(LocalIndex, Item);
 		F_ItemInformation ItemInformation = ItemToItemInfo(Item);
-		SetViewersContainerSlot(LocalIndex, ItemInformation);
+		if (IsValid(CurrentContainer)) { SetViewersContainerSlot(LocalIndex, ItemInformation); }
 	}
 }
 
 void UBaseInventoryManagementComponent::RemoveItem(UBaseInventoryComponent* Inventory, int32 Index)
 {
-	//UE_LOG(LogTemp, Warning, TEXT("RemoveItem %d"),Index);
+	if (!Inventory || !Inventory->Inventory.IsValidIndex(Index)) { UE_LOG(LogTemp, Warning, TEXT("Invalid item removal slot %d"), Index); return; }
 	int32 LocalIndex = Index;
 	if (PlayerInventory == Inventory)
 	{
@@ -791,56 +798,47 @@ void UBaseInventoryManagementComponent::RemoveItem(UBaseInventoryComponent* Inve
 		return;
 	}
 	Inventory->SetInventoryItem(LocalIndex, F_InventoryItem());
-	ClearViewersContainerSlot(LocalIndex);
+	if (IsValid(CurrentContainer)) { ClearViewersContainerSlot(LocalIndex); }
 }
 
 void UBaseInventoryManagementComponent::MoveItem(UBaseInventoryComponent* Inventory, int32 Index, UBaseInventoryComponent* NewInventory, int32 NewIndex)
 {
 
-	F_InventoryItem LocalItem;
-	if ((Inventory == NewInventory) && (Index == NewIndex))
+	if (Inventory == NewInventory && Index == NewIndex) { return; }
+	if (!Inventory || !NewInventory || !Inventory->Inventory.IsValidIndex(Index) || !NewInventory->Inventory.IsValidIndex(NewIndex))
+	{ UE_LOG(LogTemp, Warning, TEXT("Invalid item transfer slots.")); return; }
+	const F_InventoryItem Item = Inventory->GetInventoryItem(Index);
+	const F_InventoryItem Other = NewInventory->GetInventoryItem(NewIndex);
+	if (!ItemIsValid(Item)) { UE_LOG(LogTemp, Warning, TEXT("Transfer source is empty.")); return; }
+	if (!CanContainerStoreItems(NewInventory) || (ItemIsValid(Other) && !CanContainerStoreItems(Inventory)))
+	{ UE_LOG(LogTemp, Warning, TEXT("Container does not accept this transfer.")); return; }
+	FString Error;
+	auto Fits = [&](const F_InventoryItem& Candidate, UBaseInventoryComponent* Target, int32 Slot)
 	{
-		return;
-	}
-	UBaseInventoryComponent* LocalInventory = Inventory;
-	int32 LocalIndex = Index;
-	UBaseInventoryComponent* LocalNewInventory = NewInventory;
-	int32 LocalNewIndex = NewIndex;
-	if (!CanContainerStoreItems(LocalNewInventory)) { return; }
-
-	LocalItem = LocalInventory->GetInventoryItem(LocalIndex);
-
-	if (LocalItem.ItemType == E_ItemType::IT_Curency)
+		return !ItemIsValid(Candidate) || !Cast<UCharacterInventoryComponent>(Target) || Slot >= int32(E_EquipmentSlot::ES_TotalCount) ||
+			UItemisationLibrary::CanEquip(Candidate, Slot, Target->Inventory, Error);
+	};
+	if (!Fits(Item, NewInventory, NewIndex) || !Fits(Other, Inventory, Index)) { UE_LOG(LogTemp, Warning, TEXT("%s"), *Error); return; }
+	if (Item.ItemType == E_ItemType::IT_Curency && NewInventory == PlayerInventory)
+	{ AddGold(Item.Amount); RemoveItem(Inventory, Index); return; }
+	if (UItemisationLibrary::CanStack(Item, Other) && Other.Amount < Other.MaxStackSize)
 	{
-		AddGold(LocalItem.Amount);
-		RemoveItem(LocalInventory, LocalIndex);
+		const int32 Remaining = AddItemToStack(NewInventory, NewIndex, Item.Amount);
+		if (Remaining) { AddItem(Inventory, SetItemAmount(Item, Remaining), Index); }
+		else { RemoveItem(Inventory, Index); }
 	}
-
-	F_InventoryItem LocalNewInventoryItem = LocalNewInventory->GetInventoryItem(LocalNewIndex);
-	if (!ItemIsValid(LocalNewInventoryItem))
+	else
 	{
-		AddItem(LocalNewInventory, LocalItem, LocalNewIndex);
-		RemoveItem(LocalInventory, LocalIndex);
-		return;
+		AddItem(NewInventory, Item, NewIndex);
+		if (ItemIsValid(Other)) { AddItem(Inventory, Other, Index); }
+		else { RemoveItem(Inventory, Index); }
 	}
-	F_InventoryItem LocalSwapItem = LocalNewInventoryItem;
-	if (ItemIsSame(LocalItem, LocalSwapItem) && ItemIsStackable(LocalSwapItem) && ItemFreeStackSpace(LocalSwapItem) > 0)
-	{
-		int32 AmountRemaining = AddItemToStack(LocalNewInventory, LocalNewIndex, ItemAmount(LocalItem));
-		if (AmountRemaining > 0)
-		{
-			F_InventoryItem LocalItemRemaining = SetItemAmount(LocalItem, AmountRemaining);
-			AddItem(LocalInventory, LocalItemRemaining, LocalIndex);
-			return;
-		}
-		RemoveItem(LocalInventory, LocalIndex);
-		return;
-	}
-
+	UpdateEquipedStats();
 }
 
 void UBaseInventoryManagementComponent::DropItem(UBaseInventoryComponent* Inventory, int32 Index)
 {
+	if (!Inventory || !Inventory->Inventory.IsValidIndex(Index) || !WorldActorStyle) { UE_LOG(LogTemp, Warning, TEXT("Invalid drop slot or world actor class.")); return; }
 	UBaseInventoryComponent* LocalInventory = Inventory;
 	int32 LocalIndex = Index;
 	F_InventoryItem LocalItem = LocalInventory->GetInventoryItem(LocalIndex);
@@ -853,6 +851,8 @@ void UBaseInventoryManagementComponent::DropItem(UBaseInventoryComponent* Invent
 		FName LocalName;
 		ItemToWorldItem(LocalItem, LocalID, LocalAmount, LocalName);
 		ABaseWorldActor* DroppedItem = GetWorld()->SpawnActorDeferred<ABaseWorldActor>(WorldActorStyle, DropTransform);
+		if (!DroppedItem) { UE_LOG(LogTemp, Warning, TEXT("Cannot spawn dropped item.")); return; }
+		DroppedItem->InventoryItem = LocalItem;
 		DroppedItem->ID = LocalID;
 		DroppedItem->Amount = LocalAmount;
 		UGameplayStatics::FinishSpawningActor(DroppedItem, DropTransform);
@@ -862,9 +862,10 @@ void UBaseInventoryManagementComponent::DropItem(UBaseInventoryComponent* Invent
 			DroppedItem->StaticMesh->AddTorqueInDegrees(Torque);
 		}
 		RemoveItem(LocalInventory, LocalIndex);
+		UpdateEquipedStats();
 		return;
 	}
-	RemoveItem(LocalInventory, LocalIndex);
+	UE_LOG(LogTemp, Warning, TEXT("Item is not droppable."));
 }
 
 void UBaseInventoryManagementComponent::HasItem(UBaseInventoryComponent* Inventory, FName ItemID, bool& bHasItem, int32& InventorySlot)
@@ -892,43 +893,23 @@ void UBaseInventoryManagementComponent::AddGold(int32 amount)
 
 void UBaseInventoryManagementComponent::SplitItem(UBaseInventoryComponent* Inventory, int32 Index, UBaseInventoryComponent* ToInventory, int32 NewIndex, int32 Amount)
 {
-	if ((Inventory == ToInventory) && (Index == NewIndex)) { return; }
-	int32 LocalSplitAmount = Amount;
-	UBaseInventoryComponent* LocalFromInventory = Inventory;
-	int32 LocalFromIndex = Index;
-	UBaseInventoryComponent* LocalToInventory = ToInventory;
-	int32 LocalToIndex = NewIndex;
-	if (!CanContainerStoreItems(LocalToInventory)) { return; }
-	F_InventoryItem LocalItem = LocalFromInventory->GetInventoryItem(LocalFromIndex);
-	if ((LocalItem.Amount == LocalSplitAmount) || (!LocalItem.bStackable))
+	if (Inventory == ToInventory && Index == NewIndex) { return; }
+	if (!Inventory || !ToInventory || !Inventory->Inventory.IsValidIndex(Index) || !ToInventory->Inventory.IsValidIndex(NewIndex))
+	{ UE_LOG(LogTemp, Warning, TEXT("Invalid split slots.")); return; }
+	const F_InventoryItem Item = Inventory->GetInventoryItem(Index);
+	if (!ItemIsValid(Item) || Amount < 1 || Amount > Item.Amount) { UE_LOG(LogTemp, Warning, TEXT("Invalid split amount.")); return; }
+	if (!ItemIsStackable(Item) || Amount == Item.Amount) { MoveItem(Inventory, Index, ToInventory, NewIndex); return; }
+	if (!CanContainerStoreItems(ToInventory) || (Cast<UCharacterInventoryComponent>(ToInventory) && NewIndex < int32(E_EquipmentSlot::ES_TotalCount)))
+	{ UE_LOG(LogTemp, Warning, TEXT("Cannot split into this destination.")); return; }
+	const F_InventoryItem Other = ToInventory->GetInventoryItem(NewIndex);
+	int32 Removed = Amount;
+	if (ItemIsValid(Other))
 	{
-		MoveItem(LocalFromInventory, LocalFromIndex, LocalToInventory, LocalToIndex);
-		return;
+		if (!UItemisationLibrary::CanStack(Item, Other)) { UE_LOG(LogTemp, Warning, TEXT("Split destination is incompatible.")); return; }
+		Removed -= AddItemToStack(ToInventory, NewIndex, Amount);
 	}
-	F_InventoryItem LocalNewItem = SetItemAmount(LocalItem, LocalSplitAmount);
-	if (ItemIsValid(LocalNewItem))
-	{
-		F_InventoryItem LocalSwapInventoryItem = LocalNewItem;
-		if (ItemIsSame(LocalItem, LocalSwapInventoryItem) && ItemIsStackable(LocalSwapInventoryItem) && ItemFreeStackSpace(LocalSwapInventoryItem) > 0)
-		{
-			int32 AmountToRemove = LocalSplitAmount - AddItemToStack(LocalToInventory, LocalToIndex, LocalSplitAmount);
-			bool bWasFullAmountRemoved = false;
-			F_InventoryItem OutInventoryItem;
-			int32 outAmount;
-			RemoveFromItemAmount(LocalItem, AmountToRemove, bWasFullAmountRemoved, OutInventoryItem, outAmount);
-			bWasFullAmountRemoved ? RemoveItem(LocalFromInventory, LocalFromIndex) : AddItem(LocalFromInventory, OutInventoryItem, LocalFromIndex);
-			return;
-		}
-		return;
-	}
-	int32 AmountToRemove = LocalSplitAmount;
-	bool bWasFullAmountRemoved = false;
-	F_InventoryItem OutInventoryItem;
-	int32 outAmount;
-	RemoveFromItemAmount(LocalItem, AmountToRemove, bWasFullAmountRemoved, OutInventoryItem, outAmount);
-	F_InventoryItem NewInventoryItem = SetItemAmount(LocalItem, outAmount);
-	AddItem(LocalToInventory, NewInventoryItem, LocalToIndex);
-	bWasFullAmountRemoved ? RemoveItem(LocalFromInventory, LocalFromIndex) : AddItem(LocalFromInventory, OutInventoryItem, LocalFromIndex);
+	else { AddItem(ToInventory, SetItemAmount(Item, Amount), NewIndex); }
+	AddItem(Inventory, SetItemAmount(Item, Item.Amount - Removed), Index);
 }
 
 void UBaseInventoryManagementComponent::IncreaseInventorySize(UBaseInventoryComponent* Inventory, int32 Amount)
@@ -1189,130 +1170,41 @@ void UBaseInventoryManagementComponent::UseConsumableItem(int32 Index, F_Invento
 #pragma region Equipment
 void UBaseInventoryManagementComponent::EquipItem(UBaseInventoryComponent* Inventory, int32 Index, UBaseInventoryComponent* ToInventory, int32 NewIndex)
 {
-	if (Inventory == ToInventory && Index == NewIndex) { return; }
-	UBaseInventoryComponent* LocalFromInventory = Inventory;
-	int32 LocalFromIndex = Index;
-	UBaseInventoryComponent* LocalToInventory = ToInventory;
-	int32 LocalToIndex = NewIndex;
-	F_InventoryItem LocalItem = LocalFromInventory->GetInventoryItem(LocalFromIndex);
-	E_EquipmentSlotType LocalSlotType = ItemEquipSlot(LocalItem);
-	F_InventoryItem LocalSwapInventoryItem;
-	if (LocalItem.ItemType == E_ItemType::IT_Equipment)
-	{
-		if (GetEquipmentTypeBySlot(LocalToIndex) == LocalSlotType)
-		{
-			LocalSwapInventoryItem = LocalToInventory->GetInventoryItem(LocalToIndex);
-			if (ItemIsValid(LocalSwapInventoryItem))
-			{
-				if (CanContainerStoreItems(LocalFromInventory))
-				{
-					AddItem(LocalToInventory, LocalItem, LocalToIndex);
-					AddItem(LocalFromInventory, LocalSwapInventoryItem, LocalFromIndex);
-					UpdateEquipedStats();
-					return;
-				}
-			}
-			AddItem(LocalToInventory, LocalItem, LocalToIndex);
-			RemoveItem(LocalFromInventory, LocalFromIndex);
-			UpdateEquipedStats();
-			return;
-		}
-
-	}
+	if (!Cast<UCharacterInventoryComponent>(ToInventory) || NewIndex < 0 || NewIndex >= int32(E_EquipmentSlot::ES_TotalCount))
+	{ UE_LOG(LogTemp, Warning, TEXT("Invalid equipment destination.")); return; }
+	MoveItem(Inventory, Index, ToInventory, NewIndex);
 
 }
 
 void UBaseInventoryManagementComponent::UnequipItem(UBaseInventoryComponent* Inventory, int32 Index, UBaseInventoryComponent* ToInventory, int32 NewIndex)
 {
 
-	if (Inventory == ToInventory && Index == NewIndex) { return; }
-	UBaseInventoryComponent* LocalFromInventory = Inventory;
-	int32 LocalFromIndex = Index;
-	UBaseInventoryComponent* LocalToInventory = ToInventory;
-	int32 LocalToIndex = NewIndex;
-	F_InventoryItem LocalItem = LocalFromInventory->GetInventoryItem(LocalFromIndex);
-	E_EquipmentSlotType LocalSlotType = ItemEquipSlot(LocalItem);
-	F_InventoryItem LocalSwapInventoryItem = LocalToInventory->GetInventoryItem(LocalToIndex);
-	if (ItemIsValid(LocalSwapInventoryItem))
-	{
-
-		if (CanContainerStoreItems(LocalToInventory))
-		{
-			if (LocalSwapInventoryItem.ItemType == E_ItemType::IT_Equipment)
-			{
-				if (GetEquipmentTypeBySlot(LocalFromIndex) == LocalSlotType)
-				{
-					AddItem(LocalToInventory, LocalItem, LocalToIndex);
-					AddItem(LocalFromInventory, LocalSwapInventoryItem, LocalFromIndex);
-					UpdateEquipedStats();
-					return;
-				}
-
-				return;
-			}
-
-			return;
-		}
-
-		return;
-	}
-	UCharacterInventoryComponent* LocalEquipmentInventory = Cast<UCharacterInventoryComponent>(LocalToInventory);
-	if (LocalEquipmentInventory)
-	{
-
-		if (LocalToIndex < (uint8)E_EquipmentSlot::ES_TotalCount)
-		{
-			if (GetEquipmentTypeBySlot(LocalToIndex) == LocalSlotType)
-			{
-				AddItem(LocalToInventory, LocalItem, LocalToIndex);
-				RemoveItem(LocalFromInventory, LocalFromIndex);
-				UpdateEquipedStats();
-				return;
-			}
-			UE_LOG(LogTemp, Warning, TEXT("Item is not equipable in that slot"));
-			return;
-		}
-
-		AddItem(LocalToInventory, LocalItem, LocalToIndex);
-		RemoveItem(LocalFromInventory, LocalFromIndex);
-		UpdateEquipedStats();
-		return;
-	}
-	UBaseInventoryComponent* LocalInventory = Cast<UBaseInventoryComponent>(LocalToInventory);
-	if (LocalInventory)
-	{
-
-		AddItem(LocalToInventory, LocalItem, LocalToIndex);
-		RemoveItem(LocalFromInventory, LocalFromIndex);
-		UpdateEquipedStats();
-		return;
-
-	}
+	if (!Cast<UCharacterInventoryComponent>(Inventory) || Index < 0 || Index >= int32(E_EquipmentSlot::ES_TotalCount))
+	{ UE_LOG(LogTemp, Warning, TEXT("Invalid equipment source.")); return; }
+	MoveItem(Inventory, Index, ToInventory, NewIndex);
 
 }
 
 void UBaseInventoryManagementComponent::UpdateEquipedStats()
 {
-	int32 LocalDamage = 0;
-	int32 LocalArmor = 0;
-	int32 LocalStrength = 0;
-	int32 LocalDexterity = 0;	
-	for (int32 i = 0; i < (uint8)E_EquipmentSlot::ES_TotalCount; i++)
+	if (!PlayerInventory) { UE_LOG(LogTemp, Warning, TEXT("No player inventory for equipment stats.")); return; }
+	const FItemEquipmentStats Stats = UItemisationLibrary::EvaluateEquipment(PlayerInventory->Inventory);
+	float TotalDamage = 0;
+	int32 LegacyDamage = 0, LegacyArmour = 0;
+	bool Rolled = false;
+	for (int32 Slot = 0; Slot < FMath::Min(PlayerInventory->Inventory.Num(), int32(E_EquipmentSlot::ES_TotalCount)); ++Slot)
 	{
-		F_InventoryItem LocalItem = PlayerInventory->GetInventoryItem(i);
-		if (ItemIsValid(LocalItem))
+		const F_InventoryItem& Item = PlayerInventory->Inventory[Slot];
+		if (ItemIsValid(Item))
 		{
-			LocalDamage += LocalItem.Damage;
-			LocalArmor += LocalItem.Armor;
-			LocalStrength += LocalItem.Strength;
-			LocalDexterity += LocalItem.Dexterity;			
+			TotalDamage += Item.Damage; Rolled |= Item.Instance.Version != 0;
+			LegacyDamage += Item.Damage; LegacyArmour += Item.Armor;
 		}
-
 	}
-	Damage = LocalDamage;
-	Armour = LocalArmor;
-	Strength = LocalStrength;
-	Dexterity = LocalDexterity;	
+	Damage = Rolled ? FMath::RoundToInt(TotalDamage) : LegacyDamage;
+	Armour = Rolled ? FMath::RoundToInt(Stats.Armour) : LegacyArmour;
+	Strength = Stats.Strength - (Rolled ? 0 : 10);
+	Dexterity = Stats.Dexterity - (Rolled ? 0 : 10);
 }
 
 #pragma endregion
@@ -1485,95 +1377,41 @@ void UBaseInventoryManagementComponent::InitializeInventoryManagerUI(UInventoryL
 
 void UBaseInventoryManagementComponent::TryToAddItemToInventory(F_InventoryItem Item, UBaseInventoryComponent* Inventory, bool& bSuccess, F_InventoryItem& OutItem)
 {
-	if (Cast<UCharacterInventoryComponent>(Inventory))
+	bSuccess = false; OutItem = Item;
+	if (!Inventory || !ItemIsValid(Item) || Item.ID.IsNone() || Item.Amount < 1 || Item.MaxStackSize < 1 || (!ItemIsStackable(Item) && Item.Amount != 1))
+	{ UE_LOG(LogTemp, Warning, TEXT("Invalid pickup metadata.")); return; }
+	if (Item.Instance.Version)
 	{
-		UCharacterInventoryComponent* LocalInventory = Cast<UCharacterInventoryComponent>(Inventory);
-		F_InventoryItem LocalItem = Item;
-		FName LocalItemID = LocalItem.ID;
-		int32 LocalAmount = LocalItem.Amount;
-		bool LocalSuccess = false;
-		F_InventoryItem LocalOutItem = F_InventoryItem();
-		if (LocalItem.ItemType == E_ItemType::IT_Curency)
-		{
-
-			AddGold(LocalAmount);
-			LocalSuccess = true;
-			bSuccess = LocalSuccess;
-			OutItem = LocalOutItem;
-			return;
-		}
-		if (LocalItem.bStackable)
-		{
-
-			LocalAmount = FindAndAddAmountToStacks(LocalInventory, LocalItemID, LocalAmount);
-			if (LocalAmount == 0)
-			{
-				LocalSuccess = true;
-				bSuccess = LocalSuccess;
-				OutItem = LocalOutItem;
-				return;
-			}
-			LocalItem = SetItemAmount(LocalItem, LocalAmount);
-		}
-		int32 Index = 0;
-		bool Success = false;
-		LocalInventory->GetEmptyInventorySpace(Index, Success);
-		if (Success)
-		{
-
-			AddItem(LocalInventory, LocalItem, Index);
-			LocalSuccess = true;
-			bSuccess = LocalSuccess;
-			OutItem = LocalOutItem;
-			return;
-		}
-		bSuccess = false;
-		OutItem = LocalItem;
-		return;
+		FString Error;
+		if (!UItemisationLibrary::ValidateItem(Item, *UItemCatalog::CreateDefault(this), Error)) { UE_LOG(LogTemp, Warning, TEXT("%s"), *Error); return; }
+		const auto Duplicate = [&](const F_InventoryItem& Existing) { return Existing.Instance.Version && Existing.Instance.Identity == Item.Instance.Identity; };
+		if (Inventory->Inventory.ContainsByPredicate(Duplicate) || (PlayerInventory && PlayerInventory != Inventory && PlayerInventory->Inventory.ContainsByPredicate(Duplicate)))
+		{ UE_LOG(LogTemp, Warning, TEXT("Pickup instance is already owned.")); return; }
 	}
-	UBaseInventoryComponent* LocalInventory = Inventory;
-	F_InventoryItem LocalItem = Item;
-	FName LocalItemID = LocalItem.ID;
-	int32 LocalAmount = LocalItem.Amount;
-	bool LocalSuccess = false;
-	F_InventoryItem LocalOutItem = F_InventoryItem();
-	if (LocalItem.ItemType == E_ItemType::IT_Curency)
+	if (Item.ItemType == E_ItemType::IT_Curency) { AddGold(Item.Amount); bSuccess = true; OutItem = F_InventoryItem(); return; }
+	const int32 First = Cast<UCharacterInventoryComponent>(Inventory) ? int32(E_EquipmentSlot::ES_TotalCount) : 0;
+	int64 Space = 0;
+	for (int32 Slot = First; Slot < Inventory->Inventory.Num(); ++Slot)
 	{
-
-		AddGold(LocalAmount);
-		LocalSuccess = true;
-		bSuccess = LocalSuccess;
-		OutItem = LocalOutItem;
-		return;
+		const F_InventoryItem& Existing = Inventory->Inventory[Slot];
+		if (!ItemIsValid(Existing)) { Space += ItemIsStackable(Item) ? Item.MaxStackSize : 1; }
+		else if (UItemisationLibrary::CanStack(Item, Existing)) { Space += FMath::Max(0, Existing.MaxStackSize - Existing.Amount); }
 	}
-	if (LocalItem.bStackable)
+	if (Space < Item.Amount) { UE_LOG(LogTemp, Warning, TEXT("Inventory is full; pickup retained.")); return; }
+	int32 Remaining = Item.Amount;
+	for (int32 Slot = First; Remaining > 0 && Slot < Inventory->Inventory.Num(); ++Slot)
 	{
-
-		LocalAmount = FindAndAddAmountToStacks(LocalInventory, LocalItemID, LocalAmount);
-		if (LocalAmount == 0)
+		if (UItemisationLibrary::CanStack(Item, Inventory->Inventory[Slot])) { Remaining = AddItemToStack(Inventory, Slot, Remaining); }
+	}
+	for (int32 Slot = First; Remaining > 0 && Slot < Inventory->Inventory.Num(); ++Slot)
+	{
+		if (!ItemIsValid(Inventory->Inventory[Slot]))
 		{
-			LocalSuccess = true;
-			bSuccess = LocalSuccess;
-			OutItem = LocalOutItem;
-			return;
+			const int32 Amount = FMath::Min(Remaining, ItemIsStackable(Item) ? Item.MaxStackSize : 1);
+			AddItem(Inventory, SetItemAmount(Item, Amount), Slot); Remaining -= Amount;
 		}
-		LocalItem = SetItemAmount(LocalItem, LocalAmount);
 	}
-	int32 Index = 0;
-	bool Success = false;
-	LocalInventory->GetEmptyInventorySpace(Index, Success);
-	if (Success)
-	{
-
-		AddItem(LocalInventory, LocalItem, Index);
-		LocalSuccess = true;
-		bSuccess = LocalSuccess;
-		OutItem = LocalOutItem;
-		return;
-	}
-	bSuccess = false;
-	OutItem = LocalItem;
-	return;
+	bSuccess = true; OutItem = F_InventoryItem();
 }
 
 void UBaseInventoryManagementComponent::TryToRemoveItemFromInventory(UBaseInventoryComponent* Inventory, FName ItemID, int32 Amount, bool& bSuccess)
@@ -1649,12 +1487,12 @@ E_ItemType UBaseInventoryManagementComponent::ItemType(F_InventoryItem Item)
 
 bool UBaseInventoryManagementComponent::ItemIsSame(F_InventoryItem Item1, F_InventoryItem Item2)
 {
-	return Item1.ID == Item2.ID && Item1.Icon == Item2.Icon;
+	return UItemisationLibrary::SameItem(Item1, Item2);
 }
 
 bool UBaseInventoryManagementComponent::ItemIsStackable(F_InventoryItem Item)
 {
-	return Item.bStackable;
+	return Item.bStackable && !Item.Instance.Version && Item.ItemType != E_ItemType::IT_Equipment;
 }
 
 int32 UBaseInventoryManagementComponent::ItemAmount(F_InventoryItem Item)
@@ -1686,6 +1524,10 @@ F_ItemInformation UBaseInventoryManagementComponent::ItemToItemInfo(F_InventoryI
 {
 	F_ItemInformation ItemInfo = F_ItemInformation();
 	ItemInfo.ID = Item.ID;
+	ItemInfo.InstanceId = Item.Instance.Identity;
+	ItemInfo.Details = UItemisationLibrary::DescribeItem(Item);
+	ItemInfo.ToolTip = UItemisationLibrary::MakeToolTip(Item);
+	ItemInfo.Quality = Item.Quality;
 	ItemInfo.Name = Item.Name;
 	ItemInfo.Type = Item.ItemType;
 	ItemInfo.Icon = Item.Icon;

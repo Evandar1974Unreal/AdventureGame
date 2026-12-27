@@ -16,13 +16,14 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TArray<TObjectPtr<AActor>> GameplayActors;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) int32 ProgressFlags = 0;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) bool bReady = false;
-	bool Build(const FLevelLayout& InLayout, const ULevelModuleCatalog& Catalog, FString& Error);
+	bool Build(const FLevelLayout& InLayout, const ULevelModuleCatalog& Catalog, FString& Error, bool GeometryOnly = false);
 	FVector PlacementLocation(const FLevelPlacement& Placement) const;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiles")
 	TArray<TSubclassOf<class ATileSet>> Tilesets;
 private:
+	bool bGeometryOnly = false;
 	UPROPERTY() TObjectPtr<class UInstancedStaticMeshComponent> Structure;
 	UPROPERTY() TArray<TObjectPtr<class UInstancedStaticMeshComponent>> Details;
 	UPROPERTY() TObjectPtr<class ALevelNavigationBounds> NavigationBounds;
