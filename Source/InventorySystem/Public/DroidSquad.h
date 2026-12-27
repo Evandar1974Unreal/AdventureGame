@@ -21,6 +21,7 @@ struct INVENTORYSYSTEM_API FGeneratedDroidSave
 	UPROPERTY() float ReloadWait = 0;
 	UPROPERTY() bool Hold = false;
 	UPROPERTY() bool Rally = false;
+	UPROPERTY() TArray<F_InventoryItem> PowerEquipment;
 };
 
 USTRUCT()

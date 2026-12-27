@@ -14,6 +14,7 @@ UHotbarWidget::UHotbarWidget(const FObjectInitializer& ObjectInitializer) : Supe
 void UHotbarWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+	ControllerReference = GetOwningPlayer();
 	HotbarSlots.Add(HotbarSlot_0);
 	HotbarSlots.Add(HotbarSlot_1);
 	HotbarSlots.Add(HotbarSlot_2);

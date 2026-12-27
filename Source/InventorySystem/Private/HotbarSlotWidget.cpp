@@ -13,6 +13,7 @@
 #include "ItemToolTip.h"
 #include "Itemisation.h"
 #include "CharacterInventoryComponent.h"
+#include "GeneratedCampaign.h"
 
 
 UHotbarSlotWidget::UHotbarSlotWidget(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
@@ -30,7 +31,7 @@ UWidget* UHotbarSlotWidget::GetToolTipWidget()
 	UItemToolTip* Widget = CreateWidget<UItemToolTip>(this, ToolTipWidgetStyle);
 	if (!Widget || ItemInformation.Icon == nullptr) return Widget;
 	if (ItemInformation.InstanceId.IsValid())
-	{ Widget->ItemToolTipInfo = UItemisationLibrary::ResolveToolTip(ItemInformation, ControllerReference ? ControllerReference->CharacterInventoryComponent : nullptr); return Widget; }
+	{ Widget->ItemToolTipInfo = UItemisationLibrary::ResolveToolTip(ItemInformation, nullptr); return Widget; }
 	if(ControllerReference)
 	{
 	F_InventoryItem Item; 
@@ -75,7 +76,9 @@ void UHotbarSlotWidget::NativeOnDragDetected(const FGeometry& InGeometry, const 
 	DragItem->DraggedItemInformation = ItemInformation;
 	DragItem->Index = HotbarNumber;
 	DragItem->DefaultDragVisual = DraggedItem;
-	DragItem->bIsDraggedFromHotbar;
+	DragItem->bIsDraggedFromHotbar = true;
+	if (AGeneratedCampaignController* Campaign = Cast<AGeneratedCampaignController>(ControllerReference))
+	{ if (AGeneratedCampaignPlayer* Droid = Cast<AGeneratedCampaignPlayer>(Campaign->GetPawn())) { DragItem->SourceDroidId = Droid->DroidId; } }
 	OutOperation = DragItem;
 }
 
@@ -84,7 +87,8 @@ bool UHotbarSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDro
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 	UDragItemOp* DragItem = Cast<UDragItemOp>(InOperation);
 	if (!DragItem){return false;}
-	if (!ControllerReference->Implements<UMainHUDInterface>()){return false;}
+	if (AGeneratedCampaignController* Campaign = Cast<AGeneratedCampaignController>(ControllerReference); Campaign && !Campaign->ValidateDrag(DragItem)) { return false; }
+	if (!ControllerReference || !ControllerReference->Implements<UMainHUDInterface>()){return false;}
 	IMainHUDInterface::Execute_UIMoveHotbarItem(ControllerReference, DragItem->Index, HotbarNumber, DragItem->bIsDraggedFromInventory, DragItem->bIsDraggedFromHotbar); //
 	return true;
 }
@@ -99,7 +103,7 @@ FReply UHotbarSlotWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, c
 void UHotbarSlotWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	ControllerReference = Cast<AMainGamePlayerController>(GetWorld()->GetFirstPlayerController());
+	ControllerReference = GetOwningPlayer();
 	Number->TextDelegate.BindUFunction(this, "GetNumberText");
 	Number->SynchronizeProperties();
 	Icon->BrushDelegate.BindUFunction(this, "GetIconBrush");

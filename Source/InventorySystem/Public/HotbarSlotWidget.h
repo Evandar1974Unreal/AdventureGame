@@ -53,9 +53,10 @@ public:
 	UFUNCTION(BlueprintCallable)
 	FSlateBrush GetIconBrush();
 
-	class AMainGamePlayerController* ControllerReference;
+	class APlayerController* ControllerReference;
 
 protected:
+	friend class AGeneratedCampaignController;
 	void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;
 
 

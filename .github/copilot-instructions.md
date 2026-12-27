@@ -8,6 +8,10 @@
   runtime setup, controls, validation, and saves.
 - [Itemisation documentation](../Source/InventorySystem/README.md): exact instances,
   equipment adapters, native catalog, combat, prototype-art boundaries and migration.
+- [Equipment authoring](../Source/InventorySystem/EQUIPMENT_AUTHORING.md): droid
+  mounts, manual base definitions, rigging boundaries and the opt-in museum.
+- [Tileset authoring](../Source/LevelGenerator/TILESET_AUTHORING.md): measured kit
+  geometry, socket authoring and art/collision acceptance.
 - Read the current source before editing; these documents are a guide, not a
   substitute for checking implementation details.
 
@@ -15,9 +19,10 @@
 
 AdventureGame is an Unreal Engine C++ sci-fi adventure inspired by Captive.
 Generate original modular 3D bases, not replicas of Captive's maps.
-The user has approved a four-droid third-person squad, physical instruction chips
-and listen-server co-op. Keep standalone behavior intact and do not claim network
-support until separate-process authority, recipe/hash and ownership checks pass.
+The user has approved a four-droid third-person squad and physical instruction
+chips. Multiplayer work is currently paused and out of scope. Preserve standalone
+behavior and do not claim network support until separate-process authority,
+recipe/hash and ownership checks pass.
 
 - `TestProject.uproject` is the Unreal project; targets are `TestProject` and
   `TestProjectEditor`. Check its engine association before building.
@@ -77,10 +82,16 @@ support until separate-process authority, recipe/hash and ownership checks pass.
 - Use exact definition plus instance identity for moves and hotbar actions. Rolled
   items never stack. Validate capacity/slots before mutation; preserve both sides
   when pickup, equip, unequip or drop fails.
-- Each campaign droid has a 64-slot bag with separate equipment. Only the existing
-  droid's `UCharacterInventoryComponent` has the 26-slot equipment prefix.
-  Never bind a plain campaign bag as an equipment prefix. Preserve virtual dispatch
-  for inventory init/load/mutations and empty-slot lookup through base pointers;
+- Each campaign droid has a 64-slot baseline bag, upgraded by equipped backpacks
+  to 80/96/112/128 slots, with separate equipment. The Misc/backpack slot is shared
+  with the Survey Sensor; do not renumber serialized slots. Reject occupied-tail
+  downsizes atomically. Only the existing droid's `UCharacterInventoryComponent`
+  has the 26-slot equipment prefix. The campaign graphical adapter displays
+  equipment separately from the variable-capacity bag;
+  keep drag payloads bound to the exact source droid and item and invalidate them
+  after possession changes. Never bind a plain campaign bag as an equipment prefix.
+  Preserve virtual dispatch for inventory init/load/mutations and empty-slot lookup
+  through base pointers;
   empty anatomical slots are never available bag space.
 - Share `UItemisationLibrary` evaluation and `UItemEquipmentComponent` combat.
   Prefix ammunition must be written back; bonuses are recomputed, not accumulated.
@@ -90,12 +101,39 @@ support until separate-process authority, recipe/hash and ownership checks pass.
 - Loot uses a private full-recipe/placement/catalog-derived stream. Catalog changes
   require an explicit compatibility decision; do not modify layout generation
   merely to change items. Family, tier, engineering mark and rarity remain separate.
-- Native default items use prototype cube/white-icon art. Rolled gear must not
-  replace anatomical meshes until real slot-compatible art is intentionally wired.
-  Do not claim imported weapon packs, elemental effects or multiplayer are integrated.
-- Schema-3 saves add all four droids and physical programs to the exact itemisation
-  state. Preserve the schema property's original default of 1; explicitly stamp
-  new snapshots 3, since old binary saves omitted default 1.
+- World pickups use prototype cube/white-icon art. The campaign pawn uses the
+  audited BR_Frame01/ABP_DroidTest presentation and maps anatomical slots through the
+  authored ItemDataTable without changing roll identity or stats. Verify slot/socket,
+  material and mesh fit before changing mappings. Do not claim imported weapon packs,
+  elemental effects or multiplayer are integrated.
+- Schema-8 snapshots add exact generated chest slots to shared gold, shop stock,
+  enemy rewards and droid/program/power state. Preserve the schema property's original
+  default of 1 and explicitly stamp new standalone physical snapshots 8. Verify original
+  schema-1-7 projections before migration; strip chest fields, wallet/shop fields for
+  schemas 1-6 and power fields for schemas 1-5. Do not reroll saved chest items.
+- Physical battery/generator slots are separate from legacy equipment and backpacks.
+  Charge/fuel remain on exact instances. Use the shared equipment power bridge;
+  campaign supplies/recharge never create energy. Preserve reduced zero-power mobility
+  and bounded, conservative portable/fuel transfers. Catalog version 4 explicitly
+  accepts only canonical version-1/2/3 projections for old exact rolls.
+- Use stable enum names, not editor-only enum display metadata, in native item
+  definitions included in catalog fingerprints. Verify editor/cooked identity.
+- Enemy archetypes are fixed by stable placement ID. Reject failed structural
+  clearance rather than shrinking enemies. Large/boss guards remain room-confined;
+  do not claim oversized navigation/lift support. Keep sight, leash and windup checks.
+- Gold/death drops are once-only and transactional. Shops validate exact instance,
+  ownership, range/sight, funds and capacity before mutation. Preserve finite stock,
+  buyback and pending rewards through checkpoints; never reroll on reopen.
+- Generated chests reuse container UI and hold exact item instances. Validate live
+  droid, base, range and drag identity before mutation; preserve all slots on restore,
+  include chest items in identity checks, and keep storage scoped to its base.
+- EquipmentMuseum is an opt-in inspection map, not campaign loot or save mutation.
+  Preserve authored maps and custom-catalog preview boundaries; no auto-rig is claimed.
+- Charging consoles/wall sockets are standalone owned gameplay actors, not layout
+  decisions or fuel dispensers. Preserve room gates, clear-path/range checks, exact
+  connected target identity and transient connections. Internal mains pauses onboard
+  fuel generation; portable charging does not. Active plugin costs use shared battery
+  energy; ammo-only weapons and legacy scans retain their existing behavior.
 - Verify schema-1 legacy checksums before migration; preserve all bag slots and
   reject unknown definitions. Schema-2 JSON keys are recursively sorted/lowercased
   to avoid reflected FName editor/cooked differences. Test both targets.
@@ -158,8 +196,9 @@ Generator tests are Unreal automation tests, not Visual Studio native tests:
 ```
 
 Use `Adventure.Itemisation` for focused roll/inventory/combat/persistence tests,
-`Adventure.DroidInstructions` for chips/UI, `Adventure.Squad` for squad integration,
-or `Adventure` for the complete suite (25 verified editor tests).
+`Adventure.DroidPower` for physical power/charging points, `Adventure.DroidInstructions`
+for chips/UI, `Adventure.Squad` for squad integration, `Adventure.Campaign` for enemy/economy
+checks, or `Adventure` for all 36 verified editor tests.
 Inspect actual test results/logs; the process may exit successfully even when an
 automation test fails. Movement integration tests require successive engine frames,
 not repeated world ticks within one frame, and a correctly configured controller.

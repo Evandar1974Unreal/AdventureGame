@@ -72,8 +72,8 @@ void UContainerWidget::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 void UContainerWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	ControllerReference = Cast<AMainGamePlayerController>(GetOwningPlayer());
-	CloseButton->OnClicked.AddDynamic(this, &UContainerWidget::OnCloseButtonClicked);
+	ControllerReference = GetOwningPlayer();
+	CloseButton->OnClicked.AddUniqueDynamic(this, &UContainerWidget::OnCloseButtonClicked);
 	Title->TextDelegate.BindUFunction(this, "GetTitleText");
 	Title->SynchronizeProperties();
 	CanvasPanel->VisibilityDelegate.BindUFunction(this, "GetContainerVisibility");

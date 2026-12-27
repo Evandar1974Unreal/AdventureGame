@@ -66,9 +66,9 @@ bool FDroidGuestTransferRules::ValidateDroid(const FGeneratedDroidSave& Droid, c
 	TSet<FGuid>& ItemIds, FString& Error)
 {
 	if (!Droid.DroidId.IsValid() || Droid.Slot < 0 || Droid.Slot >= 4 || !Droid.Transform.IsValid() ||
-		!FMath::IsFinite(Droid.Health) || Droid.Health < 0 || Droid.Health > 100 || Droid.Inventory.Num() != 64 ||
+		!FMath::IsFinite(Droid.Health) || Droid.Health < 0 || Droid.Health > 100 || Droid.Inventory.Num() != UItemisationLibrary::BagCapacity(Droid.Equipment) ||
 		Droid.Equipment.Num() != int32(E_EquipmentSlot::ES_TotalCount) || !FMath::IsFinite(Droid.Energy) ||
-		Droid.Energy < 0 || Droid.Energy > UItemisationLibrary::EvaluateEquipment(Droid.Equipment).Capacity ||
+		Droid.Energy < 0 || Droid.Energy > (Droid.PowerEquipment.Num() == 2 ? UItemisationLibrary::PowerCapacity(Droid.PowerEquipment[0]) : UItemisationLibrary::EvaluateEquipment(Droid.Equipment).Capacity) ||
 		!FMath::IsFinite(Droid.AttackWait) || Droid.AttackWait < 0 || Droid.AttackWait > 5 ||
 		!FMath::IsFinite(Droid.ReloadWait) || Droid.ReloadWait < 0 || Droid.ReloadWait > 1.5f)
 	{ Error = TEXT("Invalid guest droid state or resources."); return false; }
@@ -77,6 +77,17 @@ bool FDroidGuestTransferRules::ValidateDroid(const FGeneratedDroidSave& Droid, c
 		const F_InventoryItem& Item = Droid.Equipment[Slot];
 		if (!CheckItem(Item, Catalog, ItemIds, Error) || (!Item.ID.IsNone() && (!Item.Instance.Version || int32(Item.EquipmentSlot) != Slot)))
 		{ if (Error.IsEmpty()) { Error = TEXT("Guest equipment occupies an incompatible slot."); } return false; }
+	}
+	if (!Droid.PowerEquipment.IsEmpty())
+	{
+		if (Droid.PowerEquipment.Num() != 2 || Droid.Energy != Droid.PowerEquipment[0].Instance.StoredEnergy)
+		{ Error = TEXT("Invalid physical power state."); return false; }
+		for (int32 Slot = 0; Slot < 2; ++Slot)
+		{
+			const auto& Item = Droid.PowerEquipment[Slot];
+			if (!CheckItem(Item, Catalog, ItemIds, Error) || (!Item.ID.IsNone() && UItemisationLibrary::PowerKind(Item) != Slot))
+			{ if (Error.IsEmpty()) { Error = TEXT("Invalid power equipment type."); } return false; }
+		}
 	}
 	for (const F_InventoryItem& Item : Droid.Inventory) { if (!CheckItem(Item, Catalog, ItemIds, Error)) { return false; } }
 	return true;
@@ -96,7 +107,7 @@ bool FDroidGuestTransferRules::PrepareImport(const TArray<FGeneratedDroidSave>& 
 {
 	Error.Empty(); TSet<FGuid> ItemIds, DroidIds;
 	if (!ValidateState(Active, Transfers, Receipts, WorldItems, Catalog, ItemIds, DroidIds, Error)) { return false; }
-	if (GuestCatalogHash != Catalog.Fingerprint()) { Error = TEXT("Guest item catalog is incompatible."); return false; }
+	if (!Catalog.AcceptsFingerprint(GuestCatalogHash)) { Error = TEXT("Guest item catalog is incompatible."); return false; }
 	if (!ProfileId.IsValid() || !TransferId.IsValid() || !Active.IsValidIndex(Slot) || Guest.Health <= 0 || DroidIds.Contains(Guest.DroidId) ||
 		Transfers.ContainsByPredicate([&](const FDroidGuestTransfer& T) { return T.Slot == Slot || T.ProfileId == ProfileId || T.TransferId == TransferId; }) ||
 		Receipts.ContainsByPredicate([&](const FDroidReturnReceipt& R) { return R.TransferId == TransferId; }))

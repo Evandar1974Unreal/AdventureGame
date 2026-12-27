@@ -1,5 +1,6 @@
 #include "DroidGuestProfile.h"
 #include "Itemisation.h"
+#include "DroidPower.h"
 #include "JsonObjectConverter.h"
 #include "Kismet/GameplayStatics.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
@@ -43,6 +44,9 @@ namespace
 		FString Canonical;
 		if (Success)
 		{
+			if (Profile.ItemCatalogHash == UItemCatalog::CreateLegacyDefault(GetTransientPackage())->Fingerprint() ||
+				Profile.ItemCatalogHash == UItemCatalog::CreateVersion2Default(GetTransientPackage())->Fingerprint())
+			{ FDroidPower::StripLegacyFields(MakeShared<FJsonValueObject>(Object)); }
 			SortProfileKeys(Object);
 			if (Profile.Version == 1) { Object->RemoveField(TEXT("dispatchprepared")); }
 			if (Profile.Version < 3) { Object->RemoveField(TEXT("boundcampaignid")); }
@@ -70,7 +74,7 @@ bool UGeneratedDroidProfile::Validate(FString& Error)
 		(Version >= 4 && (!DispatchPrepared || !PendingTransfer.IsValid() || !BoundCampaignId.IsValid())))
 	{ Error = TEXT("Unsupported or invalid guest profile header."); return false; }
 	UItemCatalog* Catalog = UItemCatalog::CreateDefault(this);
-	if (!Catalog || ItemCatalogHash != Catalog->Fingerprint())
+	if (!Catalog || !Catalog->AcceptsFingerprint(ItemCatalogHash))
 	{ Error = TEXT("Guest profile item catalog is incompatible."); return false; }
 	TSet<FGuid> Items, Applied;
 	if (!FDroidGuestTransferRules::ValidateDroid(Droid, *Catalog, Items, Error)) { return false; }

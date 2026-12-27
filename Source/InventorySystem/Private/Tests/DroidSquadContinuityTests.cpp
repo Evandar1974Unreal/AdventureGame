@@ -101,6 +101,7 @@ bool FDroidContinuityTest::RunTest(const FString& Parameters)
 	AGeneratedCampaignPlayer* Guest = Mode->Squad[0]; Guest->DroidId = Reservation.GuestDroidId;
 	Guest->Bag->Inventory.Empty(); Guest->Bag->Inventory.SetNum(64);
 	Guest->Items->Equipment.Empty(); Guest->Items->Equipment.SetNum(int32(E_EquipmentSlot::ES_TotalCount)); Guest->Items->Energy = 0;
+	TestTrue(TEXT("Replacement guest has its own physical power identities"), Guest->Items->InitializePower((int64(Guest->DroidId.A) << 16) ^ Guest->DroidId.D, 0, false));
 	Mode->GuestTransfers.Add(Reservation);
 	if (!TestTrue(TEXT("Save unresolved guest reservation"), Mode->SaveCampaign()) || !TestTrue(TEXT("Reload unresolved guest reservation"), Mode->LoadCampaign()))
 	{ AddError(Mode->LastError); return false; }

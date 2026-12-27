@@ -8,7 +8,29 @@ standalone. Existing startup maps and game modes are unchanged.
 - WASD: move; mouse: look; E: use a pickup or terminal.
 - Left click: attack; hold for automatic/spray weapons. R: reload; V: sensor scan.
 - F1-F4: select droid; H: toggle squad hold/follow; G: rally; P: chip editor.
-- I: inventory; Up/Down: select; Enter: equip/unequip; C: supplies; X: drop.
+- I: graphical inventory; drag/drop to move or equip, right-click to use; Up/Down,
+  Enter, C and X remain available as keyboard actions. Number keys 1-8 use the
+  currently selected droid's transient hotbar.
+- The four squad members retain separate 64-slot baseline bags and equipment.
+  Loot backpacks upgrade bags to 80/96/112/128 slots through the Misc/backpack slot;
+  downsizing requires empty extra slots. Switching with
+  F1-F4 rebinds the graphical view without reinitializing their items. Generated
+  rooms with suitable wall space can contain 16-slot chests; E opens the existing
+  container panel to move exact items between the chest and selected droid's bag.
+- Dedicated torso battery/power-cell slots are independent of armour and backpacks.
+  Drag/drop or Enter equips them. Right-click/C loads fuel or transfers a portable
+  battery; Shift reverses portable charging. Movement and energy weapons consume
+  battery charge; generators use bag fuel, not free recharge. Empty batteries retain
+  reduced mobility. Schema-8 checkpoints preserve all four droids' exact power stores.
+- Rooms alternate socket-equipped charging consoles (20 energy/s) and low wall
+  sockets (5 energy/s). E connects/disconnects the internal battery; Shift+E charges
+  the selected portable battery. Stay nearby with a clear path; full charge or moving
+  away disconnects. Room circuit gates remain enforced. These reusable mains sources
+  do not grant fuel, ammunition or puzzle flags; connections are not restored in saves.
+- Fuel/Micro-turbine/Fusion/Plasma power plants recharge the shared battery that powers
+  energy weapons, sensor scans and active internal plugins. See itemisation guidance
+  for exact costs. Charging-point placement is gameplay-only and leaves layout hashes
+  unchanged; both native variants are owned and cleaned by their generated level.
 - F5: checkpoint while standing inside a room; F9: restore.
 - Collect the keycard, activate the security switch, route source -> relay ->
   security -> lifts, complete the objective, and use the exit.
@@ -45,6 +67,11 @@ physics. Client/server reconstruction can build on this contract later; AI,
 player actions, physics, doors, and lifts will still need server authority.
 
 ## Modules and construction
+
+See the [Modular 3D Tileset Authoring Guide](TILESET_AUTHORING.md) for dimensions,
+pivots, connection sockets, a worked sci-fi assembly example, gameplay fitting
+clearance, cooking and acceptance checks. It distinguishes supported catalog
+features from future visual/collision adapters.
 
 The default catalog uses the audited **740 x 340** sci-fi hallway floor mesh.
 Two-by-four, two-by-six, and three-by-four assemblies retain its native scale and
@@ -108,12 +135,16 @@ passengers, and all eleven base transitions including mission rollover and
 inventory/health continuity. These are Unreal automation tests, not Visual Studio
 native tests.
 
-Schema-three squad saves preserve full recipe identity, four independent droids,
-exact bags/equipment/programs, health/resources/cooldowns and stable-ID mutable
-entity states including dropped items. Original schema-one and schema-two saves
+Current schema-eight campaign saves preserve full recipe identity, four independent
+droids, exact bags/equipment/programs, health/resources/cooldowns, physical charge/fuel,
+shared gold, entrance-shop stock/buyback, chest contents and stable-ID mutable entities,
+including exact enemy rewards and dropped items. Original schema-one through schema-seven saves
 are verified against their legacy projections before migration into a verified
-squad checkpoint, retaining bag contents and the original alternating-slot copy.
+checkpoint, retaining bag contents and the original alternating-slot copy.
 Unknown legacy definitions and incompatible item catalogs are rejected explicitly.
+Enemy/economy and the opt-in equipment museum live in InventorySystem; see its
+[gameplay and authoring documentation](../InventorySystem/README.md). They do not
+change pure layout generation or its catalog identity.
 
 Two alternating slots retain the previous checkpoint; every write is read back
 and verified. Checksums use canonical reflected state with invariant text content

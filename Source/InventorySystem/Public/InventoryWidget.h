@@ -53,7 +53,7 @@ public:
 	class UImage* GoldImage;
 
 
-	class AMainGamePlayerController* ControllerReference;
+	class APlayerController* ControllerReference;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Inventory")
 	ESlateVisibility InventoryVisable = ESlateVisibility::Hidden;

@@ -185,7 +185,7 @@ void AGeneratedCampaignController::ServerOfferGuest_Implementation(int32 Epoch, 
 	const bool ValidPossession = Current && Current->Health > 0 && ControlsDroid(ControlledDroidId) && Mode && Mode->Squad.Contains(Current);
 	const bool WaitingReconnect = ResumeOnly && !GetPawn() && !ControlledDroidId.IsValid();
 	if (!Mode || LeaveApproved || Mode->IsSessionEnding() || !IsWorldReadyFor(Epoch) || Mode->IsLoading() || (!ValidPossession && !WaitingReconnect) || !ProfileId.IsValid() || !TransferId.IsValid() ||
-		CatalogHash.Len() != 40 || Droid.Inventory.Num() != 64 || Droid.Equipment.Num() != int32(E_EquipmentSlot::ES_TotalCount) ||
+		CatalogHash.Len() != 40 || Droid.Inventory.Num() != UItemisationLibrary::BagCapacity(Droid.Equipment) || Droid.Equipment.Num() != int32(E_EquipmentSlot::ES_TotalCount) ||
 		GuestOfferProfile || AcceptedGuestTransfer.IsValid())
 	{ ClientCampaignStatus(TEXT("Guest offer rejected; profile remains locked.")); return; }
 	if (!Mode->CampaignId.IsValid() || (BoundCampaignId.IsValid() && BoundCampaignId != Mode->CampaignId) || (!BoundCampaignId.IsValid() && !ResumeOnly))
@@ -382,8 +382,9 @@ void AGeneratedCampaignController::ServerDroidAction_Implementation(int32 Epoch,
 	{
 		const TArray<F_InventoryItem>& BagItems = Droid->Bag->Inventory;
 		const TArray<F_InventoryItem>& Gear = Droid->Items->Equipment;
-		const F_InventoryItem* Item = Index >= 0 && Index < 64 && BagItems.IsValidIndex(Index) ? &BagItems[Index] :
-			Index >= 64 && Gear.IsValidIndex(Index - 64) ? &Gear[Index - 64] : nullptr;
+		const int32 BagSize = BagItems.Num();
+		const F_InventoryItem* Item = BagItems.IsValidIndex(Index) ? &BagItems[Index] :
+			Index >= BagSize && Gear.IsValidIndex(Index - BagSize) ? &Gear[Index - BagSize] : nullptr;
 		if (!Item || ItemId.IsNone() || Item->ID != ItemId || Item->Instance.Identity != InstanceId)
 		{ ClientCampaignStatus(TEXT("Inventory selection changed; action rejected.")); return; }
 		const bool PreviousShow = Droid->ShowInventory;

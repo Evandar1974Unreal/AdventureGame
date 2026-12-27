@@ -278,7 +278,7 @@ public:
 
 	UEquipmentWidget(const FObjectInitializer& ObjectInitializer);
 	
-	class AMainGamePlayerController* ControllerReference;
+	class APlayerController* ControllerReference;
 	class UHUDInterface* HUDInterfaceReference;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Equipment")
 	ESlateVisibility EquipmentVisibility = ESlateVisibility::Hidden;

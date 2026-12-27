@@ -1,5 +1,8 @@
 #include "GeneratedCampaign.h"
 #include "BaseInventoryComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Engine/SkeletalMesh.h"
+#include "DragItemOp.h"
 #include "AIController.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -24,13 +27,20 @@ bool FDroidSwitchTest::RunTest(const FString& Parameters)
 	for (int32 Slot = 0; Slot < 4; ++Slot)
 	{
 		AGeneratedCampaignPlayer* Droid = World->SpawnActor<AGeneratedCampaignPlayer>(FVector(Slot * 200, 0, 100), FRotator::ZeroRotator, Spawn);
-		const FName PartNames[] = {TEXT("DroidBody"), TEXT("DroidHead"), TEXT("DroidLeftArm"), TEXT("DroidRightArm"), TEXT("DroidLeftLeg"), TEXT("DroidRightLeg")};
+		const USkeletalMesh* ExpectedFrame = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/InventorySystem/Items/Frames/BR_Frame01/Mesh/BR_Frame01_SK.BR_Frame01_SK"));
+		const UClass* ExpectedAnimation = LoadClass<UAnimInstance>(nullptr, TEXT("/Game/Characters/Droid/ABP_DroidTest.ABP_DroidTest_C"));
+		TestTrue(TEXT("Each droid has the animated BR_Frame01 frame"), ExpectedFrame && ExpectedAnimation && Droid->GetMesh()->GetSkeletalMeshAsset() == ExpectedFrame && Droid->GetMesh()->GetAnimClass() == ExpectedAnimation);
 		TInlineComponentArray<UStaticMeshComponent*> Components(Droid);
-		for (const FName PartName : PartNames)
+		int32 ArmourSlots = 0;
+		for (UStaticMeshComponent* Part : Components)
 		{
-			UStaticMeshComponent* const* Part = Components.FindByPredicate([PartName](const UStaticMeshComponent* Component) { return Component && Component->GetFName() == PartName; });
-			TestTrue(TEXT("Each droid has a registered visible native mesh part"), Part && (*Part)->IsRegistered() && (*Part)->IsVisible() && !(*Part)->bHiddenInGame && (*Part)->GetStaticMesh());
+			if (Part && Part->GetAttachParent() == Droid->GetMesh())
+			{
+				++ArmourSlots;
+				TestTrue(TEXT("Each armour slot attaches to an existing frame socket"), Droid->GetMesh()->DoesSocketExist(Part->GetAttachSocketName()));
+			}
 		}
+		TestEqual(TEXT("All 21 armour attachment components are present"), ArmourSlots, 21);
 		Droid->DroidId = FGuid(1, 2, 3, Slot + 1); Droid->SquadSlot = Slot; Droid->Health = 90 - Slot * 10;
 		Droid->Items->Energy = 20 + Slot; Droid->Items->AttackWait = .1f * Slot;
 		F_InventoryItem Item; Item.ID = FName(*FString::Printf(TEXT("Unique.%d"), Slot));
@@ -39,6 +49,10 @@ bool FDroidSwitchTest::RunTest(const FString& Parameters)
 		if (Slot != 0) { Droid->SpawnDefaultController(); }
 	}
 	PC->SetAsLocalPlayerController(); PC->Possess(Mode->Squad[0]);
+	UDragItemOp* Drag = NewObject<UDragItemOp>(PC);
+	Drag->SourceDroidId = Mode->Squad[0]->DroidId; Drag->bIsDraggedFromInventory = true; Drag->Index = 89;
+	Drag->DraggedItemInformation.ID = FName(TEXT("Unique.0")); Drag->DraggedItemInformation.Amount = 1;
+	TestTrue(TEXT("Drag stays bound to its exact selected droid and source slot"), PC->ValidateDrag(Drag));
 	TestTrue(TEXT("Current droid identity accepted"), PC->ControlsDroid(Mode->Squad[0]->DroidId));
 	TestFalse(TEXT("Invalid droid identity rejected"), PC->ControlsDroid(FGuid()));
 	for (int32 Slot = 1; Slot < 4; ++Slot)
@@ -47,6 +61,7 @@ bool FDroidSwitchTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Switch to living member"), Mode->SwitchDroid(PC, Slot));
 		TestFalse(TEXT("Stale possession identity rejected"), PC->ControlsDroid(PreviousId));
 		TestTrue(TEXT("Current possession identity accepted"), PC->ControlsDroid(Mode->Squad[Slot]->DroidId));
+		TestFalse(TEXT("Drag payload from previous droid is stale after switch"), PC->ValidateDrag(Drag));
 		TestTrue(TEXT("Controlled pawn"), PC->GetPawn() == Mode->Squad[Slot].Get());
 		TestEqual(TEXT("Controller bag follows possession"), PC->Inventory.Get(), Mode->Squad[Slot]->Bag.Get());
 		TestEqual(TEXT("Bag remains droid-owned"), PC->Inventory->Inventory[63].ID, FName(*FString::Printf(TEXT("Unique.%d"), Slot)));

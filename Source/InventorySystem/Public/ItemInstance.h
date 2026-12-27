@@ -45,4 +45,6 @@ struct FItemInstance
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Ammo = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) int32 Reserve = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) FDroidProgram Program;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float StoredEnergy = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) float StoredFuel = 0;
 };

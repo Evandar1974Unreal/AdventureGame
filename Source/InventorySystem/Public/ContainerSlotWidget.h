@@ -50,12 +50,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UserInterface")
 	TSubclassOf<UDraggedItemWidget> DragWidgetStyle;
 
-	class AMainGamePlayerController* ControllerReference;
+	class APlayerController* ControllerReference;
 	int32 Index;
 	bool bIsStorageSlot = true;
 	bool bIsHovered = false;
 	bool bIsRightButtonDown = false;
 	F_ItemInformation ItemInformation = F_ItemInformation();
+	UPROPERTY() F_InventoryItem DisplayedChestSource;
 
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
@@ -64,6 +65,8 @@ public:
 	ESlateVisibility GetBorderVisibility();
 	UFUNCTION(BlueprintCallable)
 	FString GetAmmountText();
+	UFUNCTION()
+	FText GetAmountDisplayText();
 	UFUNCTION(BlueprintCallable)
 	FLinearColor GetBorderColor();
 	UFUNCTION(BlueprintCallable)

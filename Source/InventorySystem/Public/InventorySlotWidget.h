@@ -44,7 +44,7 @@ public:
 	UPROPERTY(BlueprintReadWrite, Meta = (BindWidget))
 	class UTextBlock* ItemCount;
 
-	class AMainGamePlayerController* ControllerReference;
+	class APlayerController* ControllerReference;
 
 	UPROPERTY(BlueprintReadWrite,EditAnywhere)
 	int32 Index;
@@ -55,6 +55,7 @@ public:
 
 	UPROPERTY(BlueprintReadWrite,EditAnywhere)
 	F_ItemInformation ItemInformation;
+	UPROPERTY() F_InventoryItem DisplayedChestSource;
 
 	UFUNCTION(BlueprintCallable)
 	ESlateVisibility GetBorderVisibility();
@@ -79,6 +80,7 @@ public:
 	FReply NativeOnMouseButtonDown(const FGeometry& MyGeometry, const FPointerEvent& MouseEvent) override;
 
 protected:
+	friend class AGeneratedCampaignController;
 	void NativeConstruct() override;
 	
 

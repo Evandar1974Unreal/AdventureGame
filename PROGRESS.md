@@ -1,6 +1,6 @@
 # AdventureGame - Project Progress
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 ## Purpose
 
@@ -13,12 +13,21 @@ The existing droid inventory, containers and tooltips have focused exact-item
 integration, not a project-wide audit. Other existing systems are not implicitly
 release-ready.
 
+The [Modular 3D Tileset Authoring Guide](Source/LevelGenerator/TILESET_AUTHORING.md)
+documents the current kit contract, catalog workflow and acceptance checks. It is
+an authoring reference, not approval for a generator redesign or completed art pass.
+
+The [Equipment Authoring and Auto-Rig Guide](Source/InventorySystem/EQUIPMENT_AUTHORING.md)
+covers droid mounts, rigid versus skinned equipment and the implemented base-item batch.
+The guide itself is an authoring reference, not an automatic rigging tool; catalog,
+enemy/economy and museum implementations are recorded below.
+
 ## Project direction
 
 Build a Captive-inspired sci-fi adventure with newly generated modular 3D bases,
 exploration, combat, loot, objectives, and progression puzzles.
 
-- Standalone gameplay first; approved multiplayer integration remains in progress.
+- Standalone gameplay first; multiplayer work is paused and out of scope for the current milestone.
 - Eleven bases per mission, with continuing missions.
 - Captive-style numbering: `Seed = ((Mission - 1) * 11) + Base`.
 - Generate original layouts, not reproductions of Captive maps.
@@ -35,11 +44,79 @@ state.
 
 **Playable standalone campaign and itemisation baseline implemented and verified.**
 
-Four-droid third-person squad, physical priority-rule chips and native editor
-now pass standalone acceptance. Listen-server co-op and guest profiles remain
-approved work in progress, not verified multiplayer support.
+Four-droid third-person squad, physical priority-rule chips, native editor,
+graphical campaign inventory adapter, upgradeable backpacks, physical batteries and
+fuel-consuming power plants, torso power slots, charging consoles and low wall sockets,
+four-droid health/energy status strip and skeletal presentation are implemented.
+Four enemy archetypes, sight-based AI and attack telegraphs, exact death loot, shared
+gold, entrance shops, generated storage chests and a 330-template equipment museum
+are also implemented. The previous economy/museum milestone passed editor/standalone
+builds, all 35 automation tests, live UMG callbacks and freshly
+cooked packaged startup/restore pass. Editor/cooked item catalog fingerprints match.
+Physical mouse interaction and visual armour/power-slot fit still need human acceptance.
+Multiplayer is paused and out of scope.
 
 This is a functional foundation, not a finished game or a complete art pass.
+
+## Generated storage chests
+
+- Standalone bases place a 16-slot storage chest where a room has suitable wall
+  clearance. Two initial items use a private recipe/room-derived stream; layout
+  recipes and required puzzle placement remain unchanged.
+- E opens the existing container and droid inventory panels. Exact instances can
+  be moved, swapped, equipped or stored; context and drag snapshots are checked.
+  The chest closes when the droid changes or can no longer reach it.
+- Schema-8 checkpoints preserve exact chest slots and validate identities against
+  squad, shop and world items. Legacy schema-1-7 checksum projections are retained.
+- Chest storage belongs to its base and does not travel on advancement. The exit
+  warns and requires explicit confirmation if chest items will be left behind.
+- All 36 Adventure tests pass. Chest UI regression exercises actual drag/drop,
+  stale drags, item resources, backpack capacity, obstruction and context loss;
+  campaign tests verify schema-8 identity and restore. Freshly cooked packaged
+  write and separate-process restore exercise the live chest panel and exact slots.
+  This is not a physical-pointer or art acceptance test.
+- Meshes are prototype art; multiplayer chest access remains disabled.
+
+## Enemies, economy and dungeon shops
+
+- Small, human-sized, large and boss enemies use fixed stable-ID archetypes and
+  explicit structural clearance checks. Large/boss enemies remain room-confined.
+- Sight-based patrol/engage/search/return, throttled path requests and melee/ranged
+  attacks are implemented. Heavy/boss windups show a red `!`; dodging or breaking
+  sight avoids impact. Hearing, large-agent lift traversal and complex boss phases
+  remain deferred.
+- Lethal damage grants shared gold and one deterministic exact gear drop, once only.
+  Failures preserve health; checkpoint state prevents reward duplication.
+- Each entrance shop has eight finite rolls, including weapon/fuel/battery/backpack
+  essentials. Real-time native UMG buys, sells and preserves exact buyback instances
+  with checked funds, capacity, identity, ownership, range and line of sight.
+- Schema-7 snapshots retain wallet, shop stock and living enemies' pending exact
+  rewards alongside all droid/power state. Original schema-1-6 digests are verified
+  before migration. Trades persist at checkpoints, not automatically per transaction.
+- GoldDeath, GoldSave, ShopTransactions, LoopPersistence and EnemyAI tests pass.
+  Rendered packaged write and separate-process restore exercise actual shop button
+  callbacks and verify gold/exact buyback from disk. All 35 Adventure tests pass;
+  the existing 1,001-base/five-asset-audit acceptance remains valid.
+- Shops, enemies and new item templates use prototype art. Production balance,
+  health/ammunition stock, crafting/repair and multiplayer economy are not claimed.
+
+## Equipment museum and base-item expansion
+
+- Version-4 catalog adds ten original weapon templates and three complete
+  21-slot armour sets: Scout Shell, Security Plating and Industrial Carapace.
+- The opt-in `/Game/Generated/EquipmentMuseum` builds 330 labelled pedestals,
+  sorted by stable base ID. Fly with WASD/mouse; E inspects an aimed pedestal.
+  A scrollable native panel separates baseline stats from a fixed-seed Common roll.
+- Museum inspection neither collects items nor modifies campaign checkpoints.
+  A custom UItemCatalog can be previewed without installing it into the campaign.
+- The map-creation commandlet refuses to overwrite authored content; its guard
+  was checked with an unchanged asset hash. Rendered and packaged startup smokes
+  exercised all 330 native inspection widgets and aimed first/last interactions.
+- Itemisation tests cover all definitions/rarities, real loot selection of all ten
+  new weapons, preserved version-3 rolls and a manually authored museum base.
+- The equipment authoring guide documents rigid mounts versus skinned equipment.
+  No auto-weighting tool, physical weapon-part assembly or new production art is
+  claimed. Current museum displays use catalog pickup meshes, including placeholders.
 
 ## Completed work
 
@@ -52,11 +129,11 @@ This is a functional foundation, not a finished game or a complete art pass.
 | Approval | Bounded attempts, recorded accepted recipes, atomic approval of all eleven bases in a mission |
 | Runtime construction | Instanced structural geometry and floor details, collision, transactional replacement, generated actor cleanup |
 | Navigation | Dedicated generated navigation system, dynamic navigation data, bounds, lift smart links and queued passengers |
-| Gameplay | Third-person squad droid, interaction feedback, usable doors/lifts/controls, pickups, basic enemies and damage |
-| Campaign | Base advancement, base-eleven mission rollover, on-demand next-mission approval, inventory/health continuity |
+| Gameplay | Third-person four-droid squad, interaction feedback, usable doors/lifts/controls, pickups, basic enemies and damage |
+| Campaign | Base advancement, base-eleven mission rollover, inventory/health continuity, selected-droid graphical inventory/equipment/hotbar adapter and BR_Frame01 presentation |
 | Persistence | Versioned two-slot saves, recipe/hash checks, safe room checkpoints, mutable entity restoration, read-back verification |
 | Editor/tools | Preview and clear actions, opt-in campaign entry map, validation commandlet, generator documentation |
-| Item catalog | 237 native definitions: 23 named weapons, 210 slot-specific armour pieces and four internal devices |
+| Item catalog | Version 4: 330 native definitions, including 33 weapons, 273 armour pieces, four internal devices, four backpacks and sixteen power items; exact version-1-3 projections preserved |
 | Item generation | Recipe/placement/catalog-derived rolls; independent family, tier, mark and rarity; compatible perks and legendary signatures |
 | Equipment/combat | Shared stats, requirements and mitigation; melee, hitscan, automatic, laser, radial cannon and spray mechanics; ammunition, reload and energy |
 | Inventory integration | Exact-instance transfers, nonstackable rolls, transactional pickup/equip/drop, live tooltips and preserved anatomical meshes |
@@ -115,15 +192,28 @@ Itemisation acceptance also passed:
 Standalone squad acceptance also passed:
 
 - Editor and standalone Development builds; a fresh cook/stage/package of the
-  earlier standalone squad snapshot. Later co-op groundwork needs a fresh cook.
-- All **25** `Adventure` tests on the latest editor build, including physical-chip
+  earlier standalone squad snapshot. Later source changes require a fresh cook.
+- All **25** `Adventure` tests pass on the current editor build, including physical-chip
   editing, switching, AI, squad persistence, legacy migration, world identity,
   eleven-base continuity and guest-transfer/profile transaction and recovery tests.
+- Current campaign inventory/frame follow-up: editor and standalone Development
+  builds pass; all 25 tests pass, including the BR_Frame01/ABP_DroidTest/21-socket
+  presentation assertions and stale-droid drag rejection. A fresh cook/stage/package
+  passes live UMG callback smoke, all four frame switches and separate-process
+  checkpoint restore. Synthetic drag events exercise the actual slot callbacks,
+  including invalid equipment rejection, hotbar bindings and snapshot serialization.
+  Physical pointer interaction and visual armour fit remain unverified. The later
+  backpack milestone verifies disk restore of its UI-equipped pack and last-slot item.
+- The fresh package logs the pre-existing unavailable `CQTest.TestGameInstance`
+  configuration and falls back to generic `UGameInstance`. Its source configuration
+  is preserved; successful campaign smoke does not certify that unrelated setup.
 - Genuine original packaged schema-1 and schema-2 saves migrated into verified
   squad checkpoints in both editor and the freshly cooked game.
-- Rendered editor and packaged smoke switched all four droids, verified six
-  visible native mesh components each, then opened the native chip editor.
-- Separate packaged launch restored the schema-3 squad checkpoint.
+- The earlier rendered editor and packaged smoke switched all four droids and
+  opened the native chip editor; it verified the prior six-cube presentation, not
+  the current BR_Frame01/armour integration.
+- Separate packaged launch restored the schema-3 squad checkpoint from the earlier
+  cooked snapshot.
 
 A Development-only experimental listen-server smoke used a separate host and two
 clients, exercised recipe handshake, droid claims, guest import, reconnect and
@@ -171,9 +261,10 @@ code alone is not sufficient evidence that every test passed.
 Controls: WASD to move, mouse to look, E to use, left click to attack (hold for
 automatic/spray), R to reload, and V to scan. F1-F4 switch droids; H toggles AI
 hold/follow; G rallies AI squadmates; P opens the real-time chip editor. I opens
-the inventory; Up/Down selects a slot, Enter equips/unequips, C consumes supplies
-and X drops. F5 checkpoints and F9 restores. Landing lift terminals call the
-platform; the platform terminal starts travel.
+the graphical inventory; use mouse drag/drop and right-click actions, or Up/Down,
+Enter, C and X for the legacy keyboard actions. Number keys 1-8 use hotbar entries.
+F5 checkpoints and F9 restores. Landing lift terminals call the platform; the
+platform terminal starts travel.
 
 Existing campaign checkpoints load at startup. Use the map URL option
 `?CampaignSlot=MyCampaign` for a separate campaign.
@@ -182,6 +273,94 @@ See [generator documentation](Source/LevelGenerator/README.md) for catalog
 rules, validation commands, saves, and setup requirements. See
 [itemisation documentation](Source/InventorySystem/README.md) for weapon/armour
 names, rarity, devices, gameplay behavior and exact-instance compatibility rules.
+
+## Backpack upgrades
+
+Four physical rolled backpack models now occupy the existing Misc/backpack UI slot,
+shared with the Survey Sensor. They upgrade each droid's preserved 64-slot baseline
+to 80/96/112/128 slots at loot tiers 1/9/17/25. UI, hotbar, keyboard actions and
+checkpoint validation follow actual capacity. Replacing/removing a pack rejects
+occupied removed slots atomically; items are never discarded or auto-compacted.
+The native item catalog is version 2, with explicit acceptance of the exact original
+237-definition catalog for existing saves and rolls. Layout generation is unchanged.
+Verified: editor/workspace and standalone Development builds; all 26 Adventure
+automation tests; all four backpack models obtainable through loot selection;
+exact original-catalog rolls/checkpoints accepted; and regeneration of 1,001 bases
+with five modular asset audits. A fresh package passes real UMG callback checks for
+upgrade, last-slot move/hotbar use, per-droid grid rebinding, unsafe removal rejection
+and safe removal. A separate packaged process restores the equipped 128-slot pack
+and exact last-slot supply from the test-owned on-disk checkpoint. Test saves were
+removed. Physical-pointer interaction and final backpack art remain unverified;
+the pre-existing unavailable test GameInstance configuration remains unchanged.
+
+## Droid power system - implemented and verified
+
+Each campaign droid has separate physical internal-battery and power-cell/generator
+slots beside its torso. Torso armour and the existing Misc/backpack storage expansion
+remain independent. Four models each of batteries, generators, portable batteries
+and fuel cells unlock at tiers 1/9/17/25. Capacities are 100/200/300/400; generator
+output is 5/10/15/20 energy per second. All sixteen models are reachable through loot.
+
+Generators consume fuel one-for-one only while charging, automatically loading a
+nonempty bag fuel cell when needed. No idle drain or free campaign recharge remains.
+Movement costs 0.001 energy per distance unit plus 0.0001 per equipped anatomical
+part; energy weapons spend the same physical battery charge. Ammunition weapons
+keep their existing ammunition rules. Empty batteries reduce walking speed from
+400 to 150 rather than stranding the player. Supplies replenish ammunition and
+health, not physical energy. Portable batteries transfer into the internal battery
+on right-click/C; Shift-right-click/Shift-C transfers in reverse. Drag/drop or Enter
+equips battery/generator items; dragging torso equipment to the bag removes it.
+
+Charge and fuel remain on exact instances during exchange, transfer, drop and
+restore. Schema-6 checkpoints preserve all four droids' power arrays and mutable
+stores; schema-1-5 checksum projections exclude additive power fields before migration.
+Old campaigns migrate with exact saved energy and zero free generator fuel. Legacy
+maps keep their original recharge behavior. Catalog version 3 explicitly accepts
+only the exact original version-1 and backpack version-2 compatibility projections;
+layout generation is unchanged. Local legacy profile migration also preserves energy.
+
+Verified: editor and standalone Development builds; all 28 Adventure tests, including
+physical conservation, fractional-fuel bounds, portable checksum protection, automatic
+fuel loading, mobility policy and every weapon's physical energy/ammunition cost;
+1,001 approved bases with five asset audits; fresh cooked packaged startup, real UMG
+battery/generator equip/unequip and invalid destination callbacks; and separate-process
+disk restore of exact internal/portable charge and generator fuel. The repeatable
+smoke preserves unique physical identities. Only exact test-owned saves are cleaned.
+The pre-existing missing test GameInstance configuration and Unreal IntelliSense
+engine-header diagnostics remain unchanged; Unreal compiler builds pass.
+
+### Charging points and powered plugins
+
+Standalone rooms now alternate dedicated charging consoles with sockets (20 energy/s)
+and low wall sockets mounted 22 units above the floor (5 energy/s). Placement is
+stable by room ID, rejects door openings and stays on the inner wall surface.
+These are reusable mains sources, not fuel dispensers. Their room circuit follows
+existing progression flags; they cannot unlock rooms or bypass puzzles. Level
+ownership keeps replacement/cleanup transactional. Layout recipe/hash and item
+catalog version 3 are unchanged; schema-6 saves retain the resulting exact charge.
+Connections are deliberately transient and do not reconnect after restore.
+
+E connects/disconnects the internal battery; Shift+E charges the selected bag portable
+battery. Stay within 250 units with a clear path. Full charge, movement out of range,
+blocked line of sight, control/death changes or exact-target removal disconnects.
+Only one charging point can connect to a droid at once. Internal mains pauses the
+onboard generator, preserving fuel; charging a portable battery does not pause it.
+
+The four existing power-plant models are presented as Fuel, Micro-turbine, Fusion
+and Plasma plants with 5/10/15/20 output. They still use the existing fuel-cell
+prototype; no saved roll or technology-specific fuel is substituted. Active sensor
+scans cost 2 energy plus 0.5 for each installed internal device/plugin (slots 22-25,
+excluding backpacks). Those support devices add the same surcharge to energy shots
+and 0.0001 per device per movement unit. Ammunition-only weapons and legacy scans
+keep their original rules. There is still no passive idle module drain.
+
+Charging acceptance covers both actor variants, room placement, circuit/range limits,
+full/changed-target/control disconnection, fuel priority and exact plugin costs.
+All 29 Adventure tests and editor/standalone builds pass. A freshly cooked package
+exercises both generated variants through reflected use, internal/portable charging,
+UI callbacks and separate-process checkpoint restore. Physical-pointer interaction,
+final socket/console art, per-limb combat and final balance remain unverified/deferred.
+Multiplayer remains paused and unverified.
 
 ## Current limitations and deferred scope
 
@@ -196,11 +375,13 @@ names, rarity, devices, gameplay behavior and exact-instance compatibility rules
   that every future mission or custom catalog is already approved.
 - Save schema/content compatibility is checked; unsupported versions are
   rejected. Future migrations require an explicit compatibility policy.
-- Item pickups currently use prototype cube/white-icon art. Imported weapon pack
-  assets, attachments, production icons and anatomical equipment visuals are not
-  integrated. Rolled armour changes stats without replacing droid body meshes.
+- Item pickups still use prototype cube/white-icon art. The campaign droid now uses
+  BR_Frame01/ABP_DroidTest and the authored item table's slot meshes as presentation;
+  rolled stats and identity remain independent. The neck row uses medium-pack art,
+  and the current frame/armour/material fit still needs rendered review. Imported
+  weapon attachments, production icons and varied rolled-armour art remain deferred.
 - Cannon/spray are baseline trace/radial/cone implementations, not physical
-  projectiles or acid/fire status effects. Shops, manufacturers, crafting, repair,
+  projectiles or acid/fire status effects. Manufacturers, crafting, repair,
   rerolls, sets, per-limb destruction and advanced internal devices are deferred.
 - The campaign uses the native default item catalog; a configurable authored
   replacement needs explicit persistence/compatibility integration.
@@ -209,17 +390,16 @@ names, rarity, devices, gameplay behavior and exact-instance compatibility rules
 
 ## Proposed next milestones
 
-These are future priorities, not completed work. Multiplayer implementation has
-already been approved but is not yet accepted.
+These are future priorities, not completed work. Multiplayer work remains paused.
 
 1. **Playable review and priorities**
    - Play representative bases with rendering enabled.
    - Review navigation, readability, interaction placement, combat, and pacing.
    - Record reproducible problems and agree the next feature scope.
-2. **Modular art and presentation**
-   - Audit and adapt additional wall, ceiling, doorway, and stair resources.
-   - Preserve collision clearances, sockets, and deterministic layout identity.
-   - Improve lighting, objective feedback, and environment readability.
+2. **Rendered review and presentation**
+   - Play the current inventory, equipment, hotbar, droid switching and frame in a rendered campaign.
+   - Verify authored armour fit/materials, especially the medium-pack neck mapping.
+   - Continue the environment art pass while preserving collision and generator identity.
 3. **Gameplay integration and balancing**
    - Playtest the integrated item ladder, stats, rarity, internal devices and
      existing droid/UI routes; improve production equipment presentation.

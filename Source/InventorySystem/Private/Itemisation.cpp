@@ -83,7 +83,75 @@ FString UItemCatalog::Fingerprint() const
 
 UItemCatalog* UItemCatalog::CreateDefault(UObject* Outer)
 {
+	UItemCatalog* Catalog = CreateVersion3Default(Outer);
+	Catalog->Version = 4;
+	const FItemDefinition Art = Catalog->Definitions.Last();
+	struct FWeapon { const TCHAR* Name; EItemWeaponFamily Family; int32 Tier; float Damage, Range, Interval, Cost; int32 Magazine; };
+	const FWeapon Weapons[] = {
+		{TEXT("Salvage Cutter"), EItemWeaponFamily::Blade, 1, 10, 220, .5f, 0, 0},
+		{TEXT("Impact Baton"), EItemWeaponFamily::Brawling, 2, 22, 150, .9f, 0, 0},
+		{TEXT("Breach Cleaver"), EItemWeaponFamily::Blade, 5, 40, 230, 1.2f, 0, 0},
+		{TEXT("Service Sidearm"), EItemWeaponFamily::Handgun, 6, 15, 1800, .4f, 0, 18},
+		{TEXT("Heavy Revolver"), EItemWeaponFamily::Handgun, 8, 38, 2200, 1.f, 0, 6},
+		{TEXT("Patrol Carbine"), EItemWeaponFamily::Rifle, 9, 23, 3300, .45f, 0, 24},
+		{TEXT("Compact Repeater"), EItemWeaponFamily::Automatic, 12, 7, 1800, .15f, 0, 40},
+		{TEXT("Survey Beam"), EItemWeaponFamily::Laser, 15, 22, 6500, .8f, 7, 0},
+		{TEXT("Breach Cannon"), EItemWeaponFamily::Cannon, 18, 60, 4200, 1.8f, 0, 2},
+		{TEXT("Arc Sprayer"), EItemWeaponFamily::Spray, 21, 8, 750, .2f, 6, 0}
+	};
+	for (const FWeapon& W : Weapons)
+	{
+		FItemDefinition D;
+		D.Id = FName(*FString::Printf(TEXT("Weapon.%s"), W.Name)); D.Name = FText::FromString(W.Name);
+		D.Family = W.Family; D.UnlockTier = W.Tier; D.Damage = W.Damage; D.Range = W.Range;
+		D.Interval = W.Interval; D.EnergyCost = W.Cost; D.Magazine = W.Magazine;
+		D.Pool = {EItemPerk::Damage, EItemPerk::Cadence, EItemPerk::Servo, EItemPerk::Articulation};
+		if (W.Cost > 0) { D.Pool.Add(EItemPerk::Efficiency); }
+		D.Icon = Art.Icon; D.Mesh = Art.Mesh; Catalog->Definitions.Add(D);
+	}
+	const TCHAR* Profiles[] = {TEXT("Scout Shell"), TEXT("Security Plating"), TEXT("Industrial Carapace")};
+	const int32 Tiers[] = {2, 8, 17};
+	const float Ratings[] = {4, 9, 16};
+	for (int32 Profile = 0; Profile < UE_ARRAY_COUNT(Profiles); ++Profile)
+	{
+		for (int32 Slot = 0; Slot < int32(E_EquipmentSlot::ES_Weapon); ++Slot)
+		{
+			FItemDefinition D;
+			D.Id = FName(*FString::Printf(TEXT("Armour.%s.%d"), Profiles[Profile], Slot));
+			D.Name = FText::FromString(FString::Printf(TEXT("%s %s"), Profiles[Profile], *StaticEnum<E_EquipmentSlot>()->GetNameStringByValue(Slot).RightChop(3)));
+			D.Slot = E_EquipmentSlot(Slot); D.UnlockTier = Tiers[Profile]; D.Armour = Ratings[Profile];
+			D.Pool = {EItemPerk::Plating, EItemPerk::Servo, EItemPerk::Articulation};
+			D.Icon = Art.Icon; D.Mesh = Art.Mesh; Catalog->Definitions.Add(D);
+		}
+	}
+	return Catalog;
+}
+
+UItemCatalog* UItemCatalog::CreateVersion3Default(UObject* Outer)
+{
+	UItemCatalog* Catalog = CreateVersion2Default(Outer);
+	Catalog->Version = 3;
+	const FItemDefinition Art = Catalog->Definitions.Last();
+	const TCHAR* Types[] = {TEXT("Battery"), TEXT("Generator"), TEXT("ExternalBattery"), TEXT("Fuel")};
+	for (int32 Type = 0; Type < 4; ++Type)
+	{
+		for (int32 Model = 0; Model < 4; ++Model)
+		{
+			FItemDefinition D;
+			D.Id = FName(*FString::Printf(TEXT("Power.%s.%d"), Types[Type], Model));
+			D.Name = FText::FromString(FString::Printf(TEXT("%s MK%d"), Types[Type], Model + 1));
+			D.Slot = E_EquipmentSlot::ES_Misc; D.UnlockTier = 1 + Model * 8;
+			D.Pool = {EItemPerk::Capacity, EItemPerk::Recharge, EItemPerk::Sensor}; D.Icon = Art.Icon; D.Mesh = Art.Mesh;
+			Catalog->Definitions.Add(D);
+		}
+	}
+	return Catalog;
+}
+
+UItemCatalog* UItemCatalog::CreateVersion2Default(UObject* Outer)
+{
 	UItemCatalog* Catalog = NewObject<UItemCatalog>(Outer);
+	Catalog->Version = 2;
 	UTexture2D* Icon = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
 	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	struct FWeapon { const TCHAR* Name; EItemWeaponFamily Family; int32 Tier; float Damage, Range, Interval, Cost; int32 Pellets, Magazine; };
@@ -127,7 +195,50 @@ UItemCatalog* UItemCatalog::CreateDefault(UObject* Outer)
 		D.Pool = {EItemPerk::Capacity, EItemPerk::Recharge, EItemPerk::Sensor, EItemPerk::Servo, EItemPerk::Articulation};
 		D.Icon = Icon; D.Mesh = Mesh; Catalog->Definitions.Add(D);
 	}
+	for (int32 Pack = 0; Pack < 4; ++Pack)
+	{
+		FItemDefinition D;
+		D.Id = FName(*FString::Printf(TEXT("Backpack.%d"), Pack));
+		D.Name = FText::FromString(FString::Printf(TEXT("Backpack MK%d"), Pack + 1));
+		D.Slot = E_EquipmentSlot::ES_Misc; D.UnlockTier = 1 + Pack * 8;
+		D.Pool = {EItemPerk::Capacity, EItemPerk::Recharge, EItemPerk::Sensor};
+		D.Icon = Icon; D.Mesh = Mesh; Catalog->Definitions.Add(D);
+	}
 	return Catalog;
+}
+
+UItemCatalog* UItemCatalog::CreateLegacyDefault(UObject* Outer)
+{
+	UItemCatalog* Catalog = CreateVersion2Default(Outer);
+	Catalog->Version = 1;
+	Catalog->Definitions.RemoveAll([](const FItemDefinition& D) { return D.Id.ToString().StartsWith(TEXT("Backpack.")); });
+	return Catalog;
+}
+
+bool UItemCatalog::AcceptsFingerprint(const FString& Hash) const
+{
+	if (Hash == Fingerprint()) { return true; }
+	const UItemCatalog* Current = CreateDefault(GetTransientPackage());
+	if (Fingerprint() != Current->Fingerprint()) { return false; }
+	return Hash == CreateLegacyDefault(GetTransientPackage())->Fingerprint() ||
+		Hash == CreateVersion2Default(GetTransientPackage())->Fingerprint() ||
+		Hash == CreateVersion3Default(GetTransientPackage())->Fingerprint();
+}
+
+int32 UItemisationLibrary::BackpackCapacity(const F_InventoryItem& Pack)
+{
+	for (int32 Index = 0; Index < 4; ++Index)
+	{
+		if (Pack.ID == FName(*FString::Printf(TEXT("Backpack.%d"), Index)) && Pack.Instance.Version && Pack.Icon && Pack.EquipmentSlot == E_EquipmentSlot::ES_Misc)
+		{ return 80 + 16 * Index; }
+	}
+	return 0;
+}
+
+int32 UItemisationLibrary::BagCapacity(const TArray<F_InventoryItem>& Equipment)
+{
+	const int32 Slot = int32(E_EquipmentSlot::ES_Misc);
+	return Equipment.IsValidIndex(Slot) ? FMath::Max(64, BackpackCapacity(Equipment[Slot])) : 64;
 }
 
 bool UItemisationLibrary::RollItem(UItemCatalog* Catalog, FName Definition, int64 Seed, int32 Tier, E_Quality Quality, F_InventoryItem& Item, FString& Error)
@@ -170,6 +281,12 @@ bool UItemisationLibrary::RollItem(UItemCatalog* Catalog, FName Definition, int6
 		}
 	}
 	I.Signature = Quality == E_Quality::Q_Legendary;
+	if (PowerKind(Out) >= 0)
+	{
+		Out.ItemType = E_ItemType::IT_Misc;
+		if (PowerKind(Out) == 0 || PowerKind(Out) == 2) { I.StoredEnergy = PowerCapacity(Out); }
+		if (PowerKind(Out) == 3) { I.StoredFuel = PowerCapacity(Out); }
+	}
 	Out.Description = DescribeItem(Out);
 	Item = MoveTemp(Out); return true;
 }
@@ -203,6 +320,12 @@ FText UItemisationLibrary::DescribeItem(const F_InventoryItem& Item)
 	const FItemInstance& I = Item.Instance;
 	const TCHAR* Rarities[] = {TEXT("Poor"), TEXT("Common"), TEXT("Uncommon"), TEXT("Rare"), TEXT("Epic"), TEXT("Legendary")};
 	if (uint8(Item.Quality) > 5) { return FText::FromString(TEXT("Invalid rarity")); }
+	if (PowerKind(Item) >= 0)
+	{
+		const FString Plant = PowerKind(Item) == 1 ? PowerPlantType(Item).ToString() : Item.Name.ToString();
+		return FText::FromString(FString::Printf(TEXT("%s | Energy %.2f/%.0f | Fuel %.2f | Output %.0f/s\nPowers movement, energy weapons and sensor/plugins.\nRight click: equip/refuel/recharge. Shift-right click: charge portable battery."),
+			*Plant, I.StoredEnergy, PowerCapacity(Item), I.StoredFuel, GeneratorRate(Item)));
+	}
 	FString Text = FString::Printf(TEXT("%s | Tier %d | Mark %d\nDamage %.1f | Armour %.1f | STR +%d DEX +%d"), Rarities[uint8(Item.Quality)], I.Tier, I.Mark, Item.Damage, Item.Armor, Item.Strength, Item.Dexterity);
 	if (I.Family != EItemWeaponFamily::None)
 	{
@@ -219,6 +342,7 @@ FText UItemisationLibrary::DescribeItem(const F_InventoryItem& Item)
 	}
 	else if (Item.EquipmentSlot == E_EquipmentSlot::ES_Module) { Text += TEXT("\nModule: +25 capacity, +2 recharge"); }
 	else if (Item.EquipmentSlot == E_EquipmentSlot::ES_Upgrade) { Text += TEXT("\nUpgrade: +5 Strength"); }
+	else if (BackpackCapacity(Item) > 0) { Text += FString::Printf(TEXT("\nBackpack: %d bag slots (replaces current pack)"), BackpackCapacity(Item)); }
 	else if (Item.EquipmentSlot == E_EquipmentSlot::ES_Misc) { Text += TEXT("\nSensor: +600 detection range"); }
 	return FText::FromString(Text);
 }
@@ -259,18 +383,31 @@ bool UItemisationLibrary::ValidateItem(const F_InventoryItem& Item, const UItemC
 	if (!Item.Instance.Version)
 	{
 		if (!Item.Instance.Program.Rules.IsEmpty() || Item.Instance.Program.Version != 1) { Error = TEXT("Legacy items cannot carry chip programs."); return false; }
+		if (Item.Instance.StoredEnergy != 0 || Item.Instance.StoredFuel != 0) { Error = TEXT("Legacy items cannot carry power state."); return false; }
 		return true;
 	}
 	const FItemInstance& I = Item.Instance;
+	const int32 Kind = PowerKind(Item);
+	if (!FMath::IsFinite(I.StoredEnergy) || !FMath::IsFinite(I.StoredFuel) || I.StoredEnergy < 0 || I.StoredFuel < 0 ||
+		I.StoredEnergy > ((Kind == 0 || Kind == 2) ? PowerCapacity(Item) : 0) || I.StoredFuel > ((Kind == 1 || Kind == 3) ? PowerCapacity(Item) : 0))
+	{ Error = TEXT("Invalid physical battery charge or fuel."); return false; }
 	if (UDroidInstructions::IsChip(Item))
 	{
 		if (!UDroidInstructions::ValidateProgram(I.Program, I.Mark, Error)) { return false; }
 	}
 	else if (!I.Program.Rules.IsEmpty() || I.Program.Version != 1) { Error = TEXT("Only processor chips can carry instructions."); return false; }
-	if (I.Version != ItemVersion || I.CatalogHash != Catalog.Fingerprint() || !I.Identity.IsValid() || I.Ammo < 0 || I.Ammo > I.MagazineSize || I.Reserve < 0 || I.Reserve > 10000 ||
+	if (I.Version != ItemVersion || !Catalog.AcceptsFingerprint(I.CatalogHash) || !I.Identity.IsValid() || I.Ammo < 0 || I.Ammo > I.MagazineSize || I.Reserve < 0 || I.Reserve > 10000 ||
 		Item.Amount != 1 || Item.bStackable || Item.Weapon || !FMath::IsFinite(Item.Damage) || !FMath::IsFinite(Item.Armor)) { Error = TEXT("Invalid or incompatible item instance."); return false; }
 	F_InventoryItem Expected;
-	if (!RollItem(const_cast<UItemCatalog*>(&Catalog), Item.ID, I.Seed, I.Tier, Item.Quality, Expected, Error)) { return false; }
+	UItemCatalog* RollCatalog = const_cast<UItemCatalog*>(&Catalog);
+	if (I.CatalogHash != Catalog.Fingerprint())
+	{
+		UItemCatalog* Version3 = UItemCatalog::CreateVersion3Default(GetTransientPackage());
+		UItemCatalog* Version2 = UItemCatalog::CreateVersion2Default(GetTransientPackage());
+		RollCatalog = I.CatalogHash == Version3->Fingerprint() ? Version3 :
+			I.CatalogHash == Version2->Fingerprint() ? Version2 : UItemCatalog::CreateLegacyDefault(GetTransientPackage());
+	}
+	if (!RollItem(RollCatalog, Item.ID, I.Seed, I.Tier, Item.Quality, Expected, Error)) { return false; }
 	const FItemInstance& E = Expected.Instance;
 	bool Match = E.Identity == I.Identity && E.Mark == I.Mark && E.Family == I.Family && E.Signature == I.Signature && E.Range == I.Range && E.Interval == I.Interval && E.EnergyCost == I.EnergyCost &&
 		E.Pellets == I.Pellets && E.MagazineSize == I.MagazineSize && E.Perks.Num() == I.Perks.Num() && Expected.Damage == Item.Damage && Expected.Armor == Item.Armor && Expected.Strength == Item.Strength &&
@@ -296,7 +433,7 @@ FItemEquipmentStats UItemisationLibrary::EvaluateEquipment(const TArray<F_Invent
 			if (S == int32(E_EquipmentSlot::ES_Accessory)) { Stats.Dexterity += 5; }
 			if (S == int32(E_EquipmentSlot::ES_Module)) { Stats.Capacity += 25; Stats.Recharge += 2; }
 			if (S == int32(E_EquipmentSlot::ES_Upgrade)) { Stats.Strength += 5; }
-			if (S == int32(E_EquipmentSlot::ES_Misc)) { Stats.SensorRange += 600; }
+			if (S == int32(E_EquipmentSlot::ES_Misc) && BackpackCapacity(Item) == 0) { Stats.SensorRange += 600; }
 			if (Item.Instance.Signature && Item.Instance.Family == EItemWeaponFamily::None) { Stats.Capacity += 20; Stats.Recharge += 2; }
 			for (const FItemPerkRoll& P : Item.Instance.Perks)
 			{
@@ -313,6 +450,7 @@ FItemEquipmentStats UItemisationLibrary::EvaluateEquipment(const TArray<F_Invent
 
 bool UItemisationLibrary::CanEquip(const F_InventoryItem& Item, int32 Slot, const TArray<F_InventoryItem>& Equipment, FString& Error)
 {
+	if (PowerKind(Item) >= 0) { Error = TEXT("Power items require dedicated battery/power-cell slots."); return false; }
 	if (Slot < 0 || Slot >= int32(E_EquipmentSlot::ES_TotalCount) || !Item.Icon || Item.ID.IsNone() || Item.ItemType != E_ItemType::IT_Equipment ||
 		int32(Item.EquipmentSlot) != Slot || int32(Item.EquipmentSlotType) != Slot || Item.Amount != 1)
 	{ Error = TEXT("Item does not fit this equipment slot."); return false; }
@@ -379,12 +517,7 @@ bool UItemEquipmentComponent::EquipFromBag(UBaseInventoryComponent* Bag, int32 I
 	const int32 Slot = int32(Item.EquipmentSlot);
 	if (!UItemisationLibrary::CanEquip(Item, Slot, Equipment, LastError)) { return Fail(LastError); }
 	if (!Equipment.IsValidIndex(Slot) || (EquipmentInventory && !EquipmentInventory->Inventory.IsValidIndex(Slot))) { return Fail(TEXT("Equipment layout is incompatible.")); }
-	const F_InventoryItem Previous = Equipment[Slot];
-	if (!Bag->SetInventoryItem(Index, Previous)) { return Fail(TEXT("Cannot update source bag slot.")); }
-	if (EquipmentInventory && !EquipmentInventory->SetInventoryItem(Slot, Item))
-	{ Bag->SetInventoryItem(Index, Item); return Fail(TEXT("Cannot update equipment slot; source retained.")); }
-	Equipment[Slot] = Item;
-	Energy = FMath::Min(Energy, Stats().Capacity); LastError.Empty(); return true;
+	return ExchangeEquipment(Bag, Slot, Index);
 }
 
 bool UItemEquipmentComponent::UnequipToBag(UBaseInventoryComponent* Bag, int32 Slot)
@@ -394,13 +527,55 @@ bool UItemEquipmentComponent::UnequipToBag(UBaseInventoryComponent* Bag, int32 S
 	if (!Bag || !Equipment.IsValidIndex(Slot) || Equipment[Slot].ID.IsNone()) { return Fail(TEXT("Empty or invalid equipment slot.")); }
 	int32 Index; bool Found; Bag->GetEmptyInventorySpace(Index, Found);
 	if (!Found) { return Fail(TEXT("Inventory is full.")); }
-	if (!Bag->SetInventoryItem(Index, Equipment[Slot])) { return Fail(TEXT("Cannot update destination bag slot.")); }
-	if (EquipmentInventory && !EquipmentInventory->SetInventoryItem(Slot, F_InventoryItem()))
-	{ Bag->ClearInventoryItem(Index); return Fail(TEXT("Cannot clear equipment slot; item retained.")); }
-	Equipment[Slot] = F_InventoryItem(); Energy = FMath::Min(Energy, Stats().Capacity); return true;
+	return UnequipToBagSlot(Bag, Slot, Index);
 }
 
-FItemEquipmentStats UItemEquipmentComponent::Stats() const { return UItemisationLibrary::EvaluateEquipment(EquipmentInventory ? EquipmentInventory->Inventory : Equipment); }
+bool UItemEquipmentComponent::UnequipToBagSlot(UBaseInventoryComponent* Bag, int32 Slot, int32 Index)
+{
+	if (GetOwner() && !GetOwner()->HasAuthority()) { return Fail(TEXT("Equipment changes require server authority.")); }
+	RefreshEquipment();
+	if (!Bag || !Bag->Inventory.IsValidIndex(Index) || !Equipment.IsValidIndex(Slot) || Equipment[Slot].ID.IsNone() ||
+		(Cast<UCharacterInventoryComponent>(Bag) && Index < int32(E_EquipmentSlot::ES_TotalCount)))
+	{ return Fail(TEXT("Invalid equipment or destination bag slot.")); }
+	const F_InventoryItem& Destination = Bag->Inventory[Index];
+	if (!Destination.ID.IsNone() && !UItemisationLibrary::CanEquip(Destination, Slot, Equipment, LastError)) { return Fail(TEXT("The destination item cannot be equipped in that slot. ") + LastError); }
+	return ExchangeEquipment(Bag, Slot, Index);
+}
+
+bool UItemEquipmentComponent::ExchangeEquipment(UBaseInventoryComponent* Bag, int32 Slot, int32 Index)
+{
+	const TArray<F_InventoryItem> BeforeBag = Bag->Inventory;
+	const F_InventoryItem BeforeGear = Equipment[Slot];
+	TArray<F_InventoryItem> NextGear = Equipment;
+	NextGear[Slot] = BeforeBag[Index];
+	TArray<F_InventoryItem> NextBag = BeforeBag;
+	NextBag[Index] = BeforeGear;
+	if (Slot == int32(E_EquipmentSlot::ES_Misc) && (UItemisationLibrary::BackpackCapacity(BeforeGear) > 0 || UItemisationLibrary::BackpackCapacity(NextGear[Slot]) > 0))
+	{
+		const int32 Prefix = Cast<UCharacterInventoryComponent>(Bag) ? int32(E_EquipmentSlot::ES_TotalCount) : 0;
+		const int32 Capacity = Prefix + UItemisationLibrary::BagCapacity(NextGear);
+		for (int32 Tail = Capacity; Tail < NextBag.Num(); ++Tail)
+		{
+			if (!NextBag[Tail].ID.IsNone() || NextBag[Tail].Icon)
+			{ return Fail(TEXT("Backpack is too small. Empty the extra bag slots before replacing or removing it.")); }
+		}
+		NextBag.SetNum(Capacity);
+	}
+	// Character inventory load sizes exclude its equipment prefix.
+	const int32 Prefix = Cast<UCharacterInventoryComponent>(Bag) ? int32(E_EquipmentSlot::ES_TotalCount) : 0;
+	if (!Bag->LoadInventoryItems(NextBag, NextBag.Num() - Prefix)) { Bag->LoadInventoryItems(BeforeBag, BeforeBag.Num() - Prefix); return Fail(TEXT("Cannot resize backpack; items retained.")); }
+	if (EquipmentInventory && !EquipmentInventory->SetInventoryItem(Slot, NextGear[Slot]))
+	{ Bag->LoadInventoryItems(BeforeBag, BeforeBag.Num() - Prefix); return Fail(TEXT("Cannot update equipment; backpack retained.")); }
+	Equipment[Slot] = NextGear[Slot];
+	Energy = FMath::Min(Energy, Stats().Capacity); LastError.Empty(); return true;
+}
+
+FItemEquipmentStats UItemEquipmentComponent::Stats() const
+{
+	FItemEquipmentStats Result = UItemisationLibrary::EvaluateEquipment(EquipmentInventory ? EquipmentInventory->Inventory : Equipment);
+	if (PhysicalPower) { Result.Capacity = PowerEquipment.Num() == 2 ? UItemisationLibrary::PowerCapacity(PowerEquipment[0]) : 0; Result.Recharge = 0; }
+	return Result;
+}
 float UItemEquipmentComponent::Mitigate(float Damage) const { return Damage * (1 - FMath::Min(.75f, Stats().Armour / (Stats().Armour + 100))); }
 
 void UItemEquipmentComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -415,7 +590,8 @@ void UItemEquipmentComponent::TickComponent(float Delta, ELevelTick Type, FActor
 	Super::TickComponent(Delta, Type, Function);
 	if (GetOwner() && !GetOwner()->HasAuthority()) { return; }
 	RefreshEquipment();
-	Energy = FMath::Min(Stats().Capacity, Energy + Stats().Recharge * Delta);
+	if (PhysicalPower) { TickPower(Delta); }
+	else { Energy = FMath::Min(Stats().Capacity, Energy + Stats().Recharge * Delta); }
 	AttackWait = FMath::Max(0.f, AttackWait - Delta); ReloadWait = FMath::Max(0.f, ReloadWait - Delta);
 }
 
@@ -432,7 +608,7 @@ void UItemEquipmentComponent::Supply()
 {
 	if (GetOwner() && !GetOwner()->HasAuthority()) { Fail(TEXT("Supply use requires server authority.")); return; }
 	RefreshEquipment();
-	Energy = Stats().Capacity;
+	if (!PhysicalPower) { Energy = Stats().Capacity; }
 	FItemInstance& I = Equipment[int32(E_EquipmentSlot::ES_Weapon)].Instance;
 	I.Reserve = FMath::Min(10000, I.Reserve + I.MagazineSize * 3);
 	CommitWeapon();
@@ -450,8 +626,10 @@ bool UItemEquipmentComponent::Attack(FVector Origin, FVector Direction, AControl
 	FItemInstance& I = Equipment[int32(E_EquipmentSlot::ES_Weapon)].Instance;
 	const bool Melee = !I.Version || I.Family == EItemWeaponFamily::Brawling || I.Family == EItemWeaponFamily::Blade;
 	const bool Sweep = Melee || I.Family == EItemWeaponFamily::Spray;
-	if (I.EnergyCost > Energy || (I.MagazineSize && I.Ammo == 0)) { return Fail(TEXT("Insufficient energy or ammunition. Reload or collect supplies.")); }
-	Energy -= I.EnergyCost; if (I.MagazineSize) { --I.Ammo; }
+	const float PowerCost = I.EnergyCost + (PhysicalPower && I.EnergyCost > 0 ? ModuleActionCost() : 0);
+	if (PowerCost > Energy || (I.MagazineSize && I.Ammo == 0)) { return Fail(TEXT("Insufficient energy or ammunition. Charge the battery or reload.")); }
+	if (!ConsumeSystemPower(PowerCost)) { return false; }
+	if (I.MagazineSize) { --I.Ammo; }
 	const FItemEquipmentStats S = Stats();
 	AttackWait = (I.Version ? I.Interval : .65f) / (1 + FMath::Min(.2f, (S.Dexterity - 10) * .01f));
 	const float Damage = (Weapon.Damage > 0 ? Weapon.Damage : 10) * (1 + FMath::Min(.3f, (S.Strength - 10) * .02f));

@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/WorldSettings.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -38,7 +39,8 @@ bool FItemRollTest::RunTest(const FString& Parameters)
 	UItemCatalog* Catalog = UItemCatalog::CreateDefault(GetTransientPackage());
 	FString Error;
 	if (!TestTrue(TEXT("Default catalog valid"), Catalog->Validate(Error))) { AddError(Error); return false; }
-	TestEqual(TEXT("23 weapons, 210 armour parts, 4 internals"), Catalog->Definitions.Num(), 237);
+	TestEqual(TEXT("Expanded weapons, armour, internals, backpacks and power items"), Catalog->Definitions.Num(), 330);
+	TestEqual(TEXT("Expanded catalog version"), Catalog->Version, 4);
 	const FString Hash = Catalog->Fingerprint();
 	UItemCatalog* Reordered = DuplicateObject<UItemCatalog>(Catalog, GetTransientPackage());
 	Algo::Reverse(Reordered->Definitions);
@@ -247,7 +249,18 @@ bool FItemCombatTest::RunTest(const FString& Parameters)
 			TestEqual(TEXT("Reload magazine capacity"), Items->Equipment[21].Instance.Ammo, Weapon.Instance.MagazineSize);
 			TestFalse(TEXT("Attack blocked while reloading"), Items->Attack(Pawn->GetActorLocation(), FVector::ForwardVector, PC));
 		}
+		Items->AttackWait = Items->ReloadWait = 0;
+		TestTrue(TEXT("Install physical battery for every weapon"), Items->InitializePower(123, 100, false));
+		const int32 PhysicalAmmo = Items->Equipment[21].Instance.Ammo;
+		TestTrue(TEXT("Every weapon fires through physical power bridge"), Items->Attack(Pawn->GetActorLocation(), FVector::ForwardVector, PC));
+		TestEqual(TEXT("Physical battery pays weapon and powered module energy"), Items->PowerEquipment[0].Instance.StoredEnergy,
+			100 - Weapon.Instance.EnergyCost - (Weapon.Instance.EnergyCost > 0 ? Items->ModuleActionCost() : 0));
+		if (Weapon.Instance.MagazineSize) { TestEqual(TEXT("Physical mode preserves ammunition cost"), Items->Equipment[21].Instance.Ammo, PhysicalAmmo - 1); }
+		Items->Energy = 0; Items->SyncPower(); Items->AttackWait = 0;
+		TestEqual(TEXT("Empty physical battery gates only energy weapons"), Items->Attack(Pawn->GetActorLocation(), FVector::ForwardVector, PC), Weapon.Instance.EnergyCost == 0);
+		Items->PhysicalPower = false; Items->PowerEquipment.Empty();
 		Items->AttackWait = Items->ReloadWait = 0; Items->Energy = 100;
+		Items->Equipment[21].Instance.Ammo = Weapon.Instance.MagazineSize;
 		Target->SetActorLocation(FVector(Weapon.Instance.Range + 100, 0, 0)); Target->RestoreHealth(10000);
 		TestTrue(TEXT("Weapon can attempt shot at distant target"), Items->Attack(Pawn->GetActorLocation(), FVector::ForwardVector, PC));
 		TestEqual(TEXT("Weapon obeys exact range limit"), Target->Health, 10000.f);
@@ -274,12 +287,26 @@ bool FItemCombatTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Measured recharge"), Items->Energy, Items->Stats().Recharge);
 	F_InventoryItem Sensor;
 	UItemisationLibrary::RollItem(Catalog, TEXT("Internal.3"), 3, 1, E_Quality::Q_Common, Sensor, Error);
-	Items->Equipment[25] = Sensor; TestEqual(TEXT("Sensor increases usable scan range"), Items->Stats().SensorRange, 1800.f);
+	const float RangeBeforeSensor = Items->Stats().SensorRange;
+	Items->Equipment[25] = Sensor; TestEqual(TEXT("Sensor increases usable scan range by exactly600"), Items->Stats().SensorRange, RangeBeforeSensor + 600);
 	const FItemEquipmentStats Once = Items->Stats();
 	TestEqual(TEXT("Stat recomputation does not accumulate bonuses"), Items->Stats().Capacity, Once.Capacity);
 	Items->Equipment.Init(F_InventoryItem(), 26); Items->Energy = 0; Items->AttackWait = Items->ReloadWait = 0; Target->RestoreHealth(100);
 	TestTrue(TEXT("Unarmed recovery always works without resources"), Items->Attack(Pawn->GetActorLocation(), FVector::ForwardVector, PC));
 	TestEqual(TEXT("Unarmed deals one sweep hit"), Target->Health, 90.f);
+	TestTrue(TEXT("Enable actual campaign power fixture"), Items->InitializePower(456, 0, false));
+	Pawn->Tick(0);
+	TestEqual(TEXT("Empty battery retains reduced recovery mobility"), Pawn->GetCharacterMovement()->MaxWalkSpeed, 150.f);
+	F_InventoryItem Fuel;
+	TestTrue(TEXT("Roll automatic-loading fuel"), UItemisationLibrary::RollItem(Catalog, TEXT("Power.Fuel.0"), 789, 1, E_Quality::Q_Common, Fuel, Error));
+	Pawn->Bag->SetInventoryItem(0, Fuel);
+	Items->TickComponent(2, LEVELTICK_All, nullptr);
+	TestEqual(TEXT("Live component auto-loads bag fuel and charges at model rate"), Items->Energy, 10.f);
+	TestEqual(TEXT("Auto-loading conserves remaining generator fuel"), Items->PowerEquipment[1].Instance.StoredFuel, 90.f);
+	TestEqual(TEXT("Auto-loaded canister retains empty exact instance"), Pawn->Bag->Inventory[0].Instance.StoredFuel, 0.f);
+	TestEqual(TEXT("Auto-loaded canister preserves identity"), Pawn->Bag->Inventory[0].Instance.Identity, Fuel.Instance.Identity);
+	Pawn->Tick(0);
+	TestEqual(TEXT("Charged battery restores normal mobility"), Pawn->GetCharacterMovement()->MaxWalkSpeed, 400.f);
 	return true;
 }
 

@@ -137,8 +137,8 @@ ESlateVisibility UEquipmentWidget::GetEquipmentVisibility()
 void UEquipmentWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	ControllerReference = Cast<AMainGamePlayerController>(GetOwningPlayer());
-	CloseButton->OnClicked.AddDynamic(this, &UEquipmentWidget::OnCloseButtonClicked);
+	ControllerReference = GetOwningPlayer();
+	CloseButton->OnClicked.AddUniqueDynamic(this, &UEquipmentWidget::OnCloseButtonClicked);
 	Damage->TextDelegate.BindUFunction(this, "GetDamageText");
 	Damage->SynchronizeProperties();
 	Armour->TextDelegate.BindUFunction(this, "GetArmourText");

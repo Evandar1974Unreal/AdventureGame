@@ -7,13 +7,18 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/SaveGame.h"
+#include "BaseCharacter.h"
+#include "MainHUDInterface.h"
 #include "BaseUsableActor.h"
 #include "BaseWorldActor.h"
 #include "LevelRecipe.h"
 #include "Itemisation.h"
 #include "DroidSquad.h"
 #include "DroidGuestTransfer.h"
+#include "GeneratedShop.h"
 #include "GeneratedCampaign.generated.h"
+
+class UTextBlock;
 
 UENUM()
 enum class EDroidRemoteAction : uint8 { Use, Fire, StopFire, Reload, Equip, Consume, Drop, Hold, Rally };
@@ -30,6 +35,14 @@ struct FGeneratedEntitySave
 	UPROPERTY() float Target = 0;
 	UPROPERTY() FTransform Transform;
 	UPROPERTY() F_InventoryItem Item;
+};
+
+USTRUCT()
+struct FGeneratedChestSave
+{
+	GENERATED_BODY()
+	UPROPERTY() int32 Id = 0;
+	UPROPERTY() TArray<F_InventoryItem> Items;
 };
 
 UCLASS()
@@ -55,23 +68,29 @@ public:
 	UPROPERTY() float Energy = 100;
 	UPROPERTY() float AttackWait = 0;
 	UPROPERTY() float ReloadWait = 0;
+	UPROPERTY() TArray<F_InventoryItem> PowerEquipment;
 	UPROPERTY() TArray<FGeneratedDroidSave> Squad;
 	UPROPERTY() int32 ControlledSlot = 0;
 	UPROPERTY() TArray<FDroidGuestTransfer> GuestTransfers;
 	UPROPERTY() TArray<FDroidReturnReceipt> GuestReceipts;
 	UPROPERTY() FGuid CampaignId;
 	UPROPERTY() TArray<FDroidCancellationReceipt> GuestCancellations;
+	UPROPERTY() int32 Gold = 0;
+	UPROPERTY() TArray<FGeneratedShopEntry> ShopStock;
+	UPROPERTY() TArray<FGeneratedChestSave> Chests;
 	bool Seal(FString& Error);
 	bool Validate(FString& Error);
 	bool Migrate(FString& Error);
 };
 
 UCLASS()
-class INVENTORYSYSTEM_API AGeneratedCampaignPlayer : public ACharacter
+class INVENTORYSYSTEM_API AGeneratedCampaignPlayer : public ABaseCharacter
 {
 	GENERATED_BODY()
 public:
-	AGeneratedCampaignPlayer();
+	AGeneratedCampaignPlayer(const FObjectInitializer& ObjectInitializer);
+	UPROPERTY() TObjectPtr<class UDataTable> ArmourPresentationTable;
+	void RefreshArmourVisuals();
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UCameraComponent> Camera;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class USpringArmComponent> CameraBoom;
 	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) float Health = 100;
@@ -84,6 +103,7 @@ public:
 	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) FString InstructionStatus;
 	UPROPERTY(BlueprintReadOnly) bool ShowInventory = false;
 	UPROPERTY(BlueprintReadOnly) int32 SelectedItem = 0;
+	TWeakObjectPtr<class AGeneratedChargingPoint> ChargingPoint;
 	UFUNCTION(BlueprintPure, Category="Droid|Chip") F_InventoryItem GetProcessorChip() const;
 	UFUNCTION(BlueprintCallable, Category="Droid|Chip") bool CommitProcessorProgram(const FDroidProgram& Program, FString& Error);
 	virtual void BeginPlay() override;
@@ -97,6 +117,8 @@ private:
 	UFUNCTION() void OnRep_OwnerInventory();
 	friend class AGeneratedCampaignController;
 	float InventoryReplicationWait = 0;
+	float ArmourVisualRefreshWait = 0;
+	TArray<FName> VisualizedArmourIds;
 	float Forward = 0, Right = 0;
 	bool Firing = false;
 	float AIDecision = 0;
@@ -117,12 +139,55 @@ private:
 	void ToggleSquadHold(); void RallySquad(); void ProgramChip();
 };
 
+UENUM()
+enum class ECampaignInventoryAction : uint8 { Move, Equip, Unequip, Use, Drop, Split };
+
 UCLASS()
-class INVENTORYSYSTEM_API AGeneratedCampaignController : public APlayerController
+class INVENTORYSYSTEM_API AGeneratedCampaignController : public APlayerController, public IMainHUDInterface
 {
 	GENERATED_BODY()
 public:
 	AGeneratedCampaignController();
+	void ToggleCampaignInventory();
+	void UseHotbarSlot(int32 Slot);
+	bool ValidateDrag(const class UDragItemOp* Operation) const;
+	bool OpenChest(class AGeneratedChest* Chest);
+	void CloseChest();
+	bool HasValidChestContext() const;
+	void BindChestDrag(class UDragItemOp* Operation) const;
+	bool IsChestDragCurrent(const class UDragItemOp* Operation) const;
+	bool HandleChestTransfer(int32 FromSlot, int32 ToSlot, int32 Amount, bool FromChest, bool ToChest, bool Split = false);
+	void RefreshCampaignInventoryUI();
+	bool HandlePowerDrop(const class UDragItemOp* Operation, int32 Destination);
+	void RefreshPowerUI();
+	UPROPERTY() TArray<TObjectPtr<class UInventorySlotWidget>> PowerSlots;
+	UPROPERTY() TObjectPtr<UTextBlock> PowerStatus;
+	void UIGetPlayerStats_Implementation(int32& Gold, int32& Damage, int32& Armour, int32& Strength, int32& Dexterity, int32& Inteligence, int32& InventorySize) override;
+	void UIGetIsShiftKeyDown_Implementation(bool& IsShiftKeyDown) override;
+	void UIGetToolTipInfo_Implementation(FName ItemID, F_InventoryItem& InventoryItem) override;
+	void UISetIsMouseOverUI_Implementation(bool IsMouseOverUI) override;
+	void UICloseInventory_Implementation() override;
+	void UICloseEquipment_Implementation() override;
+	void UICloseContainer_Implementation() override;
+	void UIEquipInventoryItem_Implementation(int32 FromSlot, int32 ToSlot) override;
+	void UIUnequipInventoryItem_Implementation(int32 FromSlot, int32 ToSlot) override;
+	void UIMoveInventoryItem_Implementation(int32 FromSlot, int32 ToSlot) override;
+	void UISplitInventoryItem_Implementation(int32 FromSlot, int32 ToSlot, int32 Amount) override;
+	void UISplitItemFromInventory_Implementation(int32 FromSlot, int32 ToSlot, int32 Amount) override;
+	void UIUseInventoryItem_Implementation(int32 Slot) override;
+	void UIDropInventoryItem_Implementation(int32 Slot) override;
+	void UIMoveHotbarItem_Implementation(int32 FromSlot, int32 ToSlot, bool bIsDraggedFromInventory, bool bIsDraggedFromHotbar) override;
+	void UIClearHotbarItem_Implementation(int32 Slot) override;
+	void UIUseContainerItem_Implementation(int32 Slot) override;
+	void UIMoveContainerItem_Implementation(int32 FromSlot, int32 ToSlot) override;
+	void UITakeContainerItem_Implementation(int32 FromSlot, int32 ToSlot) override;
+	void UIDepositContainerItem_Implementation(int32 FromSlot, int32 ToSlot) override;
+	void UIEquipFromContainer_Implementation(int32 FromSlot, int32 ToSlot) override;
+	void UIUnEquipToContainer_Implementation(int32 FromSlot, int32 ToSlot) override;
+	void UISplitContainerItem_Implementation(int32 FromSlot, int32 ToSlot, int32 Amount) override;
+	void UISplitItemFromContainer_Implementation(int32 FromSlot, int32 ToSlot, int32 Amount) override;
+	UFUNCTION(Server, Reliable) void ServerInventoryUIAction(uint8 Action, FGuid DroidId, int32 FromSlot, int32 ToSlot, int32 Amount, FName ItemId, FGuid InstanceId);
+	UFUNCTION(Client, Reliable) void ClientRefreshInventoryUI();
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class UBaseInventoryComponent> Inventory;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) FString Status;
 	void Message(const FString& Text, bool bError = false);
@@ -131,7 +196,12 @@ public:
 	UFUNCTION() void CloseProgramEditor();
 	void ToggleSessionPanel();
 	UFUNCTION() void CloseSessionPanel();
-	bool IsProgramming() const { return ProgramEditor != nullptr || SessionPanel != nullptr; }
+	bool OpenShop(class AGeneratedShopTerminal* Terminal);
+	UFUNCTION() void CloseShop();
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	void EconomySmoke(const FString& Phase);
+#endif
+	bool IsProgramming() const { return ProgramEditor != nullptr || SessionPanel != nullptr || ShopWidget != nullptr; }
 	UFUNCTION() void HandleProgramSubmitted(const FDroidProgram& Program);
 	UFUNCTION(Exec) void SquadSmoke();
 	UFUNCTION(Exec) void GuestOffer(const FString& ProfileGuid);
@@ -164,15 +234,31 @@ public:
 	virtual void OnUnPossess() override;
 	virtual void PawnLeavingGame() override;
 private:
+	void CreateCampaignSquadStatus();
+	void RefreshCampaignSquadStatus();
+	void UseHotbarOne(); void UseHotbarTwo(); void UseHotbarThree(); void UseHotbarFour();
+	void UseHotbarFive(); void UseHotbarSix(); void UseHotbarSeven(); void UseHotbarEight();
 	friend class AGeneratedCampaignGameMode;
 	friend class UDroidSessionWidget;
 #if WITH_DEV_AUTOMATION_TESTS
 	friend class FDroidAIExecutionTest;
+	friend class FCampaignChestUITest;
 #endif
 	UPROPERTY() TObjectPtr<class UDroidChipWidget> ProgramEditor;
 	UPROPERTY() TObjectPtr<class UDroidSessionWidget> SessionPanel;
+	UPROPERTY() TObjectPtr<class UGeneratedShopWidget> ShopWidget;
 	UPROPERTY() TObjectPtr<class UGeneratedDroidProfile> GuestOfferProfile;
 	FGuid GuestOfferControlledDroid;
+	UPROPERTY() TObjectPtr<class UInventoryLayoutWidget> CampaignInventoryUI;
+	TWeakObjectPtr<class AGeneratedChest> OpenCampaignChest;
+	TWeakObjectPtr<class AGeneratedCampaignPlayer> ChestDroid;
+	uint32 ChestSession = 0;
+	UPROPERTY() TArray<TObjectPtr<UTextBlock>> CampaignSquadStatusSlots;
+	TMap<FGuid, TArray<F_ItemInformation>> DroidHotbars;
+	TMap<FGuid, TArray<int32>> DroidHotbarSourceSlots;
+	bool bIsShiftKeyDown = false;
+	bool bIsMouseOverInventoryUI = false;
+	float InventoryUIRefreshWait = 0;
 	FGuid AcceptedGuestProfile;
 	FGuid AcceptedGuestTransfer;
 	FGuid LocalOfferedProfile;
@@ -192,6 +278,7 @@ private:
 	double SmokeBodyAt = 0;
 	FString SmokeScreenshotDir;
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	bool RunInventoryCallbackSmoke(FString& Error);
 	void TickListenSmoke();
 	void OnListenSmokeSignal(const FString& Signal);
 	int32 ListenSmokePhase = 0;
@@ -245,6 +332,9 @@ public:
 	UFUNCTION() void OnRep_Consumed();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual bool OnActorUsed_Implementation(APlayerController* Controller) override;
+private:
+	TWeakObjectPtr<APlayerController> ExitConfirmationController;
+	double ExitConfirmationUntil = 0;
 };
 
 UCLASS()
@@ -262,6 +352,9 @@ public:
 	virtual bool OnActorUsed_Implementation(APlayerController* Controller) override;
 };
 
+UENUM()
+enum class EGeneratedEnemyState : uint8 { Patrol, Engage, Search, Return, Windup, Recovery };
+
 UCLASS()
 class INVENTORYSYSTEM_API AGeneratedLevelEnemy : public ACharacter
 {
@@ -272,13 +365,21 @@ public:
 	UPROPERTY(ReplicatedUsing=OnRep_Health) float Health = 30;
 	UPROPERTY() FVector Home = FVector::ZeroVector;
 	UPROPERTY() TObjectPtr<AGeneratedCampaignPlayer> TargetDroid;
+	UPROPERTY() TObjectPtr<class AGeneratedLevel> OwningLevel;
+	UPROPERTY() F_InventoryItem DeathItem;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<class UTextRenderComponent> AttackWarning;
+	UPROPERTY(VisibleAnywhere) EGeneratedEnemyState Behaviour = EGeneratedEnemyState::Patrol;
+	int32 GoldReward = 0;
+	int32 Archetype = 1;
 	UFUNCTION() void OnRep_Health();
 	void RestoreHealth(float Value);
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual float TakeDamage(float Damage, const FDamageEvent& Event, AController* EventInstigator, AActor* Causer) override;
 	virtual void Tick(float DeltaSeconds) override;
 private:
-	float Decision = 0, Attack = 0;
+	float Decision = 0, Attack = 0, SearchTime = 0, RetryDelay = 0;
+	FVector LastSeen = FVector::ZeroVector;
+	TWeakObjectPtr<AGeneratedCampaignPlayer> WindupTarget;
 	bool PatrolSide = false;
 };
 
@@ -301,6 +402,8 @@ public:
 	UPROPERTY() TArray<FDroidReturnReceipt> GuestReceipts;
 	UPROPERTY() FGuid CampaignId;
 	UPROPERTY() TArray<FDroidCancellationReceipt> GuestCancellations;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) int32 Gold = 0;
+	bool CreditGold(int32 Amount, FString& Error);
 	bool EnsureCampaignIdentity(FString& Error);
 	bool CancelGuestTransfer(AGeneratedCampaignController* Host, UGeneratedDroidProfile& Profile, FDroidCancellationReceipt& Receipt, FString& Error);
 	bool CancelGuestOffer(AGeneratedCampaignController* Host, AGeneratedCampaignController* Guest, FString& Error);

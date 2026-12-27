@@ -21,4 +21,9 @@ public:
 	bool bIsDraggedFromInventory = false;
 	bool bIsDraggedFromContainer = false;
 	bool bIsDraggedFromHotbar = false;
+	FGuid SourceDroidId;
+	TWeakObjectPtr<class AGeneratedChest> SourceChest;
+	uint32 ChestSession = 0;
+	F_InventoryItem ChestSourceSnapshot;
+	bool HasChestSourceSnapshot = false;
 };

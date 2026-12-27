@@ -1,10 +1,15 @@
 #include "GeneratedCampaign.h"
 #include "GeneratedLevel.h"
+#include "GeneratedChest.h"
+#include "BaseInventoryComponent.h"
 #include "LevelMechanism.h"
 #include "AIController.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/DataTable.h"
 #include "Engine/Texture2D.h"
@@ -58,6 +63,20 @@ bool AGeneratedLevelControl::OnActorUsed_Implementation(APlayerController* Contr
 	{
 		if (GetNetMode() != NM_Standalone && !PC->IsLocalController())
 		{ PC->ClientCampaignStatus(TEXT("Only the host can advance the campaign.")); return false; }
+		bool HasStoredItems = false;
+		for (const AActor* Actor : Level->GameplayActors)
+		{
+			const AGeneratedChest* Chest = Cast<AGeneratedChest>(Actor);
+			if (Chest && Chest->ContainerInventoryComponent && Chest->ContainerInventoryComponent->Inventory.ContainsByPredicate([](const F_InventoryItem& Item) { return !Item.ID.IsNone(); }))
+			{ HasStoredItems = true; break; }
+		}
+		if (HasStoredItems && (ExitConfirmationController.Get() != PC || GetWorld()->GetTimeSeconds() > ExitConfirmationUntil))
+		{
+			ExitConfirmationController = PC; ExitConfirmationUntil = GetWorld()->GetTimeSeconds() + 10.0;
+			PC->Message(TEXT("Items remain in this base's chests and will not follow. Use the exit again within 10 seconds to leave them behind."));
+			return false;
+		}
+		ExitConfirmationController.Reset(); ExitConfirmationUntil = 0;
 		AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>();
 		return Mode && Mode->AdvanceBase();
 	}
@@ -157,6 +176,11 @@ AGeneratedLevelEnemy::AGeneratedLevelEnemy()
 	Body->SetStaticMesh(Sphere.Object);
 	Body->SetRelativeScale3D(FVector(0.6, 0.6, 1.4));
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AttackWarning = CreateDefaultSubobject<UTextRenderComponent>(TEXT("AttackWarning"));
+	AttackWarning->SetupAttachment(GetCapsuleComponent());
+	AttackWarning->SetText(FText::FromString(TEXT("!"))); AttackWarning->SetTextRenderColor(FColor::Red);
+	AttackWarning->SetHorizontalAlignment(EHTA_Center); AttackWarning->SetWorldSize(60);
+	AttackWarning->SetRelativeLocation(FVector(0, 0, 145)); AttackWarning->SetVisibility(false);
 	GetCharacterMovement()->MaxWalkSpeed = 180;
 }
 
@@ -179,6 +203,7 @@ void AGeneratedLevelEnemy::RestoreHealth(float Value)
 	SetActorEnableCollision(Health > 0);
 	if (Health <= 0)
 	{
+		AttackWarning->SetVisibility(false); WindupTarget.Reset();
 		GetCharacterMovement()->DisableMovement();
 		if (AAIController* AI = Cast<AAIController>(Controller)) { AI->StopMovement(); }
 	}
@@ -188,6 +213,40 @@ float AGeneratedLevelEnemy::TakeDamage(float Damage, const FDamageEvent& Event, 
 {
 	if (!HasAuthority() || !FMath::IsFinite(Damage) || Damage <= 0 || Health <= 0) { return 0; }
 	const float Applied = FMath::Min(Health, Damage);
+	if (Applied >= Health && GoldReward > 0)
+	{
+		AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>();
+		AGeneratedLevel* Level = OwningLevel;
+		AGeneratedLevelLoot* Drop = nullptr;
+		FString Error;
+		auto FailReward = [&](const FString& Reason)
+		{
+			if (AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(UGameplayStatics::GetPlayerController(GetWorld(), 0))) { PC->Message(Reason, true); }
+			else { UE_LOG(LogTemp, Error, TEXT("%s"), *Reason); }
+			return 0.f;
+		};
+		if (DeathItem.Instance.Version)
+		{
+			if (!Level || !Mode || !Mode->ItemCatalog || !UItemisationLibrary::ValidateItem(DeathItem, *Mode->ItemCatalog, Error))
+			{ return FailReward(Error.IsEmpty() ? TEXT("Enemy reward has no valid campaign level or catalog.") : TEXT("Enemy item reward invalid: ") + Error); }
+			TSet<int32> UsedIds;
+			for (AActor* Actor : Level->GameplayActors) { if (const AGeneratedLevelLoot* Loot = Cast<AGeneratedLevelLoot>(Actor)) { UsedIds.Add(Loot->StableId); } }
+			int32 Id = 9000; while (Id < 10000 && UsedIds.Contains(Id)) { ++Id; }
+			if (Id >= 10000) { return FailReward(TEXT("Enemy reward cannot be dropped: world item capacity reached.")); }
+			FActorSpawnParameters Parameters; Parameters.Owner = Level; Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			const FVector Location = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 30);
+			Drop = GetWorld()->SpawnActor<AGeneratedLevelLoot>(Location, FRotator::ZeroRotator, Parameters);
+			if (!Drop) { return FailReward(TEXT("Cannot spawn enemy item reward.")); }
+			Drop->StableId = Id; Drop->InventoryItem = DeathItem; Drop->ID = DeathItem.ID; Drop->ActorName = DeathItem.Name; Drop->WorldMesh = DeathItem.WorldMesh;
+			Drop->StaticMesh->SetStaticMesh(DeathItem.WorldMesh);
+		}
+		if (!Mode || !Mode->CreditGold(GoldReward, Error))
+		{
+			if (Drop) { Drop->Destroy(); }
+			return FailReward(Error.IsEmpty() ? TEXT("Enemy reward has no active campaign wallet.") : Error);
+		}
+		if (Drop) { Level->GameplayActors.Add(Drop); DeathItem = F_InventoryItem(); }
+	}
 	RestoreHealth(Health - Applied);
 	return Applied;
 }
@@ -195,37 +254,91 @@ float AGeneratedLevelEnemy::TakeDamage(float Damage, const FDamageEvent& Event, 
 void AGeneratedLevelEnemy::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (!HasAuthority() || Health <= 0) { return; }
+	if (!HasAuthority() || Health <= 0 || !FMath::IsFinite(DeltaSeconds) || DeltaSeconds <= 0) { return; }
 	if (const AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>(); Mode && Mode->IsLoading())
 	{ if (AAIController* AI = Cast<AAIController>(Controller)) { AI->StopMovement(); } return; }
-	Decision -= DeltaSeconds; Attack -= DeltaSeconds;
-	if (Decision > 0) { return; }
-	Decision = 0.5f;
 	AAIController* AI = Cast<AAIController>(Controller);
 	if (!AI) { return; }
+	Attack -= DeltaSeconds; RetryDelay = FMath::Max(0.f, RetryDelay - DeltaSeconds);
+	if (Behaviour == EGeneratedEnemyState::Windup)
+	{
+		if (const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0); PC && PC->PlayerCameraManager)
+		{
+			const FVector CameraLocation = PC->PlayerCameraManager->GetCameraLocation();
+			AttackWarning->SetWorldLocation(GetActorLocation() + (CameraLocation - GetActorLocation()).GetSafeNormal2D() * (GetCapsuleComponent()->GetScaledCapsuleRadius() + 15.f) + FVector(0, 0, 90));
+			AttackWarning->SetWorldRotation((CameraLocation - AttackWarning->GetComponentLocation()).Rotation());
+		}
+		if (Attack > 0) { return; }
+		AttackWarning->SetVisibility(false);
+		AGeneratedCampaignPlayer* Target = WindupTarget.Get();
+		const float Reach = Archetype == 3 ? 400.f : 200.f;
+		if (Target && Target->Health > 0 && FVector::DistSquared(GetActorLocation(), Target->GetActorLocation()) < FMath::Square(Reach) && AI->LineOfSightTo(Target))
+		{ UGameplayStatics::ApplyDamage(Target, Archetype == 3 ? 12.f : 9.f, Controller, this, nullptr); }
+		WindupTarget.Reset(); Behaviour = EGeneratedEnemyState::Recovery; Attack = Archetype == 3 ? 1.5f : 1.f; return;
+	}
+	if (Behaviour == EGeneratedEnemyState::Recovery)
+	{
+		if (Attack > 0) { return; }
+		Behaviour = EGeneratedEnemyState::Return;
+	}
+	if (Behaviour == EGeneratedEnemyState::Search) { SearchTime -= DeltaSeconds; }
+	Decision -= DeltaSeconds;
+	if (Decision > 0) { return; }
+	Decision = .25f;
 	TargetDroid = nullptr;
 	double BestDistance = FMath::Square(1500.0);
 	for (TActorIterator<AGeneratedCampaignPlayer> It(GetWorld()); It; ++It)
 	{
 		AGeneratedCampaignPlayer* Candidate = *It;
-		if (Candidate->Health <= 0) { continue; }
+		if (Candidate->Health <= 0 || FVector::DistSquared2D(Candidate->GetActorLocation(), Home) > FMath::Square(1800.0)) { continue; }
 		const double Distance = FVector::DistSquared(Candidate->GetActorLocation(), GetActorLocation());
 		if ((Distance < BestDistance || (Distance == BestDistance && TargetDroid && Candidate->SquadSlot < TargetDroid->SquadSlot)) && AI->LineOfSightTo(Candidate))
 		{ TargetDroid = Candidate; BestDistance = Distance; }
 	}
+	auto Move = [&](const FVector& Goal, float Acceptance)
+	{
+		if (RetryDelay > 0) { return; }
+		const EPathFollowingRequestResult::Type Result = AI->MoveToLocation(Goal, Acceptance);
+		RetryDelay = Result == EPathFollowingRequestResult::Failed ? 2.f : .75f;
+	};
 	if (TargetDroid)
 	{
-		AI->MoveToActor(TargetDroid, 100);
-		if (Attack <= 0 && BestDistance < FMath::Square(130.0))
+		Behaviour = EGeneratedEnemyState::Engage; LastSeen = TargetDroid->GetActorLocation(); SearchTime = 4.f;
+		const float Reach = Archetype == 3 ? 400.f : Archetype == 2 ? 200.f : Archetype == 1 ? 850.f : 130.f;
+		if (Archetype < 2 && BestDistance >= FMath::Square(Reach)) { Move(LastSeen, Reach * .8f); }
+		else { AI->StopMovement(); }
+		if (Attack <= 0 && BestDistance < FMath::Square(Reach))
 		{
-			UGameplayStatics::ApplyDamage(TargetDroid, 5, Controller, this, nullptr);
-			Attack = 1;
+			if (Archetype >= 2)
+			{
+				Behaviour = EGeneratedEnemyState::Windup; WindupTarget = TargetDroid;
+				Attack = Archetype == 3 ? 1.2f : .8f; AttackWarning->SetVisibility(true);
+			}
+			else
+			{
+				UGameplayStatics::ApplyDamage(TargetDroid, Archetype == 0 ? 3.f : 5.f, Controller, this, nullptr);
+				Attack = Archetype == 0 ? .5f : 1.f;
+			}
 		}
+		return;
 	}
-	else
+	if (Behaviour == EGeneratedEnemyState::Engage) { Behaviour = EGeneratedEnemyState::Search; }
+	if (Behaviour == EGeneratedEnemyState::Search && SearchTime > 0)
 	{
-		FVector Target = Home + FVector(PatrolSide ? 200 : -200, 0, 0);
-		if (FVector::DistSquared2D(GetActorLocation(), Target) < 6400) { PatrolSide = !PatrolSide; }
-		AI->MoveToLocation(Target, 50);
+		if (Archetype < 2) { Move(LastSeen, 80); }
+		else { AI->StopMovement(); }
+		return;
+	}
+	if (Behaviour == EGeneratedEnemyState::Search) { Behaviour = EGeneratedEnemyState::Return; }
+	if (Behaviour == EGeneratedEnemyState::Return)
+	{
+		if (Archetype < 2 && FVector::DistSquared2D(GetActorLocation(), Home) > FMath::Square(100.0)) { Move(Home, 80); return; }
+		Behaviour = EGeneratedEnemyState::Patrol;
+	}
+	if (Archetype < 2)
+	{
+		const FVector Goal = Home + FVector(PatrolSide ? 200 : -200, 0, 0);
+		if (FVector::DistSquared2D(GetActorLocation(), Goal) < 6400) { PatrolSide = !PatrolSide; }
+		Move(Goal, 50);
 	}
 }

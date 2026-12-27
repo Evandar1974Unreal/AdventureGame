@@ -14,6 +14,7 @@
 #include "ItemToolTip.h"
 #include "Itemisation.h"
 #include "CharacterInventoryComponent.h"
+#include "GeneratedCampaign.h"
 
 UInventorySlotWidget::UInventorySlotWidget(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
@@ -73,7 +74,7 @@ UUserWidget* UInventorySlotWidget::GetToolTipWidget()
 	UItemToolTip* Widget = CreateWidget<UItemToolTip>(this, ToolTipWidgetStyle);
 	if (!Widget || ItemInformation.Icon == nullptr) return Widget;
 	if (ItemInformation.InstanceId.IsValid())
-	{ Widget->ItemToolTipInfo = UItemisationLibrary::ResolveToolTip(ItemInformation, ControllerReference ? ControllerReference->CharacterInventoryComponent : nullptr); return Widget; }
+	{ Widget->ItemToolTipInfo = UItemisationLibrary::ResolveToolTip(ItemInformation, nullptr); return Widget; }
 	if (ControllerReference)
 	{
 		F_InventoryItem item;
@@ -107,7 +108,7 @@ FReply UInventorySlotWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry
 
 void UInventorySlotWidget::NativeConstruct()
 {
-	ControllerReference = Cast<AMainGamePlayerController>(GetOwningPlayer());
+	ControllerReference = GetOwningPlayer();
 }
 
 void UInventorySlotWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
@@ -152,6 +153,11 @@ void UInventorySlotWidget::NativeOnDragDetected(const FGeometry& InGeometry, con
 	Operation->DraggedItemInformation = ItemInformation;
 	Operation->Index = Index;
 	Operation->bIsDraggedFromInventory = true;
+	if (AGeneratedCampaignController* Campaign = Cast<AGeneratedCampaignController>(ControllerReference))
+	{
+		if (AGeneratedCampaignPlayer* Droid = Cast<AGeneratedCampaignPlayer>(Campaign->GetPawn())) { Operation->SourceDroidId = Droid->DroidId; }
+		Campaign->BindChestDrag(Operation);
+	}
 	OutOperation = Operation;
 }
 
@@ -161,6 +167,13 @@ bool UInventorySlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDrag
 	Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 	UDragItemOp* Operation = Cast<UDragItemOp>(InOperation);
 	if (Operation == nullptr) { return false; }
+	if (AGeneratedCampaignController* Campaign = Cast<AGeneratedCampaignController>(ControllerReference))
+	{
+		if (!Campaign->ValidateDrag(Operation)) { return false; }
+		if (Operation->bIsDraggedFromContainer && (Index == 1000 || Index == 1001))
+		{ return Campaign->HandleChestTransfer(Operation->Index, Index, 0, true, false); }
+		if (Index >= 1000 || Operation->Index >= 1000) { return Campaign->HandlePowerDrop(Operation, Index); }
+	}
 	int32 localDragedSlotIndex = Operation->Index;
 	if (Operation->bIsDraggedFromInventory)
 	{
@@ -191,7 +204,11 @@ bool UInventorySlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDrag
 			IMainHUDInterface::Execute_UIEquipFromContainer(ControllerReference, localDragedSlotIndex, Index);
 			return true;
 		}
-		IMainHUDInterface::Execute_UITakeContainerItem(ControllerReference,localDragedSlotIndex, Index);
+		bool bShift = false;
+		if (Cast<AGeneratedCampaignController>(ControllerReference)) { IMainHUDInterface::Execute_UIGetIsShiftKeyDown(ControllerReference, bShift); }
+		if (bShift) { IMainHUDInterface::Execute_UISplitItemFromContainer(ControllerReference, localDragedSlotIndex, Index, 1); }
+		else { IMainHUDInterface::Execute_UITakeContainerItem(ControllerReference, localDragedSlotIndex, Index); }
+		return true;
 	}
 	return false;
 }

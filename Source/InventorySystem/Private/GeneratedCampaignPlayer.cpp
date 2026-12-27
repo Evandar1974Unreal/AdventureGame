@@ -5,6 +5,12 @@
 #include "DroidSessionWidget.h"
 #include "DroidSessionRecovery.h"
 #include "DroidGuestProfile.h"
+#include "InventoryLayoutWidget.h"
+#include "InventoryWidget.h"
+#include "EquipmentWidget.h"
+#include "HotbarWidget.h"
+#include "Animation/AnimInstance.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/GameInstance.h"
 #include "HAL/PlatformTime.h"
 #include "HAL/FileManager.h"
@@ -18,6 +24,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "AIController.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Components/InputComponent.h"
 #include "Components/PointLightComponent.h"
@@ -30,7 +37,7 @@
 #include "Net/UnrealNetwork.h"
 #include "EngineUtils.h"
 
-AGeneratedCampaignPlayer::AGeneratedCampaignPlayer()
+AGeneratedCampaignPlayer::AGeneratedCampaignPlayer(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
 	PrimaryActorTick.bCanEverTick = true;
 	GetCapsuleComponent()->InitCapsuleSize(34, 88);
@@ -43,24 +50,18 @@ AGeneratedCampaignPlayer::AGeneratedCampaignPlayer()
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	Camera->SetupAttachment(CameraBoom);
 	Camera->bUsePawnControlRotation = false;
-	UStaticMeshComponent* Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DroidBody"));
-	Body->SetupAttachment(GetCapsuleComponent());
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	Body->SetStaticMesh(Cube.Object);
-	Body->SetRelativeScale3D(FVector(0.45, 0.45, 0.8));
-	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	auto Part = [&](FName Name, const FVector& Position, const FVector& Scale)
-	{
-		UStaticMeshComponent* Component = CreateDefaultSubobject<UStaticMeshComponent>(Name);
-		Component->SetupAttachment(GetCapsuleComponent()); Component->SetStaticMesh(Cube.Object);
-		Component->SetRelativeLocation(Position); Component->SetRelativeScale3D(Scale);
-		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	};
-	Part(TEXT("DroidHead"), FVector(0, 0, 62), FVector(.36, .36, .36));
-	Part(TEXT("DroidLeftArm"), FVector(0, -31, 0), FVector(.22, .16, .7));
-	Part(TEXT("DroidRightArm"), FVector(0, 31, 0), FVector(.22, .16, .7));
-	Part(TEXT("DroidLeftLeg"), FVector(0, -13, -62), FVector(.25, .2, .45));
-	Part(TEXT("DroidRightLeg"), FVector(0, 13, -62), FVector(.25, .2, .45));
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> Frame(TEXT("/Game/InventorySystem/Items/Frames/BR_Frame01/Mesh/BR_Frame01_SK.BR_Frame01_SK"));
+	static ConstructorHelpers::FClassFinder<UAnimInstance> FrameAnimation(TEXT("/Game/Characters/Droid/ABP_DroidTest"));
+	if (Frame.Succeeded()) { GetMesh()->SetSkeletalMesh(Frame.Object); }
+	GetMesh()->SetRelativeLocation(FVector(0, 0, -90));
+	GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
+	if (FrameAnimation.Succeeded()) { GetMesh()->SetAnimInstanceClass(FrameAnimation.Class); }
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	for (UStaticMeshComponent* ArmourPart : {Head, Torso, L_LowerLeg, L_UpperLeg, L_Foot, L_Hand, L_UpperArm, L_LowerArm,
+		L_Clavicle, R_LowerLeg, R_UpperLeg, R_Foot, R_Hand, R_UpperArm, R_LowerArm, R_Clavicle, Pelvis, Belly, R_Toes, L_Toes, Neck})
+	{ ArmourPart->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+	static ConstructorHelpers::FObjectFinder<UDataTable> ArmourTable(TEXT("/Game/Items/ItemLists/ItemDataTable.ItemDataTable"));
+	if (ArmourTable.Succeeded()) { ArmourPresentationTable = ArmourTable.Object; }
 	UPointLightComponent* Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
 	Light->SetupAttachment(Camera);
 	Light->SetIntensity(12000);
@@ -79,6 +80,63 @@ void AGeneratedCampaignPlayer::BeginPlay()
 	if (UItemisationLibrary::RollItem(UItemCatalog::CreateDefault(this), TEXT("Weapon.Knuckle-Duster"), 0, 1, E_Quality::Q_Common, Starter, Error))
 	{ Items->Equipment[int32(E_EquipmentSlot::ES_Weapon)] = Starter; }
 	else { UE_LOG(LogTemp, Error, TEXT("Cannot initialize starter equipment: %s"), *Error); }
+	RefreshArmourVisuals();
+}
+
+void AGeneratedCampaignPlayer::RefreshArmourVisuals()
+{
+	if (!Items || !ArmourPresentationTable) { return; }
+	if (VisualizedArmourIds.Num() != 21) { VisualizedArmourIds.Init(NAME_None, 21); }
+	TArray<FName> RowNames;
+	ArmourPresentationTable->GetRowMap().GetKeys(RowNames);
+	RowNames.Sort(FNameLexicalLess());
+	for (int32 Slot = 0; Slot < 21; ++Slot)
+	{
+		const F_InventoryItem& Equipped = Items->Equipment[Slot];
+		if (VisualizedArmourIds[Slot] == Equipped.ID) { continue; }
+		VisualizedArmourIds[Slot] = Equipped.ID;
+		UStaticMeshComponent* Component = nullptr;
+		switch (E_EquipmentSlot(Slot))
+		{
+		case E_EquipmentSlot::ES_Head: Component = Head; break;
+		case E_EquipmentSlot::ES_Neck: Component = Neck; break;
+		case E_EquipmentSlot::ES_Torso: Component = Torso; break;
+		case E_EquipmentSlot::ES_LeftShoulder: Component = L_Clavicle; break;
+		case E_EquipmentSlot::ES_RightShoulder: Component = R_Clavicle; break;
+		case E_EquipmentSlot::ES_Pelvis: Component = Pelvis; break;
+		case E_EquipmentSlot::ES_Belly: Component = Belly; break;
+		case E_EquipmentSlot::ES_LeftUpperArm: Component = L_UpperArm; break;
+		case E_EquipmentSlot::ES_RightUpperArm: Component = R_UpperArm; break;
+		case E_EquipmentSlot::ES_LeftLowerArm: Component = L_LowerArm; break;
+		case E_EquipmentSlot::ES_RightLowerArm: Component = R_LowerArm; break;
+		case E_EquipmentSlot::ES_LeftHand: Component = L_Hand; break;
+		case E_EquipmentSlot::ES_RightHand: Component = R_Hand; break;
+		case E_EquipmentSlot::ES_LeftUpperLeg: Component = L_UpperLeg; break;
+		case E_EquipmentSlot::ES_RightUpperLeg: Component = R_UpperLeg; break;
+		case E_EquipmentSlot::ES_LeftLowerLeg: Component = L_LowerLeg; break;
+		case E_EquipmentSlot::ES_RightLowerLeg: Component = R_LowerLeg; break;
+		case E_EquipmentSlot::ES_LeftFoot: Component = L_Foot; break;
+		case E_EquipmentSlot::ES_RightFoot: Component = R_Foot; break;
+		case E_EquipmentSlot::ES_LeftToes: Component = L_Toes; break;
+		case E_EquipmentSlot::ES_RightToes: Component = R_Toes; break;
+		default: break;
+		}
+		if (!Component) { continue; }
+		UStaticMesh* PresentationMesh = nullptr;
+		UMaterialInterface* Material = nullptr;
+		if (!Equipped.ID.IsNone() && Equipped.EquipmentType == E_EquipmentType::ET_Armor)
+		{
+			for (const FName RowName : RowNames)
+			{
+				const F_InventoryItem* Row = ArmourPresentationTable->FindRow<F_InventoryItem>(RowName, TEXT("Campaign armour presentation"), false);
+				if (Row && int32(Row->EquipmentSlot) == Slot && Row->EquipmentMesh)
+				{ PresentationMesh = Row->EquipmentMesh; Material = Row->EquipmentMaterial; break; }
+			}
+		}
+		Component->SetStaticMesh(PresentationMesh);
+		Component->EmptyOverrideMaterials();
+		if (Material) { Component->SetMaterial(0, Material); }
+	}
 }
 
 void AGeneratedCampaignPlayer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -95,7 +153,7 @@ void AGeneratedCampaignPlayer::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 
 void AGeneratedCampaignPlayer::OnRep_OwnerInventory()
 {
-	if (Bag && OwnerInventory.Num() == 64) { Bag->Inventory = OwnerInventory; }
+	if (Bag && OwnerInventory.Num() >= 64 && OwnerInventory.Num() <= 128) { Bag->Inventory = OwnerInventory; }
 }
 
 void AGeneratedCampaignPlayer::SetupPlayerInputComponent(UInputComponent* Component)
@@ -155,6 +213,13 @@ void AGeneratedCampaignPlayer::ResetMovement()
 void AGeneratedCampaignPlayer::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if ((ArmourVisualRefreshWait -= DeltaSeconds) <= 0) { ArmourVisualRefreshWait = .5f; RefreshArmourVisuals(); }
+	if (HasAuthority() && Items->PhysicalPower)
+	{
+		if (Health > 0 && GetCharacterMovement()->MovementMode == MOVE_Walking)
+		{ Items->ConsumeMovementPower(GetVelocity().Size2D() * DeltaSeconds); }
+		GetCharacterMovement()->MaxWalkSpeed = Items->Energy > 0 ? 400 : 150;
+	}
 	if (HasAuthority() && GetNetMode() != NM_Standalone && Bag && (InventoryReplicationWait -= DeltaSeconds) <= 0)
 	{ OwnerInventory = Bag->Inventory; InventoryReplicationWait = .1f; }
 	if (!Controller || Health <= 0) { return; }
@@ -165,6 +230,7 @@ void AGeneratedCampaignPlayer::Tick(float DeltaSeconds)
 		return;
 	}
 	if (const AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller); PC && PC->IsProgramming()) { return; }
+	if (ShowInventory) { Forward = Right = 0; return; }
 	const FRotator Rotation(0, Controller->GetControlRotation().Yaw, 0);
 	AddMovementInput(Rotation.Vector(), Forward);
 	AddMovementInput(FRotationMatrix(Rotation).GetUnitAxis(EAxis::Y), Right);
@@ -175,7 +241,7 @@ void AGeneratedCampaignPlayer::Tick(float DeltaSeconds)
 void AGeneratedCampaignPlayer::Use()
 {
 	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
-	if (!PC || Health <= 0 || PC->IsProgramming()) { return; }
+	if (!PC || Health <= 0 || ShowInventory || PC->IsProgramming()) { return; }
 	if (!HasAuthority()) { PC->ServerDroidAction(PC->LocalWorldEpoch(), DroidId, EDroidRemoteAction::Use, INDEX_NONE, NAME_None, FGuid()); return; }
 	FHitResult Hit;
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(GeneratedUse), false, this);
@@ -220,7 +286,7 @@ void AGeneratedCampaignPlayer::StopFire()
 
 void AGeneratedCampaignPlayer::ReloadWeapon()
 {
-	if (Health <= 0) { return; }
+	if (Health <= 0 || ShowInventory) { return; }
 	if (AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller))
 	{
 		if (!HasAuthority()) { PC->ServerDroidAction(PC->LocalWorldEpoch(), DroidId, EDroidRemoteAction::Reload, INDEX_NONE, NAME_None, FGuid()); return; }
@@ -228,16 +294,21 @@ void AGeneratedCampaignPlayer::ReloadWeapon()
 	}
 }
 
-void AGeneratedCampaignPlayer::ToggleInventory() { ShowInventory = !ShowInventory; StopFire(); }
-void AGeneratedCampaignPlayer::NextItem() { if (ShowInventory) { SelectedItem = (SelectedItem + 1) % (64 + Items->Equipment.Num()); } }
-void AGeneratedCampaignPlayer::PreviousItem() { if (ShowInventory) { SelectedItem = (SelectedItem + 63 + Items->Equipment.Num()) % (64 + Items->Equipment.Num()); } }
+void AGeneratedCampaignPlayer::ToggleInventory()
+{
+	if (AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller)) { PC->ToggleCampaignInventory(); }
+	StopFire();
+}
+void AGeneratedCampaignPlayer::NextItem() { if (ShowInventory) { SelectedItem = (SelectedItem + 1) % (Bag->Inventory.Num() + Items->Equipment.Num()); } }
+void AGeneratedCampaignPlayer::PreviousItem() { if (ShowInventory) { SelectedItem = (SelectedItem + Bag->Inventory.Num() + Items->Equipment.Num() - 1) % (Bag->Inventory.Num() + Items->Equipment.Num()); } }
 
 void AGeneratedCampaignPlayer::RequestSelectedAction(EDroidRemoteAction Action)
 {
 	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
 	if (!PC || !ShowInventory || Health <= 0) { return; }
-	const F_InventoryItem* Item = SelectedItem >= 0 && SelectedItem < 64 && Bag->Inventory.IsValidIndex(SelectedItem) ? &Bag->Inventory[SelectedItem] :
-		SelectedItem >= 64 && Items->Equipment.IsValidIndex(SelectedItem - 64) ? &Items->Equipment[SelectedItem - 64] : nullptr;
+	const int32 BagSize = Bag->Inventory.Num();
+	const F_InventoryItem* Item = Bag->Inventory.IsValidIndex(SelectedItem) ? &Bag->Inventory[SelectedItem] :
+		SelectedItem >= BagSize && Items->Equipment.IsValidIndex(SelectedItem - BagSize) ? &Items->Equipment[SelectedItem - BagSize] : nullptr;
 	if (Item && !Item->ID.IsNone()) { PC->ServerDroidAction(PC->LocalWorldEpoch(), DroidId, Action, SelectedItem, Item->ID, Item->Instance.Identity); }
 }
 
@@ -246,8 +317,12 @@ void AGeneratedCampaignPlayer::EquipSelected()
 	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
 	if (!PC || !ShowInventory || Health <= 0) { return; }
 	if (!HasAuthority()) { RequestSelectedAction(EDroidRemoteAction::Equip); return; }
-	const bool Success = SelectedItem < 64 ? Items->EquipFromBag(PC->Inventory, SelectedItem) : Items->UnequipToBag(PC->Inventory, SelectedItem - 64);
+	const int32 BagSize = Bag->Inventory.Num();
+	const int32 Kind = Bag->Inventory.IsValidIndex(SelectedItem) ? UItemisationLibrary::PowerKind(Bag->Inventory[SelectedItem]) : -1;
+	const bool Success = Kind == 0 || Kind == 1 ? Items->ExchangePower(Bag, SelectedItem, Kind) :
+		SelectedItem < BagSize ? Items->EquipFromBag(PC->Inventory, SelectedItem) : Items->UnequipToBag(PC->Inventory, SelectedItem - BagSize);
 	PC->Message(Success ? TEXT("Equipment updated.") : Items->LastError);
+	PC->RefreshCampaignInventoryUI();
 }
 
 void AGeneratedCampaignPlayer::ConsumeSelected()
@@ -256,9 +331,19 @@ void AGeneratedCampaignPlayer::ConsumeSelected()
 	if (!PC || !ShowInventory || Health <= 0 || !PC->Inventory->Inventory.IsValidIndex(SelectedItem)) { return; }
 	if (!HasAuthority()) { RequestSelectedAction(EDroidRemoteAction::Consume); return; }
 	const F_InventoryItem& Item = PC->Inventory->Inventory[SelectedItem];
-	if (Item.Instance.Version || !Item.ID.ToString().StartsWith(TEXT("GeneratedSupplies"))) { PC->Message(TEXT("Select a supply pack.")); return; }
-	Items->Supply(); Health = FMath::Min(100.f, Health + 25); PC->Inventory->ClearInventoryItem(SelectedItem);
-	PC->Message(TEXT("Supplies restored energy, reserve ammunition and 25 health."));
+	const int32 Kind = UItemisationLibrary::PowerKind(Item);
+	if (Kind == 2 || Kind == 3)
+	{
+		const bool Reverse = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+		const bool Success = Kind == 2 ? Items->TransferBattery(Bag, SelectedItem, Reverse) : Items->LoadFuel(Bag, SelectedItem);
+		PC->Message(Success ? TEXT("Power resources updated.") : Items->LastError); PC->RefreshCampaignInventoryUI(); return;
+	}
+	if (Item.Instance.Version || !Item.ID.ToString().StartsWith(TEXT("GeneratedSupplies"))) { PC->Message(TEXT("Select supplies, a portable battery or fuel cell.")); return; }
+	F_InventoryItem Remaining = Item;
+	Items->Supply(); Health = FMath::Min(100.f, Health + 25);
+	if (--Remaining.Amount > 0) { PC->Inventory->SetInventoryItem(SelectedItem, Remaining); }
+	else { PC->Inventory->ClearInventoryItem(SelectedItem); }
+	PC->Message(Items->PhysicalPower ? TEXT("Supplies restored reserve ammunition and 25 health; battery energy is unchanged.") : TEXT("Supplies restored energy, reserve ammunition and 25 health."));
 }
 
 void AGeneratedCampaignPlayer::DropSelected()
@@ -289,6 +374,8 @@ void AGeneratedCampaignPlayer::Scan()
 {
 	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
 	if (!PC || Health <= 0) { return; }
+	if (!HasAuthority()) { PC->Message(TEXT("Sensor power use requires standalone authority.")); return; }
+	if (!Items->ScanPower()) { PC->Message(Items->LastError); return; }
 	float Nearest = Items->Stats().SensorRange;
 	FString Name;
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
@@ -365,6 +452,8 @@ void AGeneratedCampaignController::SquadSmoke()
 void AGeneratedCampaignController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (IsLocalController() && CampaignInventoryUI && (InventoryUIRefreshWait -= DeltaSeconds) <= 0)
+	{ InventoryUIRefreshWait = .2f; RefreshCampaignInventoryUI(); }
 	if (IsLocalController() && LeaveRequestPending && FPlatformTime::Seconds() - LeaveRequestedAt > 15.0)
 	{
 		LeaveRequestPending = false; LeaveRequestId.Invalidate();
@@ -417,21 +506,39 @@ void AGeneratedCampaignController::Tick(float DeltaSeconds)
 	{
 		if (++SmokeFrames < (SmokePhase == 1 ? 60 : 15)) { return; }
 		SmokeFrames = 0;
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+		if (SmokePhase == 1)
+		{
+			FString Error;
+			if (!RunInventoryCallbackSmoke(Error)) { Fail(Error); return; }
+			UE_LOG(LogTemp, Display, TEXT("SquadSmoke INVENTORY_CALLBACKS_PASS"));
+		}
+#endif
 		const int32 Slot = SmokePhase - 1;
 		AGeneratedCampaignPlayer* Droid = Mode->Squad[Slot];
 		if (!IsValid(Droid) || Droid->IsHidden() || Droid->Health <= 0 || !Droid->Camera || !Droid->CameraBoom)
 		{ Fail(FString::Printf(TEXT("Droid %d is unavailable or hidden."), Slot + 1)); return; }
-		const FName PartNames[] = {TEXT("DroidBody"), TEXT("DroidHead"), TEXT("DroidLeftArm"), TEXT("DroidRightArm"), TEXT("DroidLeftLeg"), TEXT("DroidRightLeg")};
-		TInlineComponentArray<UStaticMeshComponent*> Components(Droid);
-		for (const FName PartName : PartNames)
+		const USkeletalMesh* ExpectedFrame = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/InventorySystem/Items/Frames/BR_Frame01/Mesh/BR_Frame01_SK.BR_Frame01_SK"));
+		const UClass* ExpectedAnimation = LoadClass<UAnimInstance>(nullptr, TEXT("/Game/Characters/Droid/ABP_DroidTest.ABP_DroidTest_C"));
+		if (!ExpectedFrame || !ExpectedAnimation || !Droid->GetMesh()->GetSkeletalMeshAsset() || Droid->GetMesh()->GetSkeletalMeshAsset() != ExpectedFrame ||
+			Droid->GetMesh()->GetAnimClass() != ExpectedAnimation || Droid->GetMesh()->bHiddenInGame || !Droid->GetMesh()->IsVisible())
+		{ Fail(FString::Printf(TEXT("Droid %d is missing the animated BR_Frame01 presentation."), Slot + 1)); return; }
+		TInlineComponentArray<UStaticMeshComponent*> ArmourComponents(Droid);
+		int32 AttachedArmourSlots = 0;
+		for (UStaticMeshComponent* Part : ArmourComponents)
 		{
-			UStaticMeshComponent* const* Part = Components.FindByPredicate([PartName](const UStaticMeshComponent* Component) { return Component && Component->GetFName() == PartName; });
-			if (!Part || !(*Part)->IsRegistered() || !(*Part)->IsVisible() || (*Part)->bHiddenInGame || !(*Part)->GetStaticMesh())
-			{ Fail(FString::Printf(TEXT("Droid %d missing visible native part %s."), Slot + 1, *PartName.ToString())); return; }
+			if (!Part || Part->GetAttachParent() != Droid->GetMesh()) { continue; }
+			if (!Droid->GetMesh()->DoesSocketExist(Part->GetAttachSocketName()))
+			{ Fail(FString::Printf(TEXT("Droid %d armour component %s has a missing frame socket."), Slot + 1, *Part->GetName())); return; }
+			++AttachedArmourSlots;
 		}
-		if (!Mode->SwitchDroid(this, Slot) || GetPawn() != Droid || Inventory != Droid->Bag)
+		if (AttachedArmourSlots != 21) { Fail(FString::Printf(TEXT("Droid %d has %d/21 frame-attached armour slots."), Slot + 1, AttachedArmourSlots)); return; }
+		if (!CampaignInventoryUI || !CampaignInventoryUI->Hotbar || CampaignInventoryUI->Hotbar->HotbarSlots.Num() != 8)
+		{ Fail(TEXT("The campaign drag-and-drop inventory was not fully constructed.")); return; }
+		if (!Mode->SwitchDroid(this, Slot) || GetPawn() != Droid || Inventory != Droid->Bag ||
+			CampaignInventoryUI->InventorySlots.Num() != int32(E_EquipmentSlot::ES_TotalCount) + Droid->Bag->Inventory.Num())
 		{ Fail(FString::Printf(TEXT("Cannot switch to droid %d and its bag."), Slot + 1)); return; }
-		UE_LOG(LogTemp, Display, TEXT("SquadSmoke SWITCH slot=%d visible_parts=6"), Slot + 1);
+		UE_LOG(LogTemp, Display, TEXT("SquadSmoke SWITCH slot=%d frame=BR_Frame01 armour_slots=21"), Slot + 1);
 		++SmokePhase;
 		return;
 	}
@@ -478,19 +585,6 @@ void AGeneratedCampaignController::Tick(float DeltaSeconds)
 	}
 }
 
-void AGeneratedCampaignController::BeginPlay()
-{
-	Super::BeginPlay();
-	if (!GetPawn()) { Inventory->InitInventory(64); }
-	SetInputMode(FInputModeGameOnly());
-}
-
-void AGeneratedCampaignController::SetupInputComponent()
-{
-	Super::SetupInputComponent();
-	InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &AGeneratedCampaignController::ToggleSessionPanel);
-}
-
 void AGeneratedCampaignController::ToggleSessionPanel()
 {
 	if (!IsLocalController()) { return; }
@@ -512,21 +606,36 @@ void AGeneratedCampaignController::CloseSessionPanel()
 
 void AGeneratedCampaignController::OnRep_Pawn()
 {
+	CloseChest();
 	CloseProgramEditor();
 	Super::OnRep_Pawn();
-	if (AGeneratedCampaignPlayer* Droid = Cast<AGeneratedCampaignPlayer>(GetPawn())) { Inventory = Droid->Bag; }
+	if (AGeneratedCampaignPlayer* Droid = Cast<AGeneratedCampaignPlayer>(GetPawn()))
+	{
+		Inventory = Droid->Bag; Droid->ShowInventory = false;
+		if (CampaignInventoryUI) { CampaignInventoryUI->Inventory->InventoryVisable = ESlateVisibility::Hidden; CampaignInventoryUI->Equipment->EquipmentVisibility = ESlateVisibility::Hidden; }
+	}
+	if (IsLocalController()) { SetInputMode(FInputModeGameOnly()); bShowMouseCursor = false; RefreshCampaignInventoryUI(); }
 }
 
 void AGeneratedCampaignController::OnPossess(APawn* InPawn)
 {
+	CloseChest();
 	CloseProgramEditor();
 	Super::OnPossess(InPawn);
-	if (AGeneratedCampaignPlayer* Droid = Cast<AGeneratedCampaignPlayer>(InPawn)) { Inventory = Droid->Bag; }
+	if (AGeneratedCampaignPlayer* Droid = Cast<AGeneratedCampaignPlayer>(InPawn))
+	{
+		Inventory = Droid->Bag; Droid->ShowInventory = false;
+		if (CampaignInventoryUI) { CampaignInventoryUI->Inventory->InventoryVisable = ESlateVisibility::Hidden; CampaignInventoryUI->Equipment->EquipmentVisibility = ESlateVisibility::Hidden; }
+	}
+	if (IsLocalController()) { SetInputMode(FInputModeGameOnly()); bShowMouseCursor = false; RefreshCampaignInventoryUI(); }
 }
 
 void AGeneratedCampaignController::OnUnPossess()
 {
+	CloseChest();
 	CloseProgramEditor();
+	if (CampaignInventoryUI) { CampaignInventoryUI->Inventory->InventoryVisable = ESlateVisibility::Hidden; CampaignInventoryUI->Equipment->EquipmentVisibility = ESlateVisibility::Hidden; }
+	if (IsLocalController()) { bShowMouseCursor = false; SetInputMode(FInputModeGameOnly()); }
 	Super::OnUnPossess();
 }
 
@@ -630,14 +739,16 @@ void AGeneratedCampaignHUD::DrawHUD()
 		{
 			DrawText(TEXT("Up/Down select | Enter equip/unequip | C use supplies | X drop | I close"), FColor::White, 20, 150);
 			const int32 Page = Pawn->SelectedItem / 10 * 10;
-			for (int32 Index = Page; Index < FMath::Min(Page + 10, 64 + Pawn->Items->Equipment.Num()); ++Index)
+			const int32 BagSize = PC->Inventory->Inventory.Num();
+			for (int32 Index = Page; Index < FMath::Min(Page + 10, BagSize + Pawn->Items->Equipment.Num()); ++Index)
 			{
-				const F_InventoryItem& Item = Index < 64 ? PC->Inventory->Inventory[Index] : Pawn->Items->Equipment[Index - 64];
-				const FString Slot = Index < 64 ? FString::Printf(TEXT("Bag %d"), Index + 1) : StaticEnum<E_EquipmentSlot>()->GetDisplayNameTextByValue(Index - 64).ToString();
+				const F_InventoryItem& Item = Index < BagSize ? PC->Inventory->Inventory[Index] : Pawn->Items->Equipment[Index - BagSize];
+				const FString Slot = Index < BagSize ? FString::Printf(TEXT("Bag %d"), Index + 1) : StaticEnum<E_EquipmentSlot>()->GetDisplayNameTextByValue(Index - BagSize).ToString();
 				DrawText(FString::Printf(TEXT("%s %s: %s"), Index == Pawn->SelectedItem ? TEXT(">") : TEXT(" "), *Slot, Item.ID.IsNone() ? TEXT("Empty") : *Item.Name.ToString()),
 					UItemisationLibrary::QualityColour(Item.Quality).ToFColor(true), 20, 180 + (Index - Page) * 22);
 			}
-			const F_InventoryItem& Selected = Pawn->SelectedItem < 64 ? PC->Inventory->Inventory[Pawn->SelectedItem] : Pawn->Items->Equipment[Pawn->SelectedItem - 64];
+			const int32 SelectedIndex = FMath::Clamp(Pawn->SelectedItem, 0, BagSize + Pawn->Items->Equipment.Num() - 1);
+			const F_InventoryItem& Selected = SelectedIndex < BagSize ? PC->Inventory->Inventory[SelectedIndex] : Pawn->Items->Equipment[SelectedIndex - BagSize];
 			DrawText(UItemisationLibrary::DescribeItem(Selected).ToString(), FColor::White, 20, 420);
 		}
 	}

@@ -61,7 +61,7 @@ public:
 	TArray<UContainerSlotWidget*> ContainerSlots;
 
 	bool bIsWindowLocked;
-	class AMainGamePlayerController* ControllerReference;
+	class APlayerController* ControllerReference;
 
 	UFUNCTION()
 	FText GetTitleText();

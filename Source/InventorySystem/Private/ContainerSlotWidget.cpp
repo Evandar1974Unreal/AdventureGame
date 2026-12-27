@@ -6,6 +6,7 @@
 #include "DraggedItemWidget.h"
 #include "DragItemOp.h"
 #include "MainGamePlayerController.h"
+#include "GeneratedCampaign.h"
 #include "Engine/Texture2D.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
@@ -28,6 +29,11 @@ ESlateVisibility UContainerSlotWidget::GetBorderVisibility()
 FString UContainerSlotWidget::GetAmmountText()
 {
 	return ItemInformation.Amount <= 1 || ItemInformation.Type == E_ItemType::IT_Curency ? FString() : FString::FromInt(ItemInformation.Amount);
+}
+
+FText UContainerSlotWidget::GetAmountDisplayText()
+{
+	return FText::FromString(GetAmmountText());
 }
 
 FLinearColor UContainerSlotWidget::GetBorderColor()
@@ -77,7 +83,7 @@ UItemToolTip* UContainerSlotWidget::GetToolTipWidget()
 {	
 	UItemToolTip* Widget = CreateWidget<UItemToolTip>(this, ToolTipWidgetStyle);
 	if (!Widget || ItemInformation.Icon == nullptr) return Widget;
-	if (ItemInformation.InstanceId.IsValid()) { Widget->ItemToolTipInfo = ItemInformation.ToolTip; return Widget; }
+	if (ItemInformation.InstanceId.IsValid() || Cast<AGeneratedCampaignController>(ControllerReference)) { Widget->ItemToolTipInfo = ItemInformation.ToolTip; return Widget; }
 	if (ControllerReference)
 	{
 		F_InventoryItem item;
@@ -92,23 +98,23 @@ UItemToolTip* UContainerSlotWidget::GetToolTipWidget()
 
 FSlateBrush UContainerSlotWidget::GetIconBrush()
 {
-	FSlateBrush* Brush = new FSlateBrush();
+	FSlateBrush Brush;
 	UTexture2D* texture = ItemInformation.Icon != nullptr ? ItemInformation.Icon : BackgroundIcon;
-	Brush->SetResourceObject(texture);
-	Brush->ImageSize = FVector2D(64, 64);
-	Brush->DrawAs = ESlateBrushDrawType::Image;
-	return *Brush;
+	Brush.SetResourceObject(texture);
+	Brush.ImageSize = FVector2D(64, 64);
+	Brush.DrawAs = ESlateBrushDrawType::Image;
+	return Brush;
 }
 
 void UContainerSlotWidget::NativeConstruct()
 {
-	ControllerReference = Cast<AMainGamePlayerController>(GetWorld()->GetFirstPlayerController());
+	ControllerReference = GetOwningPlayer();
 	Icon->BrushDelegate.BindUFunction(this, FName("GetIconBrush"));
 	Icon->SynchronizeProperties();
 	ItemBorder->BrushColorDelegate.BindUFunction(this, FName("GetBorderColor"));
 	ItemBorder->VisibilityDelegate.BindUFunction(this, FName("GetBorderVisibility"));
 	ItemBorder->SynchronizeProperties();
-	ItemCount->TextDelegate.BindUFunction(this, FName("GetAmountText"));
+	ItemCount->TextDelegate.BindUFunction(this, FName("GetAmountDisplayText"));
 	ItemCount->SynchronizeProperties();
 	NameBox->VisibilityDelegate.BindUFunction(this, FName("GetNameVisibility"));
 	NameBox->SynchronizeProperties();
@@ -161,6 +167,8 @@ void UContainerSlotWidget::NativeOnDragDetected(const FGeometry& InGeometry, con
 	Operation->DraggedItemInformation = ItemInformation;
 	Operation->Index = Index;
 	Operation->bIsDraggedFromContainer = true;
+	if (AGeneratedCampaignController* Campaign = Cast<AGeneratedCampaignController>(ControllerReference))
+	{ Campaign->BindChestDrag(Operation); }
 	OutOperation = Operation;
 }
 
@@ -179,10 +187,12 @@ bool UContainerSlotWidget::NativeOnDrop(const FGeometry& InGeometry, const FDrag
 		UE_LOG(LogTemp, Warning, TEXT("Operation is null"));
 		return false; 
 	}
+	if (AGeneratedCampaignController* Campaign = Cast<AGeneratedCampaignController>(ControllerReference))
+	{ if (!Campaign->IsChestDragCurrent(Operation) || !Campaign->ValidateDrag(Operation)) { return false; } }
 	int32 localDragedSlotIndex = Operation->Index;
 	if (Operation->bIsDraggedFromInventory)
 	{
-		if (localDragedSlotIndex < (uint8)E_EquipmentSlot::ES_TotalCount)
+		if (localDragedSlotIndex < (uint8)E_EquipmentSlot::ES_TotalCount || (Cast<AGeneratedCampaignController>(ControllerReference) && (localDragedSlotIndex == 1000 || localDragedSlotIndex == 1001)))
 		{
 			IMainHUDInterface::Execute_UIUnEquipToContainer(ControllerReference, localDragedSlotIndex, Index);
 			return true;

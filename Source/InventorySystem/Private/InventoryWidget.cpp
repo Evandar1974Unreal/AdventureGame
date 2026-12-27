@@ -51,8 +51,8 @@ ESlateVisibility UInventoryWidget::GetInventoryVisibility()
 void UInventoryWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	ControllerReference = Cast<AMainGamePlayerController>(GetOwningPlayer());
-	CloseButton->OnClicked.AddDynamic(this, &UInventoryWidget::OnClickedCloseButton);
+	ControllerReference = GetOwningPlayer();
+	CloseButton->OnClicked.AddUniqueDynamic(this, &UInventoryWidget::OnClickedCloseButton);
 	GoldText->TextDelegate.BindUFunction(this, "GetCurrencyText");
 	GoldText->SynchronizeProperties();
 	CanvasPanel->VisibilityDelegate.BindUFunction(this, "GetInventoryVisibility");

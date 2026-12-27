@@ -39,7 +39,7 @@ class INVENTORYSYSTEM_API UHotbarWidget : public UUserWidget
 		class UHotbarSlotWidget* HotbarSlot_7;
 
 		bool bIsHotbarlocked;
-		class AMainGamePlayerController* ControllerReference;
+		class APlayerController* ControllerReference;
 		TArray<class UHotbarSlotWidget*> HotbarSlots;
 
 		UHotbarWidget(const FObjectInitializer& ObjectInitializer);

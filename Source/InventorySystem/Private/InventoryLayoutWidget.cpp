@@ -7,6 +7,7 @@
 #include "EquipmentWidget.h"
 #include "DragWidgetOp.h"
 #include "DragItemOp.h"
+#include "GeneratedCampaign.h"
 
 UInventoryLayoutWidget::UInventoryLayoutWidget(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
 {
@@ -72,6 +73,7 @@ bool UInventoryLayoutWidget::NativeOnDrop(const FGeometry& InGeometry, const FDr
 	}
 	if (UDragItemOp* DragItem = Cast<UDragItemOp>(InOperation))
 	{
+		if (AGeneratedCampaignController* Campaign = Cast<AGeneratedCampaignController>(GetOwningPlayer()); Campaign && !Campaign->ValidateDrag(DragItem)) { return false; }
 		int32 LocalDraggedSlot = DragItem->Index;
 		if (DragItem->bIsDraggedFromInventory)
 		{

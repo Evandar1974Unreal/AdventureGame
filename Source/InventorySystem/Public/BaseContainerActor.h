@@ -15,9 +15,9 @@ UCLASS()
 class INVENTORYSYSTEM_API ABaseContainerActor : public ABaseUsableActor, public IMainInventoryInterface
 {
 	GENERATED_BODY()
-	
-	ABaseContainerActor();
+
 	public:
+		ABaseContainerActor();
 
 
 		bool BeginOutlineFocus_Implementation() override;

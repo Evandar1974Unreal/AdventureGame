@@ -1,4 +1,7 @@
 #include "GeneratedCampaign.h"
+#include "GeneratedChargingPoint.h"
+#include "GeneratedChest.h"
+#include "DroidPower.h"
 #include "DroidGuestProfile.h"
 #include "GeneratedLevel.h"
 #include "LevelBuilder.h"
@@ -12,6 +15,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
+#include "Engine/OverlapResult.h"
 #include "JsonObjectConverter.h"
 #include "UObject/TextProperty.h"
 #include "UObject/ConstructorHelpers.h"
@@ -56,6 +60,9 @@ namespace
 			});
 		TSharedRef<FJsonObject> Object = MakeShared<FJsonObject>();
 		bool Success = FJsonObjectConverter::UStructToJsonObject(Save.GetClass(), &Save, Object, 0, 0, &ExportState);
+		if (Success && Save.Schema < 8) { Object->RemoveField(TEXT("chests")); }
+		if (Success && Save.Schema < 7) { Object->RemoveField(TEXT("gold")); Object->RemoveField(TEXT("shopStock")); }
+		if (Success && Save.Schema < 6) { FDroidPower::StripLegacyFields(MakeShared<FJsonValueObject>(Object)); }
 		if (Success && Save.Schema < 5)
 		{
 			Object->RemoveField(TEXT("campaignId")); Object->RemoveField(TEXT("guestCancellations"));
@@ -162,16 +169,20 @@ bool UGeneratedCampaignSave::Seal(FString& Error)
 bool UGeneratedCampaignSave::Validate(FString& Error)
 {
 	int32 Seed = 0;
-	if ((Schema != 1 && Schema != 2 && Schema != 3 && Schema != 4 && Schema != 5) || (Schema == 5 && !CampaignId.IsValid()) || Sequence < 1 || Flags < 0 || Flags > 127 || !Recipe.GetSeed(Seed, Error) ||
+	if ((Schema < 1 || Schema > 8) || Gold < 0 || (Schema < 7 && Gold != 0) || (Schema >= 5 && !CampaignId.IsValid()) || Sequence < 1 || Flags < 0 || Flags > 127 || !Recipe.GetSeed(Seed, Error) ||
 		LayoutHash.Len() != 40 || !PlayerTransform.IsValid() || ViewRotation.ContainsNaN() ||
-		!FMath::IsFinite(Health) || Health <= 0 || Health > 100 || Inventory.Num() != 64)
+		!FMath::IsFinite(Health) || Health <= 0 || Health > 100 || Inventory.Num() != (Schema == 1 ? 64 : UItemisationLibrary::BagCapacity(Equipment)))
 	{
 		Error = TEXT("Unsupported or invalid campaign save schema/state.");
 		return false;
 	}
 	UItemCatalog* Catalog = UItemCatalog::CreateDefault(this);
-	if (Schema >= 2 && (ItemCatalogHash != Catalog->Fingerprint() || Equipment.Num() != int32(E_EquipmentSlot::ES_TotalCount) ||
-		!FMath::IsFinite(Energy) || Energy < 0 || Energy > UItemisationLibrary::EvaluateEquipment(Equipment).Capacity ||
+	if (Schema < 6 && !PowerEquipment.IsEmpty()) { Error = TEXT("Power equipment requires save schema 6."); return false; }
+	if (Schema >= 6 && (PowerEquipment.Num() != 2 || PowerEquipment[0].Instance.StoredEnergy != Energy))
+	{ Error = TEXT("Invalid top-level physical power projection."); return false; }
+	const float SavedCapacity = Schema >= 6 && PowerEquipment.Num() == 2 ? UItemisationLibrary::PowerCapacity(PowerEquipment[0]) : UItemisationLibrary::EvaluateEquipment(Equipment).Capacity;
+	if (Schema >= 2 && (!Catalog->AcceptsFingerprint(ItemCatalogHash) || Equipment.Num() != int32(E_EquipmentSlot::ES_TotalCount) ||
+		!FMath::IsFinite(Energy) || Energy < 0 || Energy > SavedCapacity ||
 		!FMath::IsFinite(AttackWait) || AttackWait < 0 || AttackWait > 5 || !FMath::IsFinite(ReloadWait) || ReloadWait < 0 || ReloadWait > 1.5f))
 	{ Error = TEXT("Incompatible item catalog, equipment layout or resources."); return false; }
 	TSet<FGuid> ItemIds;
@@ -215,13 +226,25 @@ bool UGeneratedCampaignSave::Validate(FString& Error)
 			const FGeneratedDroidSave& Droid = Squad[Index];
 			if (Droid.Slot != Index || !Droid.DroidId.IsValid() || DroidIds.Contains(Droid.DroidId) || !Droid.Transform.IsValid() ||
 				!FMath::IsFinite(Droid.Health) || Droid.Health < 0 || Droid.Health > 100 ||
-				(Index == ControlledSlot && Droid.Health <= 0) || Droid.Inventory.Num() != 64 ||
+				(Index == ControlledSlot && Droid.Health <= 0) || Droid.Inventory.Num() != UItemisationLibrary::BagCapacity(Droid.Equipment) ||
 				Droid.Equipment.Num() != int32(E_EquipmentSlot::ES_TotalCount) || !FMath::IsFinite(Droid.Energy) ||
-				Droid.Energy < 0 || Droid.Energy > UItemisationLibrary::EvaluateEquipment(Droid.Equipment).Capacity ||
+				Droid.Energy < 0 || Droid.Energy > (Schema >= 6 && Droid.PowerEquipment.Num() == 2 ? UItemisationLibrary::PowerCapacity(Droid.PowerEquipment[0]) : UItemisationLibrary::EvaluateEquipment(Droid.Equipment).Capacity) ||
 				!FMath::IsFinite(Droid.AttackWait) || Droid.AttackWait < 0 || Droid.AttackWait > 5 ||
 				!FMath::IsFinite(Droid.ReloadWait) || Droid.ReloadWait < 0 || Droid.ReloadWait > 1.5f)
 			{ Error = TEXT("Invalid droid identity, state, inventory or resources."); return false; }
 			DroidIds.Add(Droid.DroidId);
+			if (Schema >= 6)
+			{
+				if (Droid.PowerEquipment.Num() != 2 || Droid.Energy != Droid.PowerEquipment[0].Instance.StoredEnergy)
+				{ Error = TEXT("Physical battery state does not match saved droid energy."); return false; }
+				for (int32 PowerSlot = 0; PowerSlot < 2; ++PowerSlot)
+				{
+					const F_InventoryItem& Item = Droid.PowerEquipment[PowerSlot];
+					if (!CheckItem(Item) || (!Item.ID.IsNone() && UItemisationLibrary::PowerKind(Item) != PowerSlot))
+					{ if (Error.IsEmpty()) { Error = TEXT("Invalid physical power equipment slot."); } return false; }
+				}
+			}
+			else if (!Droid.PowerEquipment.IsEmpty()) { Error = TEXT("Power equipment requires schema 6."); return false; }
 			for (int32 Slot = 0; Slot < Droid.Equipment.Num(); ++Slot)
 			{
 				const F_InventoryItem& Item = Droid.Equipment[Slot];
@@ -249,24 +272,48 @@ bool UGeneratedCampaignSave::Validate(FString& Error)
 			if (Entity.Item.ID.IsNone()) { Error = TEXT("Saved pickup has no definition."); return false; }
 			if (!Entity.Used && !CheckItem(Entity.Item)) { return false; }
 		}
+		if (Schema >= 7 && Entity.Type == 2 && Entity.Health > 0)
+		{
+			if (!Entity.Item.Instance.Version || !CheckItem(Entity.Item)) { if (Error.IsEmpty()) { Error = TEXT("Live enemy reward is invalid."); } return false; }
+		}
 	}
 	if (Schema < 3) for (const F_InventoryItem& Item : Inventory)
 	{
 		if (Schema == 1 && Item.Instance.Version) { Error = TEXT("Legacy checkpoint contains unsupported item instances."); return false; }
 		if (!CheckItem(Item)) { return false; }
 	}
+	if ((Schema < 7 && !ShopStock.IsEmpty()) || ShopStock.Num() > 128) { Error = TEXT("Invalid shop stock schema or capacity."); return false; }
+	for (const FGeneratedShopEntry& Entry : ShopStock)
+	{
+		if (!Entry.Item.Instance.Version || Entry.Item.ID.IsNone() || Entry.Price != (Entry.Buyback ? FGeneratedEconomy::BuyPrice(Entry.Item) / 2 : FGeneratedEconomy::BuyPrice(Entry.Item)) || !CheckItem(Entry.Item))
+		{ if (Error.IsEmpty()) { Error = TEXT("Invalid shop item or price."); } return false; }
+	}
+	if ((Schema < 8 && !Chests.IsEmpty()) || Chests.Num() > 64)
+	{ Error = TEXT("Invalid chest schema or chest count."); return false; }
+	TSet<int32> ChestIds;
+	for (const FGeneratedChestSave& Chest : Chests)
+	{
+		if (Chest.Id < 0 || Chest.Id >= 10000 || ChestIds.Contains(Chest.Id) || Chest.Items.Num() != 16)
+		{ Error = TEXT("Invalid chest identity or capacity."); return false; }
+		ChestIds.Add(Chest.Id);
+		for (const F_InventoryItem& Item : Chest.Items) { if (!CheckItem(Item)) { return false; } }
+	}
 	if (Schema >= 4)
 	{
 		TArray<F_InventoryItem> WorldItems;
 		for (const FGeneratedEntitySave& Entity : Entities)
-		{ if (!Entity.Used && (Entity.Type == 1 || Entity.Type == 4)) { WorldItems.Add(Entity.Item); } }
+		{
+			if ((!Entity.Used && (Entity.Type == 1 || Entity.Type == 4)) || (Schema >= 7 && Entity.Type == 2 && Entity.Health > 0)) { WorldItems.Add(Entity.Item); }
+		}
+		for (const FGeneratedShopEntry& Entry : ShopStock) { WorldItems.Add(Entry.Item); }
+		for (const FGeneratedChestSave& Chest : Chests) { WorldItems.Append(Chest.Items); }
 		if (!FDroidGuestTransferRules::ValidateLedger(Squad, GuestTransfers, GuestReceipts, WorldItems, *Catalog, Error)) { return false; }
 	}
 	else if (!GuestTransfers.IsEmpty() || !GuestReceipts.IsEmpty())
 	{ Error = TEXT("Unsupported guest journal on legacy checkpoint."); return false; }
 	if (Schema < 5 && (CampaignId.IsValid() || !GuestCancellations.IsEmpty()))
 	{ Error = TEXT("Unsupported campaign identity on legacy checkpoint."); return false; }
-	if (Schema == 5)
+	if (Schema >= 5)
 	{
 		if (GuestCancellations.Num() > 256) { Error = TEXT("Guest cancellation journal is full."); return false; }
 		TSet<FGuid> Cancelled;
@@ -440,6 +487,13 @@ void AGeneratedCampaignGameMode::InitGame(const FString& MapName, const FString&
 	AllowListenTest = UGameplayStatics::HasOption(Options, TEXT("SquadListenTest")) && Slot.StartsWith(TEXT("SquadNetTest_")) && Slot.Len() > 13;
 	if (UGameplayStatics::HasOption(Options, TEXT("SquadListenTest")) && !AllowListenTest)
 	{ ErrorMessage = TEXT("SquadListenTest requires an explicit isolated SquadNetTest_ campaign slot."); return; }
+	FString EconomyPhase;
+	if (FParse::Value(FCommandLine::Get(), TEXT("EconomySmoke="), EconomyPhase))
+	{
+		const bool Exists = UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".A"), 0) || UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".B"), 0);
+		if (!Slot.StartsWith(TEXT("EconomyAcceptance_")) || Slot.Len() <= 18 || (EconomyPhase != TEXT("write") && EconomyPhase != TEXT("restore")) || (EconomyPhase == TEXT("write") ? Exists : !Exists))
+		{ ErrorMessage = TEXT("EconomySmoke requires an explicit unique EconomyAcceptance_ slot: write must be new, restore must exist."); UE_LOG(LogTemp, Error, TEXT("EconomySmoke FAIL: %s"), *ErrorMessage); FPlatformMisc::RequestExit(false); return; }
+	}
 #endif
 	bool ValidSlot = !SaveSlot.IsEmpty() && SaveSlot.Len() <= 80;
 	for (TCHAR C : SaveSlot) { ValidSlot &= FChar::IsAlnum(C) || C == TEXT('_'); }
@@ -517,6 +571,14 @@ void AGeneratedCampaignGameMode::Tick(float DeltaSeconds)
 	if (!Pawn) { Report(TEXT("Cannot create campaign pawn.")); return; }
 	if (GetWorld()->GetAuthGameMode() == this && !EnsureSquad(Pawn, *Builder->CurrentLevel)) { Report(LastError); return; }
 	if (AGeneratedCampaignWorldState* State = GetWorld()->GetGameState<AGeneratedCampaignWorldState>()) { State->Roster = Squad; State->ForceNetUpdate(); }
+	if (!PendingRestore)
+	{
+		for (AGeneratedCampaignPlayer* Droid : Squad)
+		{
+			if (!Droid->Items->PhysicalPower && !Droid->Items->InitializePower((int64(Droid->DroidId.A) << 16) ^ Droid->DroidId.D, Droid->Items->Energy, true))
+			{ Report(Droid->Items->LastError); return; }
+		}
+	}
 	if (PendingRestore && PendingRestore->Schema >= 3)
 	{
 		for (int32 Slot = 0; Slot < 4; ++Slot)
@@ -529,6 +591,8 @@ void AGeneratedCampaignGameMode::Tick(float DeltaSeconds)
 			Droid->SetActorTransform(State.Transform, false, nullptr, ETeleportType::TeleportPhysics);
 			Droid->Health = State.Health; Droid->Bag->Inventory = State.Inventory;
 			Droid->Items->Equipment = State.Equipment; Droid->Items->Energy = State.Energy;
+			if (PendingRestore->Schema >= 6) { Droid->Items->PowerEquipment = State.PowerEquipment; Droid->Items->PhysicalPower = true; }
+			else if (!Droid->Items->InitializePower((int64(State.DroidId.A) << 16) ^ State.DroidId.D, State.Energy, false)) { Report(Droid->Items->LastError); return; }
 			Droid->Items->AttackWait = State.AttackWait; Droid->Items->ReloadWait = State.ReloadWait;
 			const AGeneratedCampaignController* DroidController = Cast<AGeneratedCampaignController>(Droid->GetController());
 			if (State.Health <= 0 || (DroidController && !DroidController->IsLocalController() && !DroidController->IsWorldReady()))
@@ -571,6 +635,9 @@ void AGeneratedCampaignGameMode::Tick(float DeltaSeconds)
 		if (Pawn->Items->Equipment.IsValidIndex(ProcessorSlot) && Pawn->Items->Equipment[ProcessorSlot].ID.IsNone())
 		{ Pawn->Items->Equipment[ProcessorSlot] = StarterChip; }
 		Pawn->Items->Energy = PendingRestore->Energy;
+		if (Squad.Num() == 4 && !Pawn->Items->InitializePower((int64(Pawn->DroidId.A) << 16) ^ Pawn->DroidId.D, PendingRestore->Energy, false)) { Report(Pawn->Items->LastError); return; }
+		for (AGeneratedCampaignPlayer* Droid : Squad)
+		{ if (Droid != Pawn && !Droid->Items->PhysicalPower && !Droid->Items->InitializePower((int64(Droid->DroidId.A) << 16) ^ Droid->DroidId.D, Droid->Items->Energy, false)) { Report(Droid->Items->LastError); return; } }
 		Pawn->Items->AttackWait = PendingRestore->AttackWait;
 		Pawn->Items->ReloadWait = PendingRestore->ReloadWait;
 		Pawn->EnableInput(PC);
@@ -590,10 +657,16 @@ void AGeneratedCampaignGameMode::Tick(float DeltaSeconds)
 		if (!EnsureCampaignIdentity(Error)) { Report(Error); return; }
 	}
 	if (StartSquadSmoke) { StartSquadSmoke = false; PC->SquadSmoke(); }
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	FString EconomyPhase;
+	if (FParse::Value(FCommandLine::Get(), TEXT("EconomySmoke="), EconomyPhase)) { PC->EconomySmoke(EconomyPhase); }
+#endif
 }
 
 bool AGeneratedCampaignGameMode::Populate(AGeneratedLevel* Level)
 {
+	const bool EconomyEnabled = GetNetMode() == NM_Standalone && GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>() == this;
+	if (EconomyEnabled && !ItemCatalog) { ItemCatalog = UItemCatalog::CreateDefault(this); }
 	FActorSpawnParameters Parameters;
 	Parameters.Owner = Level;
 	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -615,7 +688,38 @@ bool AGeneratedCampaignGameMode::Populate(AGeneratedLevel* Level)
 			AGeneratedLevelEnemy* Enemy = GetWorld()->SpawnActor<AGeneratedLevelEnemy>(Level->PlacementLocation(P), FRotator::ZeroRotator, Parameters);
 			if (!Enemy) { LastError = TEXT("Cannot spawn encounter."); return false; }
 			Enemy->StableId = P.Id; Enemy->Health = 30 + P.Variant * 10; Enemy->Home = Enemy->GetActorLocation();
-			Level->GameplayActors.Add(Enemy);
+			Enemy->OwningLevel = Level; Level->GameplayActors.Add(Enemy);
+			if (EconomyEnabled)
+			{
+				const FString RewardKey = Level->Layout.Recipe.Canonical() + FString::Printf(TEXT("|enemy-gold-v1|%d"), P.Id);
+				FLevelRandom Random(FParse::HexNumber(*FLevelArchitect::Digest(RewardKey).Left(8)));
+				const int32 Kind = P.Id % 4;
+				Enemy->GoldReward = 10 + 15 * Kind + int32(Random.Below(21));
+				if (!FGeneratedEconomy::Roll(Level->Layout.Recipe, ItemCatalog, TEXT("enemy"), P.Id, Enemy->DeathItem, LastError)) { return false; }
+				if (!Level->Layout.Rooms.IsValidIndex(P.Room)) { LastError = TEXT("Enemy placement has no room."); return false; }
+				const float Radii[] = {24, 34, 55, 70};
+				const float Heights[] = {64, 88, 110, 130};
+				const float Healths[] = {25, 45, 75, 100};
+				auto HasClearance = [&](int32 TestKind)
+				{
+					FVector Local = Level->GetActorTransform().InverseTransformPosition(Enemy->GetActorLocation());
+					Local.Z = Level->Layout.Rooms[P.Room].Center.Z + Heights[TestKind] + 1;
+					const FVector Center = Level->GetActorTransform().TransformPosition(Local);
+					FCollisionQueryParams Query(SCENE_QUERY_STAT(EnemyClearance), false, Enemy);
+					TArray<FOverlapResult> Overlaps;
+					GetWorld()->OverlapMultiByObjectType(Overlaps, Center, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeCapsule(Radii[TestKind] - 1, Heights[TestKind] - 1), Query);
+					return !Overlaps.ContainsByPredicate([Level](const FOverlapResult& Hit) { return Hit.GetActor() == Level; });
+				};
+				if (!HasClearance(Kind)) { LastError = FString::Printf(TEXT("Enemy placement %d archetype %d has no measured structural capsule clearance."), P.Id, Kind); return false; }
+				FVector Local = Level->GetActorTransform().InverseTransformPosition(Enemy->GetActorLocation());
+				Local.Z = Level->Layout.Rooms[P.Room].Center.Z + Heights[Kind] + 1;
+				Enemy->SetActorLocation(Level->GetActorTransform().TransformPosition(Local), false, nullptr, ETeleportType::TeleportPhysics);
+				Enemy->GetCapsuleComponent()->SetCapsuleSize(Radii[Kind], Heights[Kind]); Enemy->Home = Enemy->GetActorLocation();
+				Enemy->Archetype = Kind; Enemy->Health = Healths[Kind];
+				Enemy->GetCharacterMovement()->MaxWalkSpeed = Kind == 0 ? 260 : 180;
+				if (Kind >= 2) { Enemy->GetCharacterMovement()->DisableMovement(); }
+				if (UStaticMeshComponent* Body = Enemy->FindComponentByClass<UStaticMeshComponent>()) { Body->SetRelativeScale3D(FVector(Radii[Kind] / 50.f, Radii[Kind] / 50.f, Heights[Kind] / 50.f)); }
+			}
 		}
 		else if (P.Kind == ELevelFeature::Loot)
 		{
@@ -680,6 +784,76 @@ bool AGeneratedCampaignGameMode::Populate(AGeneratedLevel* Level)
 			Platform->TravelControl = true;
 		}
 	}
+	if (GetNetMode() == NM_Standalone)
+	{
+		for (const FLevelRoom& Room : Level->Layout.Rooms)
+		{
+			const EChargingPointKind Kind = Room.Id % 2 == 0 ? EChargingPointKind::Console : EChargingPointKind::WallSocket;
+			FTransform Transform;
+			if (!AGeneratedChargingPoint::Placement(Level->Layout, Room, Kind, Transform))
+			{ LastError = FString::Printf(TEXT("No safe charging wall segment in room %d."), Room.Id); return false; }
+			Transform.SetLocation(Level->GetActorTransform().TransformPosition(Transform.GetLocation()));
+			AGeneratedChargingPoint* Point = GetWorld()->SpawnActor<AGeneratedChargingPoint>(AGeneratedChargingPoint::StaticClass(), Transform, Parameters);
+			if (!Point) { LastError = TEXT("Cannot spawn charging point."); return false; }
+			Point->Configure(Kind, Level, Room.Id, Room.RequiredFlags);
+			Level->GameplayActors.Add(Point);
+		}
+		if (EconomyEnabled)
+		{
+			FTransform ShopTransform;
+			if (!AGeneratedShopTerminal::Placement(Level->Layout, ShopTransform)) { LastError = TEXT("No safe shop wall segment."); return false; }
+			ShopTransform.SetLocation(Level->GetActorTransform().TransformPosition(ShopTransform.GetLocation()));
+			AGeneratedShopTerminal* Shop = GetWorld()->SpawnActor<AGeneratedShopTerminal>(AGeneratedShopTerminal::StaticClass(), ShopTransform, Parameters);
+			if (!Shop) { LastError = TEXT("Cannot spawn shop terminal."); return false; }
+			Shop->Level = Level; Level->GameplayActors.Add(Shop);
+			if (!Shop->InitializeStock(ItemCatalog, Level->Layout.Recipe, LastError)) { return false; }
+
+			for (const FLevelRoom& Room : Level->Layout.Rooms)
+			{
+				bool Placed = false;
+				for (const FIntPoint Face : {FIntPoint(1, 0), FIntPoint(0, 1), FIntPoint(-1, 0), FIntPoint(0, -1)})
+				{
+					const FVector Out(Face.X, Face.Y, 0), Side(-Face.Y, Face.X, 0);
+					const double Radius = Face.X ? Room.HalfSize.X : Room.HalfSize.Y;
+					const double Width = Face.X ? Room.HalfSize.Y : Room.HalfSize.X;
+					if (Radius < 200 || Width < 200) { continue; }
+					for (double Fraction : {-0.75, -0.5, 0.0, 0.5, 0.75})
+					{
+						const FVector Local = FVector(Room.Center) + Out * (Radius - 100) + Side * (Fraction * (Width - 100)) + FVector(0, 0, 40);
+						bool Blocked = false;
+						for (const FLevelLink& Link : Level->Layout.Links)
+						{
+							if (Link.A != Room.Id && Link.B != Room.Id) { continue; }
+							const FVector Port(Link.A == Room.Id ? Link.Start : Link.End);
+							if (FVector::DistSquared2D(Local, Port) < FMath::Square(250.0)) { Blocked = true; break; }
+						}
+						if (Blocked) { continue; }
+						for (const AActor* Existing : Level->GameplayActors)
+						{
+							if (!IsValid(Existing)) { continue; }
+							const FVector Other = Level->GetActorTransform().InverseTransformPosition(Existing->GetActorLocation());
+							if (FMath::Abs(Local.Z - Other.Z) < 160 && FVector::DistSquared2D(Local, Other) < FMath::Square(180.0)) { Blocked = true; break; }
+						}
+						if (Blocked) { continue; }
+						FTransform Transform((-Out).Rotation(), Local);
+						Transform = Transform * Level->GetActorTransform();
+						AGeneratedChest* Chest = GetWorld()->SpawnActor<AGeneratedChest>(AGeneratedChest::StaticClass(), Transform, Parameters);
+						if (!Chest || !Chest->ContainerInventoryComponent) { LastError = TEXT("Cannot spawn chest inventory."); return false; }
+						Chest->Level = Level; Chest->StableId = Room.Id;
+						if (!Chest->ContainerInventoryComponent->InitInventory(16)) { LastError = TEXT("Cannot initialize chest inventory."); return false; }
+						for (int32 Slot = 0; Slot < 2; ++Slot)
+						{
+							F_InventoryItem Item;
+							if (!FGeneratedEconomy::Roll(Level->Layout.Recipe, ItemCatalog, TEXT("chest-v1"), Room.Id * 2 + Slot, Item, LastError) || !Chest->ContainerInventoryComponent->SetInventoryItem(Slot, Item))
+							{ if (LastError.IsEmpty()) { LastError = TEXT("Cannot populate chest loot."); } return false; }
+						}
+						Level->GameplayActors.Add(Chest); Placed = true; break;
+					}
+					if (Placed) { break; }
+				}
+			}
+		}
+	}
 	return true;
 }
 
@@ -701,6 +875,8 @@ UGeneratedCampaignSave* AGeneratedCampaignGameMode::Snapshot(AGeneratedLevel* Le
 	Save->Schema = 2;
 	Save->Recipe = Level->Layout.Recipe; Save->LayoutHash = Level->Layout.Hash; Save->Flags = Level->ProgressFlags;
 	Save->Inventory = PC->Inventory->Inventory; Save->Health = Pawn->Health;
+	Pawn->Items->SyncPower();
+	Save->PowerEquipment = Pawn->Items->PowerEquipment;
 	Save->Equipment = Pawn->Items->Equipment; Save->Energy = Pawn->Items->Energy;
 	Save->AttackWait = Pawn->Items->AttackWait; Save->ReloadWait = Pawn->Items->ReloadWait;
 	Save->ItemCatalogHash = ItemCatalog ? ItemCatalog->Fingerprint() : UItemCatalog::CreateDefault(this)->Fingerprint();
@@ -708,7 +884,11 @@ UGeneratedCampaignSave* AGeneratedCampaignGameMode::Snapshot(AGeneratedLevel* Le
 	Save->ViewRotation = AtEntrance ? FRotator::ZeroRotator : PC->GetControlRotation();
 	if (Squad.Num() == 4)
 	{
-		Save->Schema = CampaignId.IsValid() ? 5 : (GuestTransfers.IsEmpty() && GuestReceipts.IsEmpty() ? 3 : 4);
+		const bool EconomyEnabled = GetNetMode() == NM_Standalone && GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>() == this;
+		Save->Schema = Pawn->Items->PhysicalPower ? (EconomyEnabled ? 8 : 6) : CampaignId.IsValid() ? 5 : (GuestTransfers.IsEmpty() && GuestReceipts.IsEmpty() ? 3 : 4);
+		if (Save->Schema >= 6 && !CampaignId.IsValid()) { CampaignId = FGuid::NewGuid(); }
+		if (Save->Schema < 7 && Gold != 0) { LastError = TEXT("Wallet requires a standalone physical-power checkpoint."); return nullptr; }
+		Save->Gold = Gold;
 		Save->GuestTransfers = GuestTransfers; Save->GuestReceipts = GuestReceipts;
 		Save->CampaignId = CampaignId; Save->GuestCancellations = GuestCancellations;
 		Save->ControlledSlot = Squad.IndexOfByKey(Pawn);
@@ -719,6 +899,7 @@ UGeneratedCampaignSave* AGeneratedCampaignGameMode::Snapshot(AGeneratedLevel* Le
 			if (!IsValid(Droid)) { LastError = TEXT("A squad droid is missing."); return nullptr; }
 			FGeneratedDroidSave State;
 			State.DroidId = Droid->DroidId; State.Slot = Slot; State.Health = Droid->Health;
+			Droid->Items->SyncPower(); State.PowerEquipment = Droid->Items->PowerEquipment;
 			State.Inventory = Droid->Bag->Inventory; State.Equipment = Droid->Items->Equipment;
 			State.Energy = Droid->Items->Energy; State.AttackWait = Droid->Items->AttackWait; State.ReloadWait = Droid->Items->ReloadWait;
 			State.Hold = Droid->HoldPosition; State.Rally = Droid->Rallying;
@@ -766,6 +947,14 @@ UGeneratedCampaignSave* AGeneratedCampaignGameMode::Snapshot(AGeneratedLevel* Le
 		else if (AGeneratedLevelEnemy* Enemy = Cast<AGeneratedLevelEnemy>(Actor))
 		{
 			Entity.Type = 2; Entity.Id = Enemy->StableId; Entity.Health = Enemy->Health;
+			if (Save->Schema >= 7 && Enemy->Health > 0) { Entity.Item = Enemy->DeathItem; }
+		}
+		else if (AGeneratedShopTerminal* Shop = Cast<AGeneratedShopTerminal>(Actor)) { Save->ShopStock = Shop->Stock; continue; }
+		else if (AGeneratedChest* Chest = Cast<AGeneratedChest>(Actor))
+		{
+			if (Save->Schema < 8 || !Chest->ContainerInventoryComponent) { LastError = TEXT("Chest cannot be saved in this campaign schema."); return nullptr; }
+			FGeneratedChestSave State; State.Id = Chest->StableId; State.Items = Chest->ContainerInventoryComponent->Inventory;
+			Save->Chests.Add(MoveTemp(State)); continue;
 		}
 		else { continue; }
 		Save->Entities.Add(Entity);
@@ -817,6 +1006,23 @@ bool AGeneratedCampaignGameMode::EnsureCampaignIdentity(FString& Error)
 	{ CampaignId.Invalidate(); Error = LastError; return false; }
 	if (AGeneratedCampaignWorldState* State = GetWorld()->GetGameState<AGeneratedCampaignWorldState>())
 	{ State->WorldDescriptor.CampaignId = CampaignId; State->ForceNetUpdate(); }
+	return true;
+}
+
+bool AGeneratedCampaignGameMode::CreditGold(int32 Amount, FString& Error)
+{
+	if (GetNetMode() != NM_Standalone || Amount <= 0 || Gold < 0 || Amount > MAX_int32 - Gold)
+	{
+		Error = TEXT("Gold credit is invalid, exceeds wallet capacity, or is not standalone.");
+		if (AGeneratedCampaignController* PC = PlayerController()) { PC->Message(Error, true); }
+		return false;
+	}
+	Gold += Amount;
+	if (AGeneratedCampaignController* PC = PlayerController())
+	{
+		PC->Message(FString::Printf(TEXT("Recovered %d gold; shared balance %d."), Amount, Gold));
+		PC->RefreshCampaignInventoryUI();
+	}
 	return true;
 }
 
@@ -911,6 +1117,7 @@ void AGeneratedCampaignGameMode::ApplyGuestSlot(int32 Slot, const FGeneratedDroi
 	Droid->HoldPosition = State.Hold; Droid->Rallying = State.Rally;
 	Droid->Bag->Inventory = State.Inventory; Droid->Items->Equipment = State.Equipment;
 	Droid->Items->Energy = State.Energy; Droid->Items->AttackWait = State.AttackWait; Droid->Items->ReloadWait = State.ReloadWait;
+	Droid->Items->PowerEquipment = State.PowerEquipment; Droid->Items->PhysicalPower = State.PowerEquipment.Num() == 2;
 	Droid->SetActorTransform(State.Transform, false, nullptr, ETeleportType::TeleportPhysics);
 	if (State.Health > 0) { Droid->GetCharacterMovement()->SetMovementMode(MOVE_Walking); }
 	else { Droid->GetCharacterMovement()->DisableMovement(); }
@@ -952,7 +1159,7 @@ bool AGeneratedCampaignGameMode::RecoverSquadExport(AGeneratedCampaignController
 		if (Profile->Version == 5 || GuestCancellations.Num() >= 256 || !Builder || !Builder->CurrentLevel)
 		{ Error = TEXT("Export retirement record is missing or the journal is full."); return false; }
 		UGeneratedCampaignSave* Candidate = Snapshot(Builder->CurrentLevel, false);
-		if (!Candidate || Candidate->Schema != 5) { Error = LastError.IsEmpty() ? TEXT("Source campaign is not ready to record retirement.") : LastError; return false; }
+		if (!Candidate || Candidate->Schema < 5) { Error = LastError.IsEmpty() ? TEXT("Source campaign is not ready to record retirement.") : LastError; return false; }
 		Cancellation.CampaignId = CampaignId; Cancellation.ProfileId = ProfileId;
 		Cancellation.TransferId = Profile->PendingTransfer; Cancellation.DroidId = Profile->Droid.DroidId;
 		Candidate->GuestCancellations.Add(Cancellation);
@@ -996,6 +1203,12 @@ bool AGeneratedCampaignGameMode::ExportSquadMember(AGeneratedCampaignController*
 	FGeneratedDroidSave Replacement; Replacement.DroidId = FGuid::NewGuid(); Replacement.Slot = Slot;
 	Replacement.Transform = Profile->Droid.Transform; Replacement.Inventory.SetNum(64);
 	Replacement.Equipment.SetNum(int32(E_EquipmentSlot::ES_TotalCount)); Replacement.Energy = 0;
+	if (Candidate->Schema >= 6)
+	{
+		UItemEquipmentComponent* Power = NewObject<UItemEquipmentComponent>(this);
+		if (!Power->InitializePower((int64(Replacement.DroidId.A) << 16) ^ Replacement.DroidId.D, 0, false)) { Error = Power->LastError; return false; }
+		Replacement.PowerEquipment = Power->PowerEquipment;
+	}
 	Candidate->Squad[Slot] = MoveTemp(Replacement); Candidate->GuestReceipts.Add(Receipt);
 	if (!WriteSave(Candidate))
 	{ Error = TEXT("Export checkpoint was not verified; staged profile remains locked: ") + ProfileId.ToString() + TEXT(". ") + LastError; return false; }
@@ -1020,9 +1233,18 @@ bool AGeneratedCampaignGameMode::ImportGuest(AGeneratedCampaignController* Host,
 	TArray<F_InventoryItem> WorldItems;
 	for (const FGeneratedEntitySave& Entity : Candidate->Entities)
 	{ if ((Entity.Type == 1 || Entity.Type == 4) && !Entity.Used) { WorldItems.Add(Entity.Item); } }
+	for (const FGeneratedChestSave& Chest : Candidate->Chests) { WorldItems.Append(Chest.Items); }
+	for (const FGeneratedShopEntry& Entry : Candidate->ShopStock) { WorldItems.Add(Entry.Item); }
 	TArray<FGeneratedDroidSave> Active; TArray<FDroidGuestTransfer> Transfers;
+	FGeneratedDroidSave Imported = Profile.Droid;
+	if (Candidate->Schema >= 6 && Imported.PowerEquipment.IsEmpty())
+	{
+		UItemEquipmentComponent* Power = NewObject<UItemEquipmentComponent>(this);
+		if (!Power->InitializePower((int64(Imported.DroidId.A) << 16) ^ Imported.DroidId.D, Imported.Energy, false)) { Error = Power->LastError; return false; }
+		Imported.PowerEquipment = Power->PowerEquipment;
+	}
 	if (!FDroidGuestTransferRules::PrepareImport(Candidate->Squad, Candidate->GuestTransfers, Candidate->GuestReceipts, WorldItems,
-		Profile.Droid, Profile.ItemCatalogHash, Profile.ProfileId, Profile.PendingTransfer, Slot, *ItemCatalog, Active, Transfers, Error)) { return false; }
+		Imported, Profile.ItemCatalogHash, Profile.ProfileId, Profile.PendingTransfer, Slot, *ItemCatalog, Active, Transfers, Error)) { return false; }
 	Candidate->Schema = FMath::Max(Candidate->Schema, 4); Candidate->Squad = MoveTemp(Active); Candidate->GuestTransfers = MoveTemp(Transfers);
 	if (!WriteSave(Candidate)) { Error = LastError; return false; }
 	GuestTransfers = Candidate->GuestTransfers;
@@ -1049,6 +1271,8 @@ bool AGeneratedCampaignGameMode::ReturnGuest(AGeneratedCampaignController* Host,
 	TArray<F_InventoryItem> WorldItems;
 	for (const FGeneratedEntitySave& Entity : Candidate->Entities)
 	{ if ((Entity.Type == 1 || Entity.Type == 4) && !Entity.Used) { WorldItems.Add(Entity.Item); } }
+	for (const FGeneratedChestSave& Chest : Candidate->Chests) { WorldItems.Append(Chest.Items); }
+	for (const FGeneratedShopEntry& Entry : Candidate->ShopStock) { WorldItems.Add(Entry.Item); }
 	TArray<FGeneratedDroidSave> Active; TArray<FDroidGuestTransfer> Transfers; TArray<FDroidReturnReceipt> Receipts; FDroidReturnReceipt NextReceipt;
 	if (!FDroidGuestTransferRules::PrepareReturn(Candidate->Squad, Candidate->GuestTransfers, Candidate->GuestReceipts, WorldItems,
 		*ItemCatalog, TransferId, Active, Transfers, Receipts, NextReceipt, Error)) { return false; }
@@ -1083,7 +1307,7 @@ bool AGeneratedCampaignGameMode::CancelGuestTransfer(AGeneratedCampaignControlle
 	}
 	if (GuestCancellations.Num() >= 256) { Error = TEXT("Guest cancellation journal is full."); return false; }
 	UGeneratedCampaignSave* Candidate = Snapshot(Builder->CurrentLevel, false);
-	if (!Candidate || Candidate->Schema != 5) { Error = LastError.IsEmpty() ? TEXT("Campaign identity is not committed.") : LastError; return false; }
+	if (!Candidate || Candidate->Schema < 5) { Error = LastError.IsEmpty() ? TEXT("Campaign identity is not committed.") : LastError; return false; }
 	FDroidCancellationReceipt Next; Next.CampaignId = CampaignId; Next.ProfileId = Profile.ProfileId;
 	Next.TransferId = Profile.PendingTransfer; Next.DroidId = Profile.Droid.DroidId;
 	Candidate->GuestCancellations.Add(Next);
@@ -1177,6 +1401,27 @@ bool AGeneratedCampaignGameMode::RestoreEntities(AGeneratedLevel* Level, const U
 		Level->GameplayActors.Add(Loot);
 	}
 	if (Save.Entities.Num() != Expected) { LastError = TEXT("Saved entity inventory does not match generated level."); return false; }
+	if (Save.Schema >= 7 && GetNetMode() == NM_Standalone)
+	{
+		AGeneratedShopTerminal* Shop = nullptr;
+		for (AActor* Actor : Level->GameplayActors) { if (AGeneratedShopTerminal* Candidate = Cast<AGeneratedShopTerminal>(Actor)) { if (Shop) { LastError = TEXT("Duplicate shop terminal."); return false; } Shop = Candidate; } }
+		if (!Shop) { LastError = TEXT("Saved shop terminal missing."); return false; }
+		Shop->Stock = Save.ShopStock;
+	}
+	if (Save.Schema >= 8)
+	{
+		int32 Count = 0;
+		for (AActor* Actor : Level->GameplayActors)
+		{
+			AGeneratedChest* Chest = Cast<AGeneratedChest>(Actor);
+			if (!Chest) { continue; }
+			++Count;
+			const FGeneratedChestSave* State = Save.Chests.FindByPredicate([Chest](const FGeneratedChestSave& Entry) { return Entry.Id == Chest->StableId; });
+			if (!State || !Chest->ContainerInventoryComponent || !Chest->ContainerInventoryComponent->LoadInventoryItems(State->Items, 16))
+			{ LastError = TEXT("Saved chest does not match the generated base."); return false; }
+		}
+		if (Count != Save.Chests.Num()) { LastError = TEXT("Saved chest count does not match the generated base."); return false; }
+	}
 	int32 Flags = 0;
 	for (AActor* Actor : Level->GameplayActors)
 	{
@@ -1218,6 +1463,7 @@ bool AGeneratedCampaignGameMode::RestoreEntities(AGeneratedLevel* Level, const U
 		else if (AGeneratedLevelEnemy* Enemy = Cast<AGeneratedLevelEnemy>(Actor))
 		{
 			Enemy->SetActorTransform(Entity->Transform, false, nullptr, ETeleportType::TeleportPhysics);
+			if (Save.Schema >= 7) { Enemy->DeathItem = Entity->Item; }
 			Enemy->RestoreHealth(Entity->Health);
 		}
 	}
@@ -1279,6 +1525,8 @@ bool AGeneratedCampaignGameMode::LoadCampaign()
 		if (!Latest || Save->Sequence > Latest->Sequence) { Latest = Save; }
 	}
 	if (!Found || !Latest) { Report(TEXT("No campaign checkpoint exists.")); return false; }
+	if (Latest->Schema >= 7 && GetNetMode() != NM_Standalone)
+	{ Report(TEXT("Economy checkpoints are standalone only; multiplayer remains disabled.")); return false; }
 	if (Latest->Schema < 3 && !Squad.IsEmpty())
 	{ Report(TEXT("A legacy single-droid checkpoint cannot replace an active squad. Restart to migrate it safely.")); return false; }
 	FLevelLayout Layout;
@@ -1309,6 +1557,7 @@ bool AGeneratedCampaignGameMode::LoadCampaign()
 	if (!PublishCandidate(Candidate)) { CampaignId = PreviousCampaign; Candidate->Destroy(); Report(LastError); return false; }
 	Builder->Commit(Candidate);
 	Approved = MoveTemp(Mission); Settings = Latest->Recipe.Settings; Builder->Settings = Settings;
+	Gold = Latest->Gold;
 	SaveSequence = Latest->Sequence; SaveChecksum = LoadedChecksum; PendingRestore = Latest; AwaitingNavigation = true;
 	if (AGeneratedCampaignController* PC = PlayerController())
 	{

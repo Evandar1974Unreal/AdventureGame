@@ -38,6 +38,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<FItemDefinition> Definitions;
 	bool Validate(FString& Error) const;
 	FString Fingerprint() const;
+	bool AcceptsFingerprint(const FString& Hash) const;
+	static UItemCatalog* CreateLegacyDefault(UObject* Outer);
+	static UItemCatalog* CreateVersion2Default(UObject* Outer);
+	static UItemCatalog* CreateVersion3Default(UObject* Outer);
 	UFUNCTION(BlueprintCallable, Category="Itemisation") static UItemCatalog* CreateDefault(UObject* Outer);
 };
 
@@ -69,6 +73,12 @@ public:
 	static F_ToolTipInfo ResolveToolTip(const F_ItemInformation& Info, const class UBaseInventoryComponent* Inventory);
 	static bool SameItem(const F_InventoryItem& A, const F_InventoryItem& B);
 	static bool CanStack(const F_InventoryItem& A, const F_InventoryItem& B);
+	static int32 BackpackCapacity(const F_InventoryItem& Item);
+	static int32 BagCapacity(const TArray<F_InventoryItem>& Equipment);
+	static int32 PowerKind(const F_InventoryItem& Item);
+	static float PowerCapacity(const F_InventoryItem& Item);
+	static float GeneratorRate(const F_InventoryItem& Item);
+	static FText PowerPlantType(const F_InventoryItem& Item);
 };
 
 UCLASS(ClassGroup=(Inventory), meta=(BlueprintSpawnableComponent))
@@ -81,9 +91,23 @@ public:
 	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) float Energy = 100;
 	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) float AttackWait = 0;
 	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) float ReloadWait = 0;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TArray<F_InventoryItem> PowerEquipment;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) bool PhysicalPower = false;
+	bool InitializePower(int64 Seed, float Charge, bool Fresh);
+	bool ExchangePower(class UBaseInventoryComponent* Bag, int32 Index, int32 Slot);
+	bool TransferBattery(class UBaseInventoryComponent* Bag, int32 Index, bool ChargeExternal);
+	bool LoadFuel(class UBaseInventoryComponent* Bag, int32 Index);
+	bool ChargeFromMains(class UBaseInventoryComponent* Bag, int32 Index, float Requested, float& Transferred);
+	bool ConsumeSystemPower(float Cost);
+	float ModuleActionCost() const;
+	bool ScanPower();
+	void TickPower(float Delta);
+	void ConsumeMovementPower(float Distance);
+	void SyncPower();
 	UFUNCTION(BlueprintCallable) bool BindEquipmentInventory(class UBaseInventoryComponent* Inventory);
 	UFUNCTION(BlueprintCallable) bool EquipFromBag(class UBaseInventoryComponent* Bag, int32 Index);
 	UFUNCTION(BlueprintCallable) bool UnequipToBag(class UBaseInventoryComponent* Bag, int32 Slot);
+	bool UnequipToBagSlot(class UBaseInventoryComponent* Bag, int32 Slot, int32 Index);
 	UFUNCTION(BlueprintCallable) bool Attack(FVector Origin, FVector Direction, AController* Instigator);
 	UFUNCTION(BlueprintCallable) bool Reload();
 	UFUNCTION(BlueprintCallable) void Supply();
@@ -96,5 +120,6 @@ private:
 	UPROPERTY() TObjectPtr<class UBaseInventoryComponent> EquipmentInventory;
 	void RefreshEquipment();
 	void CommitWeapon();
+	bool ExchangeEquipment(class UBaseInventoryComponent* Bag, int32 Slot, int32 Index);
 	bool Fail(const FString& Error);
 };
