@@ -601,7 +601,9 @@ bool UItemEquipmentComponent::Reload()
 	RefreshEquipment();
 	FItemInstance& I = Equipment[int32(E_EquipmentSlot::ES_Weapon)].Instance;
 	if (ReloadWait > 0 || AttackWait > 0 || I.MagazineSize == 0 || I.Ammo == I.MagazineSize || I.Reserve == 0) { return Fail(TEXT("Cannot reload yet, or no reserve ammunition.")); }
-	const int32 Loaded = FMath::Min(I.MagazineSize - I.Ammo, I.Reserve); I.Ammo += Loaded; I.Reserve -= Loaded; ReloadWait = 1.5f; CommitWeapon(); return true;
+	const int32 Loaded = FMath::Min(I.MagazineSize - I.Ammo, I.Reserve); I.Ammo += Loaded; I.Reserve -= Loaded; ReloadWait = 1.5f; CommitWeapon();
+	OnReloadPerformed.Broadcast();
+	return true;
 }
 
 void UItemEquipmentComponent::Supply()
@@ -656,5 +658,7 @@ bool UItemEquipmentComponent::Attack(FVector Origin, FVector Direction, AControl
 			UGameplayStatics::ApplyDamage(Target, Damage * (Sweep && I.Signature ? 1.25f : 1), Instigator, GetOwner(), nullptr);
 		}
 	}
-	CommitWeapon(); LastError.Empty(); return true;
+	CommitWeapon(); LastError.Empty();
+	OnAttackPerformed.Broadcast(I.Family);
+	return true;
 }

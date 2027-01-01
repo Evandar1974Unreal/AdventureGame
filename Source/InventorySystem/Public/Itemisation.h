@@ -81,6 +81,9 @@ public:
 	static FText PowerPlantType(const F_InventoryItem& Item);
 };
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FItemAttackPresentation, EItemWeaponFamily, Family);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FItemReloadPresentation);
+
 UCLASS(ClassGroup=(Inventory), meta=(BlueprintSpawnableComponent))
 class INVENTORYSYSTEM_API UItemEquipmentComponent : public UActorComponent
 {
@@ -93,6 +96,8 @@ public:
 	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) float ReloadWait = 0;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TArray<F_InventoryItem> PowerEquipment;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) bool PhysicalPower = false;
+	UPROPERTY(BlueprintAssignable, Category = "Animation") FItemAttackPresentation OnAttackPerformed;
+	UPROPERTY(BlueprintAssignable, Category = "Animation") FItemReloadPresentation OnReloadPerformed;
 	bool InitializePower(int64 Seed, float Charge, bool Fresh);
 	bool ExchangePower(class UBaseInventoryComponent* Bag, int32 Index, int32 Slot);
 	bool TransferBattery(class UBaseInventoryComponent* Bag, int32 Index, bool ChargeExternal);

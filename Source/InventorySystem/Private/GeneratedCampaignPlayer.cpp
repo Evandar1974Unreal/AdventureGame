@@ -1,4 +1,5 @@
 #include "GeneratedCampaign.h"
+#include "CampaignItemPresentation.h"
 #include "BaseInventoryComponent.h"
 #include "DroidInstructions.h"
 #include "DroidChipWidget.h"
@@ -57,6 +58,9 @@ AGeneratedCampaignPlayer::AGeneratedCampaignPlayer(const FObjectInitializer& Obj
 	GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
 	if (FrameAnimation.Succeeded()) { GetMesh()->SetAnimInstanceClass(FrameAnimation.Class); }
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RolledWeaponVisual = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("RolledWeaponVisual"));
+	RolledWeaponVisual->SetupAttachment(GetMesh(), TEXT("hand_r"));
+	RolledWeaponVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	for (UStaticMeshComponent* ArmourPart : {Head, Torso, L_LowerLeg, L_UpperLeg, L_Foot, L_Hand, L_UpperArm, L_LowerArm,
 		L_Clavicle, R_LowerLeg, R_UpperLeg, R_Foot, R_Hand, R_UpperArm, R_LowerArm, R_Clavicle, Pelvis, Belly, R_Toes, L_Toes, Neck})
 	{ ArmourPart->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
@@ -74,6 +78,8 @@ AGeneratedCampaignPlayer::AGeneratedCampaignPlayer(const FObjectInitializer& Obj
 void AGeneratedCampaignPlayer::BeginPlay()
 {
 	Super::BeginPlay();
+	Items->OnAttackPerformed.AddDynamic(this, &AGeneratedCampaignPlayer::HandleWeaponAttack);
+	Items->OnReloadPerformed.AddDynamic(this, &AGeneratedCampaignPlayer::HandleWeaponReload);
 	Bag->InitInventory(64);
 	FString Error;
 	F_InventoryItem Starter;
@@ -83,9 +89,48 @@ void AGeneratedCampaignPlayer::BeginPlay()
 	RefreshArmourVisuals();
 }
 
+void AGeneratedCampaignPlayer::HandleWeaponAttack(EItemWeaponFamily Family) { PlayWeaponActionAnimation(false); }
+void AGeneratedCampaignPlayer::HandleWeaponReload() { PlayWeaponActionAnimation(true); }
+
+void AGeneratedCampaignPlayer::PlayWeaponActionAnimation(bool Reload)
+{
+	const AGeneratedCampaignGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>() : nullptr;
+	const F_InventoryItem& Weapon = Items->Equipment[int32(E_EquipmentSlot::ES_Weapon)];
+	const FCampaignItemVisual* Art = Mode && Mode->ItemPresentation && Weapon.Instance.Version ? Mode->ItemPresentation->Find(Weapon.ID) : nullptr;
+	UAnimSequenceBase* Animation = Art ? (Reload ? Art->WeaponReloadAnimation.Get() : Art->WeaponAttackAnimation.Get()) : nullptr;
+	if (!Animation) { return; }
+	RefreshArmourVisuals();
+	if (RolledWeaponVisual->GetSkeletalMeshAsset() == Art->WeaponMesh) { RolledWeaponVisual->PlayAnimation(Animation, false); }
+}
+
 void AGeneratedCampaignPlayer::RefreshArmourVisuals()
 {
 	if (!Items || !ArmourPresentationTable) { return; }
+	const AGeneratedCampaignGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>() : nullptr;
+	const UCampaignItemPresentation* Presentation = Mode ? Mode->ItemPresentation.Get() : nullptr;
+	const F_InventoryItem& Weapon = Items->Equipment[int32(E_EquipmentSlot::ES_Weapon)];
+	const FCampaignItemVisual* WeaponArt = Presentation && Weapon.Instance.Version ? Presentation->Find(Weapon.ID) : nullptr;
+	const bool HasWeaponArt = WeaponArt && WeaponArt->WeaponMesh && GetMesh()->DoesSocketExist(WeaponArt->WeaponSocket);
+	const FName NextWeaponId = HasWeaponArt ? Weapon.ID : NAME_None;
+	if (VisualizedWeaponId != NextWeaponId || (HasWeaponArt && RolledWeaponVisual->GetSkeletalMeshAsset() != WeaponArt->WeaponMesh))
+	{
+		RolledWeaponVisual->Stop();
+		RolledWeaponVisual->SetAnimation(nullptr);
+		VisualizedWeaponId = NextWeaponId;
+	}
+	if (HasWeaponArt)
+	{
+		MissingWeaponSocketWarning = NAME_None;
+		if (RolledWeaponVisual->GetSkeletalMeshAsset() != WeaponArt->WeaponMesh || RolledWeaponVisual->GetAttachSocketName() != WeaponArt->WeaponSocket || !RolledWeaponVisual->GetRelativeTransform().Equals(WeaponArt->WeaponTransform))
+		{ RolledWeaponVisual->SetSkeletalMesh(WeaponArt->WeaponMesh); RolledWeaponVisual->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, WeaponArt->WeaponSocket); RolledWeaponVisual->SetRelativeTransform(WeaponArt->WeaponTransform); }
+	}
+	else
+	{
+		if (RolledWeaponVisual->GetSkeletalMeshAsset()) { RolledWeaponVisual->SetSkeletalMesh(nullptr); }
+		if (WeaponArt && WeaponArt->WeaponMesh && MissingWeaponSocketWarning != Weapon.ID)
+		{ MissingWeaponSocketWarning = Weapon.ID; UE_LOG(LogTemp, Error, TEXT("Weapon presentation %s requires missing socket %s"), *Weapon.ID.ToString(), *WeaponArt->WeaponSocket.ToString()); }
+		else if (!WeaponArt || !WeaponArt->WeaponMesh) { MissingWeaponSocketWarning = NAME_None; }
+	}
 	if (VisualizedArmourIds.Num() != 21) { VisualizedArmourIds.Init(NAME_None, 21); }
 	TArray<FName> RowNames;
 	ArmourPresentationTable->GetRowMap().GetKeys(RowNames);
@@ -126,8 +171,11 @@ void AGeneratedCampaignPlayer::RefreshArmourVisuals()
 		UMaterialInterface* Material = nullptr;
 		if (!Equipped.ID.IsNone() && Equipped.EquipmentType == E_EquipmentType::ET_Armor)
 		{
+			const FCampaignItemVisual* ArmourArt = Presentation && Equipped.Instance.Version ? Presentation->Find(Equipped.ID) : nullptr;
+			if (ArmourArt && ArmourArt->ArmourMesh) { PresentationMesh = ArmourArt->ArmourMesh; }
 			for (const FName RowName : RowNames)
 			{
+				if (PresentationMesh) { break; }
 				const F_InventoryItem* Row = ArmourPresentationTable->FindRow<F_InventoryItem>(RowName, TEXT("Campaign armour presentation"), false);
 				if (Row && int32(Row->EquipmentSlot) == Slot && Row->EquipmentMesh)
 				{ PresentationMesh = Row->EquipmentMesh; Material = Row->EquipmentMaterial; break; }
@@ -364,9 +412,9 @@ void AGeneratedCampaignPlayer::DropSelected()
 	if (GetWorld()->SweepSingleByChannel(Hit, GetActorLocation(), Location, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(35), Query))
 	{ PC->Message(TEXT("Move away from obstacles before dropping.")); return; }
 	FActorSpawnParameters Parameters; Parameters.Owner = Level;
-	AGeneratedLevelLoot* Loot = GetWorld()->SpawnActor<AGeneratedLevelLoot>(Location, FRotator::ZeroRotator, Parameters);
+	AGeneratedLevelLoot* Loot = Mode->LootClass ? GetWorld()->SpawnActor<AGeneratedLevelLoot>(Mode->LootClass, Location, FRotator::ZeroRotator, Parameters) : nullptr;
 	if (!Loot) { PC->Message(TEXT("Cannot spawn dropped item."), true); return; }
-	Loot->StableId = Id; Loot->InventoryItem = Item; Loot->ID = Item.ID; Loot->ActorName = Item.Name; Loot->WorldMesh = Item.WorldMesh; Loot->StaticMesh->SetStaticMesh(Item.WorldMesh);
+	Loot->StableId = Id; Loot->InventoryItem = Item; Loot->ID = Item.ID; Loot->ActorName = Item.Name; Loot->WorldMesh = Item.WorldMesh; Loot->RefreshPresentation();
 	Level->GameplayActors.Add(Loot); PC->Inventory->ClearInventoryItem(SelectedItem); PC->Message(TEXT("Item dropped with its exact rolls and ammunition."));
 }
 
@@ -422,6 +470,7 @@ float AGeneratedCampaignPlayer::TakeDamage(float Damage, const FDamageEvent& Eve
 			if (!Switched) { PC->Message(TEXT("Squad disabled. Press F9 to restore your checkpoint."), true); }
 		}
 	}
+	OnDroidDamaged(Applied, Health == 0);
 	return Applied;
 }
 

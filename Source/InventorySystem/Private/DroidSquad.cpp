@@ -430,6 +430,7 @@ bool AGeneratedCampaignGameMode::EnsureSquad(AGeneratedCampaignPlayer* Leader, c
 {
 	if (Squad.Num() == 4) { return true; }
 	if (!Leader || !Squad.IsEmpty() || Level.Layout.Rooms.IsEmpty()) { LastError = TEXT("Cannot initialize the campaign squad."); return false; }
+	if (!DefaultPawnClass || !DefaultPawnClass->IsChildOf(AGeneratedCampaignPlayer::StaticClass())) { LastError = TEXT("Campaign droid class is invalid."); return false; }
 	UItemCatalog* CatalogForItems = ItemCatalog ? ItemCatalog.Get() : UItemCatalog::CreateDefault(this);
 	TArray<AGeneratedCampaignPlayer*> Created;
 	const FLevelRoom& Room = Level.Layout.Rooms[0];
@@ -445,7 +446,7 @@ bool AGeneratedCampaignGameMode::EnsureSquad(AGeneratedCampaignPlayer* Leader, c
 			{
 				const FVector Local = FVector(Room.Center) + FVector(X * 140, Y * 140, 90);
 				if (FMath::Abs(Local.X - Room.Center.X) >= Room.HalfSize.X - 100 || FMath::Abs(Local.Y - Room.Center.Y) >= Room.HalfSize.Y - 100) { continue; }
-				Droid = GetWorld()->SpawnActor<AGeneratedCampaignPlayer>(Level.GetActorTransform().TransformPosition(Local), FRotator::ZeroRotator, Parameters);
+				Droid = GetWorld()->SpawnActor<AGeneratedCampaignPlayer>(DefaultPawnClass, Level.GetActorTransform().TransformPosition(Local), FRotator::ZeroRotator, Parameters);
 			}
 		}
 		if (!Droid)

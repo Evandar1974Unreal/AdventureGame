@@ -22,6 +22,9 @@ covers droid mounts, rigid versus skinned equipment and the implemented base-ite
 The guide itself is an authoring reference, not an automatic rigging tool; catalog,
 enemy/economy and museum implementations are recorded below.
 
+The [Asset Production Roadmap](ASSET_PRODUCTION_ROADMAP.md) proposes a prioritized
+asset inventory and acceptance path for a first complete campaign art pass.
+
 ## Project direction
 
 Build a Captive-inspired sci-fi adventure with newly generated modular 3D bases,
@@ -57,6 +60,35 @@ Physical mouse interaction and visual armour/power-slot fit still need human acc
 Multiplayer is paused and out of scope.
 
 This is a functional foundation, not a finished game or a complete art pass.
+
+## Editable campaign Blueprint foundation
+
+- An opt-in Blueprint Game Mode and children for droids, enemies, pickups,
+  controls, chargers, shops and chests are available under `/Game/Generated/Blueprints`.
+  The existing entry map remains unchanged; usage is documented in the itemisation
+  README. Native actor classes remain the default when the Blueprint mode is not used.
+- Spawn, squad, enemy/player drops and checkpoint restoration use the configured
+  classes. Invalid selections are reported. The opt-in enemy Blueprint uses the
+  existing medium robot mesh and generic locomotion Animation Blueprint; the native
+  default enemy remains a prototype sphere.
+- A separate visual-only asset maps exact definition IDs to optional pickup, icon,
+  rigid armour and equipped skeletal-weapon art. The pistol is the first example,
+  with weapon-mesh fire and reload animations on successful native actions. This
+  mapping does not change item rolls, save identity or catalog fingerprints; the
+  shop text and museum retain their existing presentation.
+- Successful droid attacks/reloads and real damage/enemy windup/release expose
+  Blueprint presentation hooks. They do not replace native combat. Droid/enemy combat
+  animation graphs and death montages are not implemented; enemy death still hides
+  immediately.
+- All 36 Adventure editor tests passed, including Blueprint classes, animated-enemy
+  initialization, pistol weapon playback and exact pistol/pickup save restoration. A fresh standalone
+  package passed isolated Blueprint-mode checkpoint write and separate-process
+  restore smokes. The package retains the existing CQTest GameInstance fallback.
+- Headless verification does not establish visual fit or live animation quality:
+  the pistol grip, enemy scale and movement, and Blueprint animation graphs still
+  need rendered human review and authoring. Existing droid combat clips have a
+  different skeleton asset from both campaign robot meshes and require deliberate
+  retargeting and graph integration. Multiplayer remains paused.
 
 ## Generated storage chests
 

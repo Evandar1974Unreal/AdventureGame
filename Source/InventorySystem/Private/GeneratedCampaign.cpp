@@ -1,4 +1,5 @@
 #include "GeneratedCampaign.h"
+#include "CampaignItemPresentation.h"
 #include "GeneratedChargingPoint.h"
 #include "GeneratedChest.h"
 #include "DroidPower.h"
@@ -369,6 +370,12 @@ AGeneratedCampaignGameMode::AGeneratedCampaignGameMode()
 	PlayerControllerClass = AGeneratedCampaignController::StaticClass();
 	GameStateClass = AGeneratedCampaignWorldState::StaticClass();
 	HUDClass = AGeneratedCampaignHUD::StaticClass();
+	EnemyClass = AGeneratedLevelEnemy::StaticClass();
+	LootClass = AGeneratedLevelLoot::StaticClass();
+	ControlClass = AGeneratedLevelControl::StaticClass();
+	ChargingPointClass = AGeneratedChargingPoint::StaticClass();
+	ShopClass = AGeneratedShopTerminal::StaticClass();
+	ChestClass = AGeneratedChest::StaticClass();
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Floor(TEXT("/Game/StarterBundle/ModularScifiHallways/Meshes/SM_Hall_Floor_Main.SM_Hall_Floor_Main"));
 	DefaultFloor = Floor.Object;
 }
@@ -512,6 +519,9 @@ void AGeneratedCampaignGameMode::StartPlay()
 		return;
 	}
 	if (GetNetMode() == NM_ListenServer) { UE_LOG(LogTemp, Warning, TEXT("EXPERIMENTAL SquadListenTest enabled; do not use valuable profiles or saves.")); }
+	if (!DefaultPawnClass || !DefaultPawnClass->IsChildOf(AGeneratedCampaignPlayer::StaticClass()) ||
+		!EnemyClass || !LootClass || !ControlClass || !ChargingPointClass || !ShopClass || !ChestClass)
+	{ Report(TEXT("Campaign actor classes must specify a campaign droid and all generated actor classes.")); return; }
 	FActorSpawnParameters Parameters;
 	Parameters.Owner = this;
 	Builder = GetWorld()->SpawnActor<ALevelBuilder>(Parameters);
@@ -522,6 +532,7 @@ void AGeneratedCampaignGameMode::StartPlay()
 	Builder->Settings = Settings;
 	ItemCatalog = UItemCatalog::CreateDefault(this);
 	if (!ItemCatalog->Validate(LastError)) { Report(LastError); return; }
+	if (ItemPresentation && !ItemPresentation->Validate(*ItemCatalog, LastError)) { Report(LastError); return; }
 	if (UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".A"), 0) || UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".B"), 0))
 	{
 		LoadCampaign();
@@ -672,7 +683,7 @@ bool AGeneratedCampaignGameMode::Populate(AGeneratedLevel* Level)
 	Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	auto Control = [&](const FVector& Location, ALevelMechanism* Mechanism, bool Upper) -> AGeneratedLevelControl*
 	{
-		AGeneratedLevelControl* Actor = GetWorld()->SpawnActor<AGeneratedLevelControl>(Location, FRotator::ZeroRotator, Parameters);
+		AGeneratedLevelControl* Actor = ControlClass ? GetWorld()->SpawnActor<AGeneratedLevelControl>(ControlClass, Location, FRotator::ZeroRotator, Parameters) : nullptr;
 		if (Actor)
 		{
 			Actor->Level = Level; Actor->Mechanism = Mechanism; Actor->UpperCall = Upper;
@@ -685,7 +696,7 @@ bool AGeneratedCampaignGameMode::Populate(AGeneratedLevel* Level)
 	{
 		if (P.Kind == ELevelFeature::Enemy)
 		{
-			AGeneratedLevelEnemy* Enemy = GetWorld()->SpawnActor<AGeneratedLevelEnemy>(Level->PlacementLocation(P), FRotator::ZeroRotator, Parameters);
+			AGeneratedLevelEnemy* Enemy = EnemyClass ? GetWorld()->SpawnActor<AGeneratedLevelEnemy>(EnemyClass, Level->PlacementLocation(P), FRotator::ZeroRotator, Parameters) : nullptr;
 			if (!Enemy) { LastError = TEXT("Cannot spawn encounter."); return false; }
 			Enemy->StableId = P.Id; Enemy->Health = 30 + P.Variant * 10; Enemy->Home = Enemy->GetActorLocation();
 			Enemy->OwningLevel = Level; Level->GameplayActors.Add(Enemy);
@@ -718,12 +729,13 @@ bool AGeneratedCampaignGameMode::Populate(AGeneratedLevel* Level)
 				Enemy->Archetype = Kind; Enemy->Health = Healths[Kind];
 				Enemy->GetCharacterMovement()->MaxWalkSpeed = Kind == 0 ? 260 : 180;
 				if (Kind >= 2) { Enemy->GetCharacterMovement()->DisableMovement(); }
-				if (UStaticMeshComponent* Body = Enemy->FindComponentByClass<UStaticMeshComponent>()) { Body->SetRelativeScale3D(FVector(Radii[Kind] / 50.f, Radii[Kind] / 50.f, Heights[Kind] / 50.f)); }
+				if (Enemy->PrototypeBody) { Enemy->PrototypeBody->SetRelativeScale3D(FVector(Radii[Kind] / 50.f, Radii[Kind] / 50.f, Heights[Kind] / 50.f)); }
 			}
+			if (!Enemy->ConfigurePresentation(LastError)) { LastError = FString::Printf(TEXT("Enemy placement %d: %s"), P.Id, *LastError); return false; }
 		}
 		else if (P.Kind == ELevelFeature::Loot)
 		{
-			AGeneratedLevelLoot* Loot = GetWorld()->SpawnActor<AGeneratedLevelLoot>(Level->PlacementLocation(P), FRotator::ZeroRotator, Parameters);
+			AGeneratedLevelLoot* Loot = LootClass ? GetWorld()->SpawnActor<AGeneratedLevelLoot>(LootClass, Level->PlacementLocation(P), FRotator::ZeroRotator, Parameters) : nullptr;
 			if (!Loot) { LastError = TEXT("Cannot spawn pickup."); return false; }
 			Loot->StableId = P.Id;
 			if (!ItemCatalog) { ItemCatalog = UItemCatalog::CreateDefault(this); }
@@ -793,7 +805,7 @@ bool AGeneratedCampaignGameMode::Populate(AGeneratedLevel* Level)
 			if (!AGeneratedChargingPoint::Placement(Level->Layout, Room, Kind, Transform))
 			{ LastError = FString::Printf(TEXT("No safe charging wall segment in room %d."), Room.Id); return false; }
 			Transform.SetLocation(Level->GetActorTransform().TransformPosition(Transform.GetLocation()));
-			AGeneratedChargingPoint* Point = GetWorld()->SpawnActor<AGeneratedChargingPoint>(AGeneratedChargingPoint::StaticClass(), Transform, Parameters);
+			AGeneratedChargingPoint* Point = ChargingPointClass ? GetWorld()->SpawnActor<AGeneratedChargingPoint>(ChargingPointClass, Transform, Parameters) : nullptr;
 			if (!Point) { LastError = TEXT("Cannot spawn charging point."); return false; }
 			Point->Configure(Kind, Level, Room.Id, Room.RequiredFlags);
 			Level->GameplayActors.Add(Point);
@@ -803,7 +815,7 @@ bool AGeneratedCampaignGameMode::Populate(AGeneratedLevel* Level)
 			FTransform ShopTransform;
 			if (!AGeneratedShopTerminal::Placement(Level->Layout, ShopTransform)) { LastError = TEXT("No safe shop wall segment."); return false; }
 			ShopTransform.SetLocation(Level->GetActorTransform().TransformPosition(ShopTransform.GetLocation()));
-			AGeneratedShopTerminal* Shop = GetWorld()->SpawnActor<AGeneratedShopTerminal>(AGeneratedShopTerminal::StaticClass(), ShopTransform, Parameters);
+			AGeneratedShopTerminal* Shop = ShopClass ? GetWorld()->SpawnActor<AGeneratedShopTerminal>(ShopClass, ShopTransform, Parameters) : nullptr;
 			if (!Shop) { LastError = TEXT("Cannot spawn shop terminal."); return false; }
 			Shop->Level = Level; Level->GameplayActors.Add(Shop);
 			if (!Shop->InitializeStock(ItemCatalog, Level->Layout.Recipe, LastError)) { return false; }
@@ -837,7 +849,7 @@ bool AGeneratedCampaignGameMode::Populate(AGeneratedLevel* Level)
 						if (Blocked) { continue; }
 						FTransform Transform((-Out).Rotation(), Local);
 						Transform = Transform * Level->GetActorTransform();
-						AGeneratedChest* Chest = GetWorld()->SpawnActor<AGeneratedChest>(AGeneratedChest::StaticClass(), Transform, Parameters);
+						AGeneratedChest* Chest = ChestClass ? GetWorld()->SpawnActor<AGeneratedChest>(ChestClass, Transform, Parameters) : nullptr;
 						if (!Chest || !Chest->ContainerInventoryComponent) { LastError = TEXT("Cannot spawn chest inventory."); return false; }
 						Chest->Level = Level; Chest->StableId = Room.Id;
 						if (!Chest->ContainerInventoryComponent->InitInventory(16)) { LastError = TEXT("Cannot initialize chest inventory."); return false; }
@@ -1395,7 +1407,7 @@ bool AGeneratedCampaignGameMode::RestoreEntities(AGeneratedLevel* Level, const U
 		if (Entity.Id < 9000) { LastError = TEXT("Invalid dropped-item identity."); return false; }
 		++Expected;
 		FActorSpawnParameters Parameters; Parameters.Owner = Level; Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		AGeneratedLevelLoot* Loot = GetWorld()->SpawnActor<AGeneratedLevelLoot>(AGeneratedLevelLoot::StaticClass(), Entity.Transform, Parameters);
+		AGeneratedLevelLoot* Loot = LootClass ? GetWorld()->SpawnActor<AGeneratedLevelLoot>(LootClass, Entity.Transform, Parameters) : nullptr;
 		if (!Loot) { LastError = TEXT("Cannot restore dropped item."); return false; }
 		Loot->StableId = Entity.Id; Loot->InventoryItem = Entity.Item;
 		Level->GameplayActors.Add(Loot);
@@ -1457,7 +1469,7 @@ bool AGeneratedCampaignGameMode::RestoreEntities(AGeneratedLevel* Level, const U
 				if (!P) { LastError = TEXT("Missing legacy pickup placement."); return false; }
 				Loot->Configure(P->Variant);
 			}
-			else { Loot->InventoryItem = Entity->Item; Loot->ID = Entity->Item.ID; Loot->ActorName = Entity->Item.Name; Loot->WorldMesh = Entity->Item.WorldMesh; Loot->StaticMesh->SetStaticMesh(Entity->Item.WorldMesh); }
+			else { Loot->InventoryItem = Entity->Item; Loot->ID = Entity->Item.ID; Loot->ActorName = Entity->Item.Name; Loot->WorldMesh = Entity->Item.WorldMesh; Loot->RefreshPresentation(); }
 			Loot->bWasUsed = Entity->Used; Loot->Consumed = Entity->Used; Loot->OnRep_Consumed();
 		}
 		else if (AGeneratedLevelEnemy* Enemy = Cast<AGeneratedLevelEnemy>(Actor))

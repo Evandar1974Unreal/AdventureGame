@@ -26,8 +26,75 @@ The campaign pawn uses BR_Frame01 with ABP_DroidTest and the 21 slot meshes refe
 by the authored ItemDataTable. This art mapping only controls appearance: item rolls,
 stats, program data and catalog identity remain unchanged. The table maps one authored
 MK1 visual per anatomical slot; the neck row uses a medium-pack mesh and still needs
-rendered fit/material review. World pickups use prototype cube/white-icon art. Imported
-weapon packs, attachments, limb-specific damage and production icons are not integrated.
+rendered fit/material review. World pickups normally use prototype cube/white-icon
+art; the opt-in Blueprint mode has a pistol presentation example described below.
+Imported weapon packs, attachments, limb-specific damage and production icons are not integrated.
+
+## Editable campaign Blueprint foundation
+
+`/Game/Generated/Blueprints/BP_CampaignGameMode` selects Blueprint children for
+its droid, enemy, pickup, control, charger, shop and chest. These inherit native
+behaviour; the Game Mode uses its selected droid class for all four squad members
+and its selected pickup class for generated loot, enemy drops, player drops and
+checkpoint-restored drops. The original campaign map and its default Game Mode
+are unchanged. To try the Blueprint mode in an editor game process, use a unique
+slot and the map URL (Unreal asset paths use forward slashes):
+
+```powershell
+$UE = 'E:\EpicEngines\UE_5.7'
+$Project = Join-Path (Get-Location).Path 'TestProject.uproject'
+$Map = '/Game/Generated/CampaignEntry?game=/Game/Generated/Blueprints/BP_CampaignGameMode.BP_CampaignGameMode_C?CampaignSlot=MyBlueprintTest'
+& "$UE\Engine\Binaries\Win64\UnrealEditor.exe" $Project $Map -game
+```
+
+Alternatively, duplicate the entry map and set the duplicate's World Settings
+GameMode Override to `BP_CampaignGameMode`. Retain the generated navigation
+configuration. Edit the selected Blueprint class defaults, not the native C++
+class. Actor class selections must remain compatible subclasses; missing classes
+are reported at startup. The Blueprint directory is explicitly cooked.
+
+The droid Blueprint inherits the existing BR_Frame01/ABP_DroidTest setup.
+`BP_CampaignEnemy` uses the existing medium robot skeletal mesh and generic
+`ThirdPerson_AnimBP`; the native campaign enemy still uses its prototype sphere.
+Blueprints can read enemy `Behaviour`, `Archetype` and `Health`. Generated actors
+receive placement and archetype values after spawning, so do not assume those values
+are final in Blueprint `BeginPlay`. Skeletal presentation is configured after the
+native archetype and capsule; art does not change gameplay collision or clearance.
+
+`BP_CampaignGameMode` references `DA_CampaignItemPresentation`, a sparse visual
+mapping keyed by exact catalog definition ID. Its `Weapon.Pistol` example supplies
+a pickup mesh and an equipped skeletal weapon attached at `hand_r`, with weapon-mesh
+fire and reload sequences. Edit or add entries for pickup mesh, icon, slot-compatible
+rigid armour, skeletal weapon, socket, relative transform and optional weapon action
+sequences. Sequences must use the weapon mesh's skeleton; startup validation rejects
+incompatible sequences, duplicate or unknown definitions. Missing fields retain
+existing presentation. A missing weapon socket is logged and the weapon visual is
+removed. Mapped icons affect the
+campaign inventory, chest, power and hotbar displays; the text-only shop and equipment
+museum do not use this override. Explicitly cook any art moved outside the cooked
+Blueprint directory. Changing presentation does not alter rolled instances, catalog
+fingerprints or save identity; gameplay catalog changes still require an explicit
+fingerprint and save-compatibility decision.
+
+For animation authoring, bind the equipment component's `OnAttackPerformed` and
+`OnReloadPerformed` delegates in the droid Blueprint. These fire after successful
+native actions for both player and AI droids. `OnDroidDamaged`, `OnEnemyDamaged`,
+and `OnEnemyAttack` provide native damage and enemy windup/release notifications;
+the attack Boolean distinguishes windup from release, not whether the attack hit.
+These are local authority-side presentation hooks, not replicated animation events.
+They do not apply damage or consume resources. Enemy death still hides the actor
+immediately; no death montage is implemented.
+
+The pistol example animates the weapon mesh on successful fire and reload and clears
+that playback when the weapon is removed or its definition changes. It does not yet
+animate the droid's body for those actions. The existing locomotion Animation Blueprints
+and the new hooks do not constitute finished droid/enemy attack, reload, hit or death
+animation graphs. The available droid combat sequences use a different skeleton asset
+from both campaign robot meshes; they need a deliberate retarget and compatible graph
+before use. Pistol grip/orientation and weapon motion, enemy scale, actual movement
+animation and interactions require rendered human review; headless playback and
+initialization are not visual acceptance. Multiplayer animation and authority remain
+outside this standalone foundation.
 
 ## Equipment museum
 

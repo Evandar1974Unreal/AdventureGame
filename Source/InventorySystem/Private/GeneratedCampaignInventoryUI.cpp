@@ -1,4 +1,5 @@
 #include "GeneratedCampaign.h"
+#include "CampaignItemPresentation.h"
 #include "GeneratedChargingPoint.h"
 #include "GeneratedChest.h"
 #include "ContainerSlotWidget.h"
@@ -56,19 +57,22 @@ const F_InventoryItem* ItemAtDisplaySlot(const AGeneratedCampaignPlayer* Droid, 
 	return Droid->Bag->Inventory.IsValidIndex(BagSlot) ? &Droid->Bag->Inventory[BagSlot] : nullptr;
 }
 
-F_ItemInformation ToItemInformation(const F_InventoryItem& Item)
+F_ItemInformation ToItemInformation(const F_InventoryItem& Item, const AGeneratedCampaignController* Controller)
 {
 	F_ItemInformation Info;
 	if (Item.ID.IsNone() || !Item.Icon) { return Info; }
+	const AGeneratedCampaignGameMode* Mode = Controller && Controller->GetWorld() ? Controller->GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>() : nullptr;
+	const FCampaignItemVisual* Visual = Mode && Mode->ItemPresentation ? Mode->ItemPresentation->Find(Item.ID) : nullptr;
 	Info.ID = Item.ID;
 	Info.Name = Item.Name;
-	Info.Icon = Item.Icon;
+	Info.Icon = Visual && Visual->Icon ? Visual->Icon.Get() : Item.Icon;
 	Info.Type = Item.ItemType;
 	Info.Quality = Item.Quality;
 	Info.Amount = Item.Amount;
 	Info.InstanceId = Item.Instance.Identity;
 	Info.Details = UItemisationLibrary::DescribeItem(Item);
 	Info.ToolTip = UItemisationLibrary::MakeToolTip(Item);
+	Info.ToolTip.Icon = Info.Icon;
 	return Info;
 }
 
@@ -248,7 +252,7 @@ void AGeneratedCampaignController::RefreshCampaignInventoryUI()
 	if (HasValidChestContext() && CampaignInventoryUI->Container)
 	{
 		for (UContainerSlotWidget* Slot : CampaignInventoryUI->Container->ContainerSlots)
-		{ if (Slot && OpenCampaignChest->ContainerInventoryComponent->Inventory.IsValidIndex(Slot->Index)) { Slot->DisplayedChestSource = OpenCampaignChest->ContainerInventoryComponent->Inventory[Slot->Index]; Slot->ItemInformation = ToItemInformation(Slot->DisplayedChestSource); } }
+		{ if (Slot && OpenCampaignChest->ContainerInventoryComponent->Inventory.IsValidIndex(Slot->Index)) { Slot->DisplayedChestSource = OpenCampaignChest->ContainerInventoryComponent->Inventory[Slot->Index]; Slot->ItemInformation = ToItemInformation(Slot->DisplayedChestSource, this); } }
 	}
 	const int32 BagSize = Droid->Bag->Inventory.Num();
 	if (CampaignInventoryUI->InventorySlots.Num() != CampaignEquipmentSlots + BagSize)
@@ -273,13 +277,13 @@ void AGeneratedCampaignController::RefreshCampaignInventoryUI()
 	for (int32 Slot = 0; Slot < CampaignEquipmentSlots; ++Slot)
 	{
 		if (CampaignInventoryUI->InventorySlots.IsValidIndex(Slot))
-		{ CampaignInventoryUI->InventorySlots[Slot]->DisplayedChestSource = Droid->Items->Equipment[Slot]; CampaignInventoryUI->InventorySlots[Slot]->ItemInformation = ToItemInformation(Droid->Items->Equipment[Slot]); }
+		{ CampaignInventoryUI->InventorySlots[Slot]->DisplayedChestSource = Droid->Items->Equipment[Slot]; CampaignInventoryUI->InventorySlots[Slot]->ItemInformation = ToItemInformation(Droid->Items->Equipment[Slot], this); }
 	}
 	for (int32 Slot = 0; Slot < BagSize; ++Slot)
 	{
 		const int32 DisplayIndex = CampaignBagDisplayOffset + Slot;
 		if (CampaignInventoryUI->InventorySlots.IsValidIndex(DisplayIndex) && Droid->Bag->Inventory.IsValidIndex(Slot))
-		{ CampaignInventoryUI->InventorySlots[DisplayIndex]->DisplayedChestSource = Droid->Bag->Inventory[Slot]; CampaignInventoryUI->InventorySlots[DisplayIndex]->ItemInformation = ToItemInformation(Droid->Bag->Inventory[Slot]); }
+		{ CampaignInventoryUI->InventorySlots[DisplayIndex]->DisplayedChestSource = Droid->Bag->Inventory[Slot]; CampaignInventoryUI->InventorySlots[DisplayIndex]->ItemInformation = ToItemInformation(Droid->Bag->Inventory[Slot], this); }
 	}
 	TArray<F_ItemInformation>& Hotbar = DroidHotbars.FindOrAdd(Droid->DroidId);
 	Hotbar.SetNum(8);
@@ -438,7 +442,7 @@ void AGeneratedCampaignController::UIMoveHotbarItem_Implementation(int32 FromSlo
 		if (FromSlot >= 1000) { Message(TEXT("Installed power equipment cannot be bound to the hotbar; drag it into the bag first.")); return; }
 		const F_InventoryItem* Item = ItemAtDisplaySlot(Droid, FromSlot);
 		if (!Item || Item->ID.IsNone()) { return; }
-		Hotbar[ToSlot] = ToItemInformation(*Item); Sources[ToSlot] = FromSlot;
+		Hotbar[ToSlot] = ToItemInformation(*Item, this); Sources[ToSlot] = FromSlot;
 	}
 	else { return; }
 	RefreshCampaignInventoryUI();
@@ -749,7 +753,7 @@ void AGeneratedCampaignController::RefreshPowerUI()
 	if (!Droid || !Droid->Items->PhysicalPower || Droid->Items->PowerEquipment.Num() != 2) { return; }
 	Droid->Items->SyncPower();
 	for (int32 Index = 0; Index < PowerSlots.Num(); ++Index)
-	{ if (PowerSlots[Index]) { PowerSlots[Index]->DisplayedChestSource = Droid->Items->PowerEquipment[Index]; PowerSlots[Index]->ItemInformation = ToItemInformation(Droid->Items->PowerEquipment[Index]); } }
+	{ if (PowerSlots[Index]) { PowerSlots[Index]->DisplayedChestSource = Droid->Items->PowerEquipment[Index]; PowerSlots[Index]->ItemInformation = ToItemInformation(Droid->Items->PowerEquipment[Index], this); } }
 	if (PowerStatus)
 	{ PowerStatus->SetText(FText::FromString(FString::Printf(TEXT("Battery %.1f/%.0f | Fuel %.1f | %s %.0f/s | %s%s"), Droid->Items->Energy, Droid->Items->Stats().Capacity,
 		Droid->Items->PowerEquipment[1].Instance.StoredFuel, *UItemisationLibrary::PowerPlantType(Droid->Items->PowerEquipment[1]).ToString(), UItemisationLibrary::GeneratorRate(Droid->Items->PowerEquipment[1]),

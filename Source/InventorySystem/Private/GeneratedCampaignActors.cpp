@@ -1,9 +1,12 @@
 #include "GeneratedCampaign.h"
+#include "CampaignItemPresentation.h"
 #include "GeneratedLevel.h"
 #include "GeneratedChest.h"
 #include "BaseInventoryComponent.h"
 #include "LevelMechanism.h"
 #include "AIController.h"
+#include "Animation/AnimInstance.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -137,15 +140,22 @@ void AGeneratedLevelLoot::Configure(int32 Variant)
 	ID = InventoryItem.ID;
 	ActorName = InventoryItem.Name;
 	WorldMesh = InventoryItem.WorldMesh;
-	StaticMesh->SetStaticMesh(WorldMesh);
+	RefreshPresentation();
 	ItemList->AddRow(ID, InventoryItem);
+}
+
+void AGeneratedLevelLoot::RefreshPresentation()
+{
+	const AGeneratedCampaignGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>() : nullptr;
+	const FCampaignItemVisual* Visual = Mode && Mode->ItemPresentation ? Mode->ItemPresentation->Find(InventoryItem.ID) : nullptr;
+	StaticMesh->SetStaticMesh(Visual && Visual->PickupMesh ? Visual->PickupMesh.Get() : InventoryItem.WorldMesh);
 }
 
 bool AGeneratedLevelLoot::ConfigureItem(UItemCatalog* Catalog, const FLevelRecipe& Recipe, int32 PlacementId, FString& Error)
 {
 	if (!UItemisationLibrary::RollLoot(Catalog, Recipe, PlacementId, InventoryItem, Error)) { return false; }
 	ID = InventoryItem.ID; ActorName = InventoryItem.Name;
-	WorldMesh = InventoryItem.WorldMesh; StaticMesh->SetStaticMesh(WorldMesh);
+	WorldMesh = InventoryItem.WorldMesh; RefreshPresentation();
 	ItemList->AddRow(ID, InventoryItem);
 	return true;
 }
@@ -170,18 +180,38 @@ AGeneratedLevelEnemy::AGeneratedLevelEnemy()
 	AIControllerClass = AAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	GetCapsuleComponent()->InitCapsuleSize(34, 88);
-	UStaticMeshComponent* Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
-	Body->SetupAttachment(GetCapsuleComponent());
+	PrototypeBody = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	PrototypeBody->SetupAttachment(GetCapsuleComponent());
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	Body->SetStaticMesh(Sphere.Object);
-	Body->SetRelativeScale3D(FVector(0.6, 0.6, 1.4));
-	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PrototypeBody->SetStaticMesh(Sphere.Object);
+	PrototypeBody->SetRelativeScale3D(FVector(0.6, 0.6, 1.4));
+	PrototypeBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AttackWarning = CreateDefaultSubobject<UTextRenderComponent>(TEXT("AttackWarning"));
 	AttackWarning->SetupAttachment(GetCapsuleComponent());
 	AttackWarning->SetText(FText::FromString(TEXT("!"))); AttackWarning->SetTextRenderColor(FColor::Red);
 	AttackWarning->SetHorizontalAlignment(EHTA_Center); AttackWarning->SetWorldSize(60);
 	AttackWarning->SetRelativeLocation(FVector(0, 0, 145)); AttackWarning->SetVisibility(false);
 	GetCharacterMovement()->MaxWalkSpeed = 180;
+}
+
+bool AGeneratedLevelEnemy::ConfigurePresentation(FString& Error)
+{
+	Error.Empty();
+	if (!PresentationMesh && !PresentationAnimation) { return true; }
+	if (!PresentationMesh || !PresentationAnimation || !GetMesh() || !PrototypeBody)
+	{ Error = TEXT("Enemy presentation requires both a skeletal mesh and animation Blueprint."); return false; }
+	GetMesh()->SetSkeletalMesh(PresentationMesh);
+	GetMesh()->SetAnimInstanceClass(PresentationAnimation);
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	const float HalfHeight = GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight();
+	GetMesh()->SetRelativeLocation(FVector(0, 0, -HalfHeight));
+	GetMesh()->SetRelativeRotation(PresentationRotation);
+	GetMesh()->SetRelativeScale3D(FVector(HalfHeight / 88.f));
+	GetMesh()->SetVisibility(true);
+	PrototypeBody->SetVisibility(false);
+	if (!GetMesh()->GetAnimInstance())
+	{ Error = TEXT("Enemy animation Blueprint could not initialize for the selected skeletal mesh."); return false; }
+	return true;
 }
 
 void AGeneratedLevelEnemy::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -235,10 +265,10 @@ float AGeneratedLevelEnemy::TakeDamage(float Damage, const FDamageEvent& Event, 
 			if (Id >= 10000) { return FailReward(TEXT("Enemy reward cannot be dropped: world item capacity reached.")); }
 			FActorSpawnParameters Parameters; Parameters.Owner = Level; Parameters.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 			const FVector Location = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - 30);
-			Drop = GetWorld()->SpawnActor<AGeneratedLevelLoot>(Location, FRotator::ZeroRotator, Parameters);
+			Drop = Mode->LootClass ? GetWorld()->SpawnActor<AGeneratedLevelLoot>(Mode->LootClass, Location, FRotator::ZeroRotator, Parameters) : nullptr;
 			if (!Drop) { return FailReward(TEXT("Cannot spawn enemy item reward.")); }
 			Drop->StableId = Id; Drop->InventoryItem = DeathItem; Drop->ID = DeathItem.ID; Drop->ActorName = DeathItem.Name; Drop->WorldMesh = DeathItem.WorldMesh;
-			Drop->StaticMesh->SetStaticMesh(DeathItem.WorldMesh);
+			Drop->RefreshPresentation();
 		}
 		if (!Mode || !Mode->CreditGold(GoldReward, Error))
 		{
@@ -248,6 +278,7 @@ float AGeneratedLevelEnemy::TakeDamage(float Damage, const FDamageEvent& Event, 
 		if (Drop) { Level->GameplayActors.Add(Drop); DeathItem = F_InventoryItem(); }
 	}
 	RestoreHealth(Health - Applied);
+	OnEnemyDamaged(Applied, Health <= 0);
 	return Applied;
 }
 
@@ -274,6 +305,7 @@ void AGeneratedLevelEnemy::Tick(float DeltaSeconds)
 		const float Reach = Archetype == 3 ? 400.f : 200.f;
 		if (Target && Target->Health > 0 && FVector::DistSquared(GetActorLocation(), Target->GetActorLocation()) < FMath::Square(Reach) && AI->LineOfSightTo(Target))
 		{ UGameplayStatics::ApplyDamage(Target, Archetype == 3 ? 12.f : 9.f, Controller, this, nullptr); }
+		OnEnemyAttack(false);
 		WindupTarget.Reset(); Behaviour = EGeneratedEnemyState::Recovery; Attack = Archetype == 3 ? 1.5f : 1.f; return;
 	}
 	if (Behaviour == EGeneratedEnemyState::Recovery)
@@ -313,11 +345,13 @@ void AGeneratedLevelEnemy::Tick(float DeltaSeconds)
 			{
 				Behaviour = EGeneratedEnemyState::Windup; WindupTarget = TargetDroid;
 				Attack = Archetype == 3 ? 1.2f : .8f; AttackWarning->SetVisibility(true);
+				OnEnemyAttack(true);
 			}
 			else
 			{
 				UGameplayStatics::ApplyDamage(TargetDroid, Archetype == 0 ? 3.f : 5.f, Controller, this, nullptr);
 				Attack = Archetype == 0 ? .5f : 1.f;
+				OnEnemyAttack(false);
 			}
 		}
 		return;

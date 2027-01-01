@@ -74,7 +74,7 @@ UUserWidget* UInventorySlotWidget::GetToolTipWidget()
 	UItemToolTip* Widget = CreateWidget<UItemToolTip>(this, ToolTipWidgetStyle);
 	if (!Widget || ItemInformation.Icon == nullptr) return Widget;
 	if (ItemInformation.InstanceId.IsValid())
-	{ Widget->ItemToolTipInfo = UItemisationLibrary::ResolveToolTip(ItemInformation, nullptr); return Widget; }
+	{ Widget->ItemToolTipInfo = UItemisationLibrary::ResolveToolTip(ItemInformation, nullptr); Widget->ItemToolTipInfo.Icon = ItemInformation.Icon; return Widget; }
 	if (ControllerReference)
 	{
 		F_InventoryItem item;

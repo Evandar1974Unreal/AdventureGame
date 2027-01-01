@@ -91,6 +91,7 @@ public:
 	AGeneratedCampaignPlayer(const FObjectInitializer& ObjectInitializer);
 	UPROPERTY() TObjectPtr<class UDataTable> ArmourPresentationTable;
 	void RefreshArmourVisuals();
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Presentation") TObjectPtr<class USkeletalMeshComponent> RolledWeaponVisual;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UCameraComponent> Camera;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class USpringArmComponent> CameraBoom;
 	UPROPERTY(Replicated, VisibleAnywhere, BlueprintReadOnly) float Health = 100;
@@ -106,6 +107,7 @@ public:
 	TWeakObjectPtr<class AGeneratedChargingPoint> ChargingPoint;
 	UFUNCTION(BlueprintPure, Category="Droid|Chip") F_InventoryItem GetProcessorChip() const;
 	UFUNCTION(BlueprintCallable, Category="Droid|Chip") bool CommitProcessorProgram(const FDroidProgram& Program, FString& Error);
+	UFUNCTION(BlueprintImplementableEvent, Category="Animation") void OnDroidDamaged(float AppliedDamage, bool Disabled);
 	virtual void BeginPlay() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* Component) override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -115,10 +117,15 @@ public:
 private:
 	UPROPERTY(ReplicatedUsing=OnRep_OwnerInventory) TArray<F_InventoryItem> OwnerInventory;
 	UFUNCTION() void OnRep_OwnerInventory();
+	UFUNCTION() void HandleWeaponAttack(EItemWeaponFamily Family);
+	UFUNCTION() void HandleWeaponReload();
+	void PlayWeaponActionAnimation(bool Reload);
 	friend class AGeneratedCampaignController;
 	float InventoryReplicationWait = 0;
 	float ArmourVisualRefreshWait = 0;
 	TArray<FName> VisualizedArmourIds;
+	FName VisualizedWeaponId;
+	FName MissingWeaponSocketWarning;
 	float Forward = 0, Right = 0;
 	bool Firing = false;
 	float AIDecision = 0;
@@ -348,11 +355,12 @@ public:
 	UFUNCTION() void OnRep_Consumed();
 	void Configure(int32 Variant);
 	bool ConfigureItem(UItemCatalog* Catalog, const FLevelRecipe& Recipe, int32 PlacementId, FString& Error);
+	void RefreshPresentation();
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual bool OnActorUsed_Implementation(APlayerController* Controller) override;
 };
 
-UENUM()
+UENUM(BlueprintType)
 enum class EGeneratedEnemyState : uint8 { Patrol, Engage, Search, Return, Windup, Recovery };
 
 UCLASS()
@@ -362,17 +370,24 @@ class INVENTORYSYSTEM_API AGeneratedLevelEnemy : public ACharacter
 public:
 	AGeneratedLevelEnemy();
 	UPROPERTY(Replicated) int32 StableId = 0;
-	UPROPERTY(ReplicatedUsing=OnRep_Health) float Health = 30;
+	UPROPERTY(ReplicatedUsing=OnRep_Health, VisibleAnywhere, BlueprintReadOnly, Category = "Animation") float Health = 30;
 	UPROPERTY() FVector Home = FVector::ZeroVector;
 	UPROPERTY() TObjectPtr<AGeneratedCampaignPlayer> TargetDroid;
 	UPROPERTY() TObjectPtr<class AGeneratedLevel> OwningLevel;
 	UPROPERTY() F_InventoryItem DeathItem;
-	UPROPERTY(VisibleAnywhere) TObjectPtr<class UTextRenderComponent> AttackWarning;
-	UPROPERTY(VisibleAnywhere) EGeneratedEnemyState Behaviour = EGeneratedEnemyState::Patrol;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Presentation") TObjectPtr<class USkeletalMesh> PresentationMesh;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Presentation") TSubclassOf<class UAnimInstance> PresentationAnimation;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Presentation") FRotator PresentationRotation = FRotator(0, -90, 0);
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Presentation") TObjectPtr<class UStaticMeshComponent> PrototypeBody;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Presentation") TObjectPtr<class UTextRenderComponent> AttackWarning;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation") EGeneratedEnemyState Behaviour = EGeneratedEnemyState::Patrol;
 	int32 GoldReward = 0;
-	int32 Archetype = 1;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Animation") int32 Archetype = 1;
 	UFUNCTION() void OnRep_Health();
+	UFUNCTION(BlueprintImplementableEvent, Category = "Animation") void OnEnemyDamaged(float AppliedDamage, bool Defeated);
+	UFUNCTION(BlueprintImplementableEvent, Category = "Animation") void OnEnemyAttack(bool Windup);
 	void RestoreHealth(float Value);
+	bool ConfigurePresentation(FString& Error);
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual float TakeDamage(float Damage, const FDamageEvent& Event, AController* EventInstigator, AActor* Causer) override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -393,6 +408,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Generation") FLevelSettings Settings;
 	UPROPERTY(VisibleAnywhere, Category = "Generation") TObjectPtr<UStaticMesh> DefaultFloor;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Campaign") FString SaveSlot = TEXT("GeneratedCampaign");
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campaign|Actor Classes") TSubclassOf<AGeneratedLevelEnemy> EnemyClass;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campaign|Actor Classes") TSubclassOf<AGeneratedLevelLoot> LootClass;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campaign|Actor Classes") TSubclassOf<AGeneratedLevelControl> ControlClass;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campaign|Actor Classes") TSubclassOf<class AGeneratedChargingPoint> ChargingPointClass;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campaign|Actor Classes") TSubclassOf<AGeneratedShopTerminal> ShopClass;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campaign|Actor Classes") TSubclassOf<class AGeneratedChest> ChestClass;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campaign|Presentation") TObjectPtr<class UCampaignItemPresentation> ItemPresentation;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Itemisation") TObjectPtr<UItemCatalog> ItemCatalog;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TObjectPtr<class ALevelBuilder> Builder;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) FString LastError;
