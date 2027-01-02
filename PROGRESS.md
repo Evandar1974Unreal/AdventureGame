@@ -61,6 +61,262 @@ Multiplayer is paused and out of scope.
 
 This is a functional foundation, not a finished game or a complete art pass.
 
+## Versioned room-identity prototype
+
+An isolated `?CampaignSlot=MyRoomTest?FreshCampaign?GeneratorRoomPrototype` campaign
+uses generator version 2. It identifies room 0 as the entrance and room 3, containing
+the existing power-source control, as the generator control room; the HUD labels both.
+Resume by omitting the fresh-start options. The saved version follows restores and
+mission approvals. Room labels require the controlled droid's entire upright capsule to
+fit inside the room, including floor, ceiling and doorway edges. Default campaigns still
+use version 1, whose canonical records are unchanged. This is a prototype identity only:
+reactor art, explosive placement, countdown, squad escape, consequences, save lock and
+carrier return are not implemented.
+
+Editor and standalone Development builds passed. Eight `Adventure.LevelGenerator`
+and nine `Adventure.Campaign` automation tests passed, including version-2 room,
+capsule-boundary and checkpoint checks. Each version passed a 91-mission / 1,001-base validation and asset
+audit; all version-1 recipes and hashes matched the existing acceptance manifest. A
+fresh standalone package wrote and restored a version-2 manual checkpoint, then restored
+it in a separate process with matching layout hash, room roles, capsule boundaries,
+droid, battery and wallet. The headless check did not validate rendered labels, physical
+controls or final art.
+
+The countdown state model tests the 30-120 second range, irreversible arming, save
+eligibility, exact expiry and invalid elapsed time. Campaign snapshot creation now
+rejects saves while the model is armed or detonated; automatic scheduling pauses,
+normal base advancement is blocked, and a verified checkpoint restore clears the
+lock. All ten `Adventure.Campaign` tests passed, including a campaign fixture that
+exercises manual, automatic, browser and active checkpoint paths, failed restore and
+recovery. A fresh standalone package also tested armed save rejection and recovery in
+separate processes over real frames; the expected rejection messages were logged.
+An armed countdown also gives living standalone squad AI a temporary follow-leader
+override ahead of hold, rally and chip instructions. It preserves those settings and
+retargets after possession changes; it reports a missing leader or failed navigation.
+Hold and rally inputs are explicitly suspended while armed, so they cannot cancel a
+rider's lift ticket or modify stored orders. A real-frame editor smoke issued both
+commands during a physical lift ride and verified its paused path and subsequent arrival.
+This override is currently reachable only from automation fixtures. No gameplay action
+can arm the model: explosive inventory, placement, timer tick, HUD, escape boundary,
+real-frame evacuation and consequences still need end-to-end implementation. This
+dormant foundation does not change ordinary play. The generated shell now refreshes
+its instance bounds before creating navigation bounds, and the custom navigation data
+is configured for dynamic generation after config initialization. Editor and standalone
+Development builds passed. A real-frame headless smoke on the campaign entry map, in
+both editor and a fresh cooked standalone package, projected the leader and follower
+onto generated navigation and observed a held follower move at least 150 units toward
+the leader without a forced navigation rebuild. Campaign startup and restore now wait
+for dynamic registered navigation and a projected walkable entrance floor rather than
+only an allocated nav actor. A timeout is reported without enabling play or saving;
+readiness can recover when a floor becomes available. The persistence fixture checks
+missing-floor timeout and recovery. Runtime geometry automation checks shell and
+navigation bounds and dynamic configuration. Lift passengers now pause their exact
+navigation request during manual boarding, ride and exit; cancelling a ticket cannot
+resume a newer request, and the platform remains their physical base. In both editor and
+a fresh cooked standalone package, an armed-fixture follower crossed an ungated corridor
+and rode a lift to the leader over real frames; the smoke checked the platform base and
+paused path during travel. For the armed standalone override, followers reserve a lift
+already on their current path and stage competing approaches; a stale owner, changed
+leader or substantially moved leader releases the wait. The physical queue and squad
+instruction fixtures passed. All 42 `Adventure` tests passed before the final leader-movement
+invalidation change; its focused instruction regression passed afterward. A real-frame
+smoke on the same generated layout passed with three followers riding the lift and
+reaching the leader in both editor and a newly cooked standalone package. It observes
+approach staging or a lift queue, and checks each rider's platform base and paused path.
+The packaged run also reported the existing unavailable `CQTest.TestGameInstance` fallback.
+These checks do not verify rendered movement, obstructed routes, opposite-direction
+traffic, every generated layout or the complete escape flow.
+
+A demolition-charge item foundation now has a separate canonical definition and
+source stream; it does not add a candidate to the version-4 equipment catalog or
+change existing equipment loot. Exact charges do not stack and their identity is
+validated against their recorded seed. A snapshot containing one explicitly uses
+schema 9; schema-8 and older projections remain unchanged, and schema 8 rejects the
+new item. Editor automation checked the charge, source determinism, forged identity,
+checkpoint validation, snapshot stamping and exact shop/chest transactions. All 44
+`Adventure` tests passed after the profile-boundary and startup-guard changes; focused
+startup tests passed after the final tick guard. The chest test also checked that
+graphical, keyboard and hotbar use cannot consume the not-yet-usable charge. Editor
+and standalone Development builds passed. Isolated
+editor and fresh cooked standalone processes wrote and restored the same schema-9 item
+and produced matching charge and equipment catalog fingerprints.
+Older binaries cannot read schema 9. Existing droid-profile versions do not support
+charges: remove them before exporting or returning a guest. Rejected transfers preserve
+the droid and do not stage a profile. An internal placement preflight checks standalone
+control, exact charge, timer, generator-room containment and a clear floor footprint.
+A private test-only transaction consumes the exact charge, creates a level-owned
+placeholder and arms the countdown; rejected requests retain the item and state, and a
+verified checkpoint restore clears the planted record and actor. The campaign persistence
+and countdown tests passed, and isolated editor and fresh cooked-package smokes verified
+the private planted countdown advances over real game frames. The cooked run still logs
+the existing `CQTest.TestGameInstance` fallback. A private, non-mutating entrance
+assessment identifies exact droid IDs whose upright capsules fit wholly inside the
+entrance; it includes disabled droids and rejects invalid identities without changing
+its output. On expiry, the test-only flow captures those identities, the full squad
+roster in slot order and the controlled droid's identity and health; invalid state is
+reported and checkpoint restore clears the capture. Focused automation and a fresh cooked
+real-frame smoke verified expiry, capture and countdown text states; a separate packaged
+schema-9 checkpoint write and restore retained the exact charge. The private assessment
+also lists droids outside the entrance in squad order and marks a controlled droid outside
+or disabled as requiring restore. All 12 `Adventure.Campaign` editor tests passed, including
+assessment validation and failed/successful restore; a fresh cooked real-frame expiry smoke
+verified the controlled-droid assessment. A private, read-only loss-free evacuation
+preflight requires the completed objective, a living controlled droid, all four droids
+fully inside the entrance and no active lift transfers or lift bases. A private staging
+helper builds and populates the next approved base in the same mission and validates an
+in-memory checkpoint without writing it, advancing the level or unlocking saves. It rechecks
+readiness, destroys failed candidates and preserves the live save generation. A private,
+test-only loss-free transaction stages and verifies that checkpoint, commits the next base,
+and restores the squad after navigation is ready; failed writes keep the current base and
+save lock. This direct next-base transition is a placeholder, not the carrier return journey,
+and base 11 is unsupported. Editor automation covers staging, exact item identity, injected
+failures and successful commit. All 12 campaign tests plus normal runtime advancement and
+squad continuity passed. Both Development targets built, and a fresh cooked package passed
+separate-process checkpoint write and restore smokes. The focused editor test and packaged
+smokes also verified that a disabled droid already at the entrance retains its identity and
+zero health; they do not implement carrying. The existing `CQTest.TestGameInstance` fallback
+remains. The private transaction now writes and verifies an evacuation intent marker before
+writing the destination checkpoint. If checkpoint read-back fails, the current build retains
+that marker and refuses startup or checkpoint operations rather than accepting an ambiguous
+newer file. Editor tests inject that failure, check marker-only startup and verify a replaced
+marker is preserved; all 13 campaign regressions plus normal runtime advancement and squad
+continuity passed before the final marker recheck, and both focused tests passed afterward.
+The marker is now a versioned, checksummed intent binding the campaign and exact previous and
+proposed checkpoint identities. A read-only inspection distinguishes missing or mismatched
+files without selecting either checkpoint; older or damaged markers remain blocked. Focused
+editor tests cover invalid intent, changed and missing destination, and output preservation.
+A private test-only check now stages either exact checkpoint through the same recipe approval,
+actor population, entity restoration and migration checks as ordinary loading, destroys the
+candidate and rechecks file identities without selecting or changing a save. Inspection now
+rechecks the marker and staging requires the same intent observed by inspection; the focused
+persistence test rejects a different valid marker substituted between those steps. This does
+not provide atomic filesystem transactions or prevent simultaneous external writes. Editor
+tests also verify both candidates, unchanged live state, cleanup after entity restoration
+failure, and rejection of content-incompatible or externally changed records. All 13 campaign
+tests plus normal runtime advancement and squad continuity passed after the latest intent-race
+change, along with both Development builds. A fresh cooked package passed normal write/restore,
+injected read-back failure, staging both candidates and separate-process inspection after the
+change. The existing packaged `CQTest.TestGameInstance` fallback remains. The staging check
+is not a recovery command and does not verify navigation or commit a selection. Automatic
+recovery is not implemented; preserve all files if this error occurs. Older builds do not
+recognize the marker, external marker deletion can defeat this guard, and filesystem crash
+durability has not been established.
+These limitations must be resolved before player-facing use. Outside is not
+yet a final loss decision, and loss and
+recovery are not implemented. The prototype HUD has not been visually playtested. Charges are
+not stocked, obtainable or usable in ordinary gameplay; player-facing planting and consequences
+remain unimplemented.
+
+## Fresh-start campaign guard
+
+The existing opt-in campaign accepts `?CampaignSlot=MyNewCampaign?FreshCampaign`
+to require an explicit unused campaign slot. It rejects existing checkpoint, manual
+save and autosave files instead of loading or replacing them; omit `?FreshCampaign`
+to resume normally. This starts the existing base prototype, not the planned carrier/wilderness expedition.
+Editor and standalone Development builds passed. Seven `Adventure.Campaign` tests
+passed, including fresh-slot validation and the persistence loop; a separate startup
+conflict test also passed, verifying a checkpoint appearing before play is preserved.
+An initialization-error guard also prevents invalid startup options from constructing a
+level or writing a fallback checkpoint; its isolated editor regression and a fresh cooked
+package reproduction passed. The package still logs the pre-existing missing
+`CQTest.TestGameInstance` fallback. A separate standalone package passed isolated
+checkpoint write and separate-process restore. No rendered playtest was performed.
+
+## Standalone manual save slots
+
+The existing base campaign has ten campaign-bound manual slots. F6 cycles the slot,
+F7 immediately saves it and F8 immediately restores it; F5/F9 retain their existing
+checkpoint behavior. Manual slots use alternating validated generations and the
+existing safe-room snapshot. A manual restore builds a candidate and writes a new
+active checkpoint before committing the replacement level. Foreign and damaged
+saves are rejected, as are changes to slots already observed in the session. The
+planned explosive escape save lock is not implemented.
+
+Editor and standalone Development builds passed. All eight `Adventure.Campaign`
+tests passed, including manual overwrite, invalid/foreign/corrupt-slot rejection and
+verified active rollback. A freshly packaged standalone game saved and restored a
+manual slot over real engine frames; a separate process restored the resulting active
+checkpoint with the same droid and battery identities and wallet. The smoke did not
+exercise physical key input or rendered UI. The package retained the existing CQTest
+GameInstance warning and fallback.
+
+## Standalone save browser
+
+F11 opens a native real-time browser for ten manual and three autosave slots. It
+shows selection metadata and requires two matching button presses before saving
+or restoring; selection changes, refreshes and autosave rotation invalidate a pending
+confirmation. Autosaves cannot be manually overwritten. The browser remains available
+when the controlled droid is disabled and closes on possession changes. Existing
+quick-key actions remain immediate; the explosive escape save lock is not implemented.
+
+Editor and standalone Development builds passed. Campaign automation exercised the
+widget tree and real button callbacks, slot selection, confirmation, manual save and
+restore, and rotation during confirmation. A freshly packaged standalone game used the
+browser callbacks to save and restore, then recovered the restored checkpoint in a
+separate process with matching squad and battery identities and wallet. This did not
+verify rendered layout or physical mouse input. The existing CQTest fallback was logged.
+
+## Standalone rotating autosaves
+
+Three campaign-bound autosave slots rotate by oldest verified generation. The default
+interval is ten minutes of active play; Home cycles 5/10/15/30 minutes. The selected
+interval persists separately from campaign saves across standalone sessions using
+alternating validated settings files. Damaged or externally changed settings are
+reported and not overwritten; a load failure uses ten minutes for that session and
+disables interval changes. Page Up cycles the selected slot and Page Down immediately
+restores it to a new active checkpoint. Unsafe saves report an error and retry after
+30 seconds; loading and paused time do not advance the timer. Slot numbers are not
+age rankings, and no explosive escape save lock exists. Cycling a slot
+reports whether it is empty or its mission, base and generation; higher autosave
+generations are newer.
+
+Editor and standalone Development builds and all nine `Adventure.Campaign` tests
+passed. Tests cover interval persistence, startup, invalid/corrupt settings, external
+changes and sequence exhaustion, alongside the ten-minute threshold, unsafe retry,
+four-save rotation and slot bounds. A fresh standalone package rotated saves and
+restored the resulting active checkpoint in a separate process, including squad,
+battery identity and wallet. A later fresh package wrote a 15-minute interval to
+isolated settings and restored it with the checkpoint in a separate process. No physical
+input or rendered UI acceptance was performed; the existing CQTest fallback was logged.
+
+## Squad status readout
+
+The existing four-droid strip now shows each droid's equipped weapon and current
+instruction or control state as well as health and battery. Disabled, idle and
+unavailable droids are distinguished. With inventory open, its panels select droids
+through the existing possession checks; switching closes inventory and any chest.
+The strip does not intercept mouse input during ordinary play. Long labels can clip
+on narrow screens, but their full text is available on hover with inventory open;
+docking and module controls are not yet implemented. The existing text HUD has been
+moved below the strip.
+
+Editor and standalone Development builds passed. Eight `Adventure.Campaign` tests
+passed, and the final UI test additionally covers selection, tooltip text, disabled
+and unavailable states, and invalidating an open chest drag on switching. A freshly
+packaged standalone game passed headless startup, chest/shop callbacks and checkpoint
+write and separate-process restore; this did not exercise a physical panel click.
+The updated strip still requires rendered usability and resolution testing.
+
+## Prototype squad battery transfer
+
+In standalone, the controlled droid can aim at a living squadmate within 250 units
+and press T to transfer up to 25 energy between distinct installed batteries. The
+interaction validates squad membership, clear reach and both exact battery instances;
+invalid, empty, full or unsafe-to-represent transfers are rejected without mutation.
+When rounding prevents the requested amount, bounded smaller attempts preserve exact
+charge rather than rejecting immediately. Battery identities and charge remain in
+checkpoint state. The prototype still allows reduced movement at zero power; shutdown
+and the full GDD recovery system are not yet implemented.
+
+Editor and standalone Development builds passed. The three `Adventure.DroidPower`
+tests and all eight `Adventure.Campaign` tests passed, including input aiming,
+obstruction, invalid requests and a serialized transfer round-trip. The later fractional
+transfer retry passed targeted physical-power and aimed-input tests. A newly packaged standalone
+campaign passed headless fresh startup and checkpoint write and separate-process
+restore using the economy smoke; this did not exercise recharge in the packaged game.
+The package logged the existing unavailable CQTest GameInstance and used its fallback.
+Rendered aiming and physical input remain unverified.
+
 ## Editable campaign Blueprint foundation
 
 - An opt-in Blueprint Game Mode and children for droids, enemies, pickups,
@@ -291,7 +547,8 @@ code alone is not sufficient evidence that every test passed.
    objective, and use the exit.
 
 Controls: WASD to move, mouse to look, E to use, left click to attack (hold for
-automatic/spray), R to reload, and V to scan. F1-F4 switch droids; H toggles AI
+automatic/spray), R to reload, and V to scan. Aim at a nearby squadmate and press T
+to transfer up to 25 battery energy. F1-F4 switch droids; H toggles AI
 hold/follow; G rallies AI squadmates; P opens the real-time chip editor. I opens
 the graphical inventory; use mouse drag/drop and right-click actions, or Up/Down,
 Enter, C and X for the legacy keyboard actions. Number keys 1-8 use hotbar entries.

@@ -81,6 +81,21 @@ bool FGeneratedEconomy::Roll(const FLevelRecipe& Recipe, UItemCatalog* Catalog, 
 	return UItemisationLibrary::RollItem(Catalog, Id, RollSeed, Tier, Quality, Item, Error);
 }
 
+bool FGeneratedEconomy::DemolitionCharge(const FLevelRecipe& Recipe, const FString& Domain, int32 Index, F_InventoryItem& Item, FString& Error)
+{
+	Error.Empty();
+	int32 Seed = 0;
+	if (!Recipe.GetSeed(Seed, Error) || (Domain != TEXT("shop") && Domain != TEXT("chest")) || Index < 0)
+	{ if (Error.IsEmpty()) { Error = TEXT("Invalid demolition charge source."); } return false; }
+	UItemCatalog* Charges = UItemCatalog::CreateDemolitionDefault(GetTransientPackage());
+	if (!Charges->Validate(Error)) { return false; }
+	const FString Hash = FLevelArchitect::Digest(Recipe.Canonical() + TEXT("|demolition-v1|") + Domain + FString::Printf(TEXT("|%d|"), Index) + Charges->Fingerprint());
+	const uint64 Hi = FParse::HexNumber(*Hash.Left(8));
+	const uint64 Lo = FParse::HexNumber(*Hash.Mid(8, 8));
+	const int64 ChargeSeed = int64(((Hi << 32) | Lo) & uint64(MAX_int64));
+	return UItemisationLibrary::RollItem(Charges, TEXT("Utility.DemolitionCharge"), ChargeSeed, 1, E_Quality::Q_Common, Item, Error);
+}
+
 int32 FGeneratedEconomy::BuyPrice(const F_InventoryItem& Item)
 {
 	return 50 + FMath::Clamp(Item.Instance.Tier, 1, 64) * 10 + int32(Item.Quality) * 20;

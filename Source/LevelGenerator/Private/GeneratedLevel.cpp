@@ -28,6 +28,17 @@ FVector AGeneratedLevel::PlacementLocation(const FLevelPlacement& Placement) con
 	return GetActorTransform().TransformPosition(FVector(Layout.Rooms[Placement.Room].Center + Placement.Offset));
 }
 
+bool AGeneratedLevel::ContainsUprightCapsule(int32 RoomIndex, const FVector& WorldCenter, double Radius, double HalfHeight) const
+{
+	if (!Layout.Rooms.IsValidIndex(RoomIndex) || WorldCenter.ContainsNaN() || !FMath::IsFinite(Radius) ||
+		!FMath::IsFinite(HalfHeight) || Radius <= 0 || HalfHeight < Radius ||
+		!GetActorRotation().IsNearlyZero() || !GetActorScale3D().Equals(FVector::OneVector)) { return false; }
+	const FLevelRoom& Room = Layout.Rooms[RoomIndex];
+	const FVector Local = GetActorTransform().InverseTransformPosition(WorldCenter) - FVector(Room.Center);
+	return !Local.ContainsNaN() && FMath::Abs(Local.X) + Radius <= Room.HalfSize.X && FMath::Abs(Local.Y) + Radius <= Room.HalfSize.Y &&
+		Local.Z - HalfHeight >= 0 && Local.Z + HalfHeight <= 300;
+}
+
 void AGeneratedLevel::Passage(const FLevelLink& Link)
 {
 	const FVector A(Link.Start), B(Link.End);
@@ -165,7 +176,12 @@ bool AGeneratedLevel::Build(const FLevelLayout& InLayout, const ULevelModuleCata
 		}
 	}
 	for (const FLevelLink& Link : Layout.Links) { Passage(Link); }
+	Structure->UpdateBounds();
+	Structure->MarkRenderTransformDirty();
+	for (UInstancedStaticMeshComponent* Detail : Details) { Detail->UpdateBounds(); Detail->MarkRenderTransformDirty(); }
+	if (Structure->Bounds.BoxExtent.IsNearlyZero()) { Error = TEXT("Generated structural bounds are empty."); return false; }
 	if (bGeometryOnly) { bReady = true; return true; }
+	FNavigationSystem::UpdateComponentData(*Structure);
 	const int32 Expected = Layout.Links.FilterByPredicate([](const FLevelLink& L) { return L.Kind == ELevelConnection::Lift || L.RequiredFlags != 0; }).Num();
 	if (Mechanisms.Num() != Expected) { Error = TEXT("Failed to spawn a door/lift."); return false; }
 	if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))

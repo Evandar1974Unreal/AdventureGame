@@ -16,6 +16,8 @@
 #include "DroidSquad.h"
 #include "DroidGuestTransfer.h"
 #include "GeneratedShop.h"
+#include "CampaignAutosaveSettings.h"
+#include "BaseEscapeCountdown.h"
 #include "GeneratedCampaign.generated.h"
 
 class UTextBlock;
@@ -84,6 +86,30 @@ public:
 };
 
 UCLASS()
+class INVENTORYSYSTEM_API UGeneratedEvacuationIntent : public USaveGame
+{
+	GENERATED_BODY()
+public:
+	UPROPERTY() int32 Version = 1;
+	UPROPERTY() FGuid CampaignId;
+	UPROPERTY() int32 PreviousSequence = 0;
+	UPROPERTY() FString PreviousChecksum;
+	UPROPERTY() int32 DestinationSequence = 0;
+	UPROPERTY() FString DestinationChecksum;
+	UPROPERTY() FString Checksum;
+	bool Seal(FString& Error);
+	bool Validate(FString& Error) const;
+};
+
+struct FEvacuationRecoveryInspection
+{
+	FString IntentChecksum;
+	bool PreviousMatches = false;
+	bool DestinationPresent = false;
+	bool DestinationMatches = false;
+};
+
+UCLASS()
 class INVENTORYSYSTEM_API AGeneratedCampaignPlayer : public ABaseCharacter
 {
 	GENERATED_BODY()
@@ -114,6 +140,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual float TakeDamage(float Damage, const FDamageEvent& Event, AController* EventInstigator, AActor* Causer) override;
 	void ResetMovement();
+	bool RechargeSquadmate(AGeneratedCampaignPlayer* Target, FString& Error);
 private:
 	UPROPERTY(ReplicatedUsing=OnRep_OwnerInventory) TArray<F_InventoryItem> OwnerInventory;
 	UFUNCTION() void OnRep_OwnerInventory();
@@ -121,6 +148,13 @@ private:
 	UFUNCTION() void HandleWeaponReload();
 	void PlayWeaponActionAnimation(bool Reload);
 	friend class AGeneratedCampaignController;
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	friend class AGeneratedCampaignGameMode;
+#endif
+#if WITH_DEV_AUTOMATION_TESTS
+	friend class FCampaignChestUITest;
+	friend class FDroidAIExecutionTest;
+#endif
 	float InventoryReplicationWait = 0;
 	float ArmourVisualRefreshWait = 0;
 	TArray<FName> VisualizedArmourIds;
@@ -133,12 +167,19 @@ private:
 	double FailedGoalUntil = 0;
 	TWeakObjectPtr<AActor> AIPathGoal;
 	TWeakObjectPtr<AActor> FailedGoal;
+	TWeakObjectPtr<class ALevelLiftLink> EscapeApproachWaiting;
+	TWeakObjectPtr<AActor> EscapeApproachGoal;
+	FVector EscapeApproachPoint = FVector::ZeroVector;
+	FVector EscapeApproachLeaderPoint = FVector::ZeroVector;
 	void EvaluateInstructions();
 	void StopFire();
 	void ForwardDown(); void ForwardUp(); void BackDown(); void BackUp();
 	void RightDown(); void RightUp(); void LeftDown(); void LeftUp();
 	void Yaw(float Value); void Pitch(float Value);
 	void Use(); void Fire(); void Save(); void Load();
+	void RechargeSquadmateInput();
+	void NextManualSlot(); void SaveManualSlot(); void LoadManualSlot();
+	void NextAutosaveSlot(); void LoadAutosaveSlot(); void ChangeAutosaveInterval();
 	void ReloadWeapon(); void ToggleInventory(); void NextItem(); void PreviousItem();
 	void EquipSelected(); void ConsumeSelected(); void DropSelected(); void Scan();
 	void RequestSelectedAction(EDroidRemoteAction Action);
@@ -203,12 +244,14 @@ public:
 	UFUNCTION() void CloseProgramEditor();
 	void ToggleSessionPanel();
 	UFUNCTION() void CloseSessionPanel();
+	void ToggleSaveBrowser();
+	UFUNCTION() void CloseSaveBrowser();
 	bool OpenShop(class AGeneratedShopTerminal* Terminal);
 	UFUNCTION() void CloseShop();
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
 	void EconomySmoke(const FString& Phase);
 #endif
-	bool IsProgramming() const { return ProgramEditor != nullptr || SessionPanel != nullptr || ShopWidget != nullptr; }
+	bool IsProgramming() const { return ProgramEditor != nullptr || SessionPanel != nullptr || ShopWidget != nullptr || SaveBrowser != nullptr; }
 	UFUNCTION() void HandleProgramSubmitted(const FDroidProgram& Program);
 	UFUNCTION(Exec) void SquadSmoke();
 	UFUNCTION(Exec) void GuestOffer(const FString& ProfileGuid);
@@ -243,6 +286,11 @@ public:
 private:
 	void CreateCampaignSquadStatus();
 	void RefreshCampaignSquadStatus();
+	void SelectSquadStatus(int32 Slot);
+	UFUNCTION() void SelectSquadStatusOne();
+	UFUNCTION() void SelectSquadStatusTwo();
+	UFUNCTION() void SelectSquadStatusThree();
+	UFUNCTION() void SelectSquadStatusFour();
 	void UseHotbarOne(); void UseHotbarTwo(); void UseHotbarThree(); void UseHotbarFour();
 	void UseHotbarFive(); void UseHotbarSix(); void UseHotbarSeven(); void UseHotbarEight();
 	friend class AGeneratedCampaignGameMode;
@@ -254,12 +302,15 @@ private:
 	UPROPERTY() TObjectPtr<class UDroidChipWidget> ProgramEditor;
 	UPROPERTY() TObjectPtr<class UDroidSessionWidget> SessionPanel;
 	UPROPERTY() TObjectPtr<class UGeneratedShopWidget> ShopWidget;
+	UPROPERTY() TObjectPtr<class UCampaignSaveBrowser> SaveBrowser;
 	UPROPERTY() TObjectPtr<class UGeneratedDroidProfile> GuestOfferProfile;
 	FGuid GuestOfferControlledDroid;
 	UPROPERTY() TObjectPtr<class UInventoryLayoutWidget> CampaignInventoryUI;
 	TWeakObjectPtr<class AGeneratedChest> OpenCampaignChest;
 	TWeakObjectPtr<class AGeneratedCampaignPlayer> ChestDroid;
 	uint32 ChestSession = 0;
+	UPROPERTY() TObjectPtr<class UBorder> CampaignSquadStatusBackground;
+	UPROPERTY() TArray<TObjectPtr<class UButton>> CampaignSquadStatusButtons;
 	UPROPERTY() TArray<TObjectPtr<UTextBlock>> CampaignSquadStatusSlots;
 	TMap<FGuid, TArray<F_ItemInformation>> DroidHotbars;
 	TMap<FGuid, TArray<int32>> DroidHotbarSourceSlots;
@@ -427,6 +478,8 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) int32 Gold = 0;
 	bool CreditGold(int32 Amount, FString& Error);
 	bool EnsureCampaignIdentity(FString& Error);
+	static bool ValidateFreshCampaignSlot(const FString& Slot, FString& Error);
+	static bool InspectPendingEvacuation(const FString& Slot, FEvacuationRecoveryInspection& Out, FString& Error);
 	bool CancelGuestTransfer(AGeneratedCampaignController* Host, UGeneratedDroidProfile& Profile, FDroidCancellationReceipt& Receipt, FString& Error);
 	bool CancelGuestOffer(AGeneratedCampaignController* Host, AGeneratedCampaignController* Guest, FString& Error);
 	virtual void StartPlay() override;
@@ -438,7 +491,18 @@ public:
 	UFUNCTION(BlueprintCallable) bool AdvanceBase();
 	UFUNCTION(BlueprintCallable) bool SaveCampaign();
 	UFUNCTION(BlueprintCallable) bool LoadCampaign();
+	bool SaveManualCampaign(int32 Slot);
+	bool LoadManualCampaign(int32 Slot);
+	bool SaveAutosave();
+	bool LoadAutosave(int32 Slot);
+	bool DescribeSaveSlot(bool Automatic, int32 Slot, FString& Description);
+	bool ChangeAutosaveInterval(FString& Error);
+	int32 ManualSlot = 1;
+	int32 AutosaveSlot = 1;
+	int32 AutosaveMinutes = 10;
 	UFUNCTION(BlueprintPure) bool IsLoading() const { return AwaitingNavigation; }
+	bool IsEscapeArmed() const { return EscapeCountdown.GetState() == EBaseEscapeCountdownState::Armed; }
+	FString DemolitionCountdownText() const;
 	bool SwitchDroid(AGeneratedCampaignController* Controller, int32 Slot);
 	bool ImportGuest(AGeneratedCampaignController* Host, class UGeneratedDroidProfile& Profile, int32 Slot, FString& Error);
 	bool ReturnGuest(AGeneratedCampaignController* Host, const FGuid& TransferId, FDroidReturnReceipt& Receipt, FString& Error);
@@ -451,6 +515,10 @@ public:
 #if WITH_DEV_AUTOMATION_TESTS
 	TFunction<void()> ExportAfterStagingForTest;
 	TFunction<bool()> ExportAfterRetirementCommitForTest;
+	bool FailEvacuationReadBackForTest = false;
+	TFunction<void()> EvacuationAfterWriteForTest;
+	TFunction<void()> EvacuationAfterInspectionForTest;
+	TFunction<void()> EvacuationAfterStagingForTest;
 #endif
 	bool ApproveGuestOffer(AGeneratedCampaignController* Host, AGeneratedCampaignController* Guest, int32 Slot, FString& Error);
 	bool DeliverGuestReturn(AGeneratedCampaignController* Host, AGeneratedCampaignController* Guest, FString& Error);
@@ -459,19 +527,60 @@ public:
 	bool Populate(class AGeneratedLevel* Level);
 private:
 	friend class AGeneratedCampaignController;
+	friend class AGeneratedCampaignPlayer;
 #if WITH_DEV_AUTOMATION_TESTS
 	friend class FDroidAIExecutionTest;
+	friend class FCampaignChestUITest;
+	friend class FCampaignLoopTest;
 #endif
+	bool PrepareDemolitionPlacement(AGeneratedCampaignController* Controller, const FGuid& DroidId, int32 BagSlot,
+		const FGuid& ItemId, int32 Seconds, FVector& FloorLocation, FString& Error) const;
+	bool PlantDemolitionCharge(AGeneratedCampaignController* Controller, const FGuid& DroidId, int32 BagSlot,
+		const FGuid& ItemId, int32 Seconds, FString& Error);
+	bool AssessEntrancePresence(TArray<FGuid>& PresentDroids, FString& Error) const;
+	bool CheckSquadLiftClear(FString& Error) const;
+	bool CheckDemolitionEvacuationReady(FString& Error) const;
 	void ReleaseNetworkGuest(AGeneratedCampaignController* Controller);
+	FCampaignAutosaveSettingsStore AutosaveSettings;
 	int32 SaveSequence = 0;
 	FString SaveChecksum;
+	FString StartupError;
+	TMap<int32, TPair<int32, FString>> ManualGenerations;
+	TMap<int32, TPair<int32, FString>> AutosaveGenerations;
+	float AutosaveElapsed = 0;
+	FBaseEscapeCountdown EscapeCountdown;
+	UPROPERTY() F_InventoryItem PlantedDemolitionCharge;
+	TWeakObjectPtr<AActor> PlantedDemolitionActor;
+	TArray<FGuid> SquadAtDetonation;
+	TArray<FGuid> EntrancePresenceAtDetonation;
+	FGuid ControlledDroidAtDetonation;
+	float ControlledHealthAtDetonation = 0;
+	FBaseDetonationAssessment DetonationAssessment;
+	bool HasDetonationPresence = false;
+	TMap<TWeakObjectPtr<class ALevelLiftLink>, TWeakObjectPtr<AGeneratedCampaignPlayer>> EscapeLiftApproaches;
 	bool AwaitingNavigation = false;
 	bool StartSquadSmoke = false;
 	bool AllowListenTest = false;
+	bool FreshCampaignRequested = false;
+	bool GeneratorRoomPrototype = false;
 	bool SessionEnding = false;
 	float NavigationWait = 0;
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
 	void TickListenSmoke();
+	void TickEscapeMovementSmoke();
+	void TickDemolitionPlantSmoke();
+	int32 DemolitionPlantSmokePhase = 0;
+	double DemolitionPlantSmokeStarted = 0;
+	bool ManualSmokeStarted = false;
+	bool EscapeSaveSmokeStarted = false;
+	int32 EscapeMovementSmokePhase = 0;
+	int32 EscapeMovementDestinationRoom = INDEX_NONE;
+	bool EscapeMovementSawLiftRide = false;
+	bool EscapeMovementSawLiftQueue = false;
+	bool EscapeMovementTestedOrders = false;
+	int32 EscapeMovementQueueRideMask = 0;
+	double EscapeMovementSmokeStarted = 0;
+	double EscapeMovementInitialDistance = 0;
 	double ListenSmokeNext = 0;
 	int32 ListenSmokePhase = 0;
 	TWeakObjectPtr<AGeneratedCampaignController> ListenSmokeGuest;
@@ -488,8 +597,15 @@ private:
 	void UpdateNetworkClaims();
 	bool GuestSlotReady(AGeneratedCampaignController* Host, int32 Slot, FString& Error) const;
 	void ApplyGuestSlot(int32 Slot, const FGeneratedDroidSave& State);
-	bool WriteSave(UGeneratedCampaignSave* Save);
+	bool WriteSave(UGeneratedCampaignSave* Save, int32 NextSequence = 0, bool EvacuationWrite = false);
+	bool PrepareRestoreCandidate(UGeneratedCampaignSave* Save, class AGeneratedLevel*& Candidate, TArray<FLevelLayout>& Mission);
+	bool CheckPendingEvacuationCandidate(bool Destination, FString& Error);
+	bool RestoreCampaign(UGeneratedCampaignSave* Save, bool Manual);
 	UGeneratedCampaignSave* Snapshot(class AGeneratedLevel* Level, bool AtEntrance);
+	UGeneratedCampaignSave* CaptureSnapshot(class AGeneratedLevel* Level, bool AtEntrance, bool ForPreparedEvacuation);
+	// The caller owns an uncommitted candidate and must revalidate before any later commit.
+	bool PrepareLossFreeEvacuation(class AGeneratedLevel*& Candidate, UGeneratedCampaignSave*& Checkpoint, FString& Error);
+	bool CompleteLossFreeEvacuation(FString& Error);
 	bool RestoreEntities(class AGeneratedLevel* Level, const UGeneratedCampaignSave& Save);
 	FTransform Entrance(const class AGeneratedLevel& Level) const;
 };

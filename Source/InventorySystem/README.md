@@ -18,9 +18,34 @@ The generated campaign is the playable integration point. Existing droid invento
 container, hotbar and tooltip routes also preserve rolled items. The existing droid's
 native equipment component reads its 26-slot equipment prefix; each campaign droid
 has a separate 64-slot baseline bag, upgradeable to 128 slots, and equipment array, shown through the existing graphical
-inventory/equipment/hotbar widgets, with a four-droid health/energy status strip.
-Drag payloads are bound to the selected droid and exact source item; switching droids
-refreshes the view without reinitializing gear.
+inventory/equipment/hotbar widgets. The four-droid status strip shows health, battery,
+equipped weapon and current instruction or control state, refreshing five times per
+second. With inventory open, click a panel to select that droid; a successful switch
+closes inventory and any chest, invalidating stale interactions. During ordinary play
+the strip does not intercept mouse input; F1-F4 remain available. Long text can be
+clipped in narrow panels; hover over a panel while inventory is open for its full
+status. Docking is not implemented. Drag payloads are bound to the selected droid and
+exact source item; switching droids refreshes the view without reinitializing gear.
+
+For a separate room-identity prototype, start the campaign map with an unused
+`?CampaignSlot=MyRoomTest?FreshCampaign?GeneratorRoomPrototype`. It uses generator
+version 2 and labels the entrance and generator control rooms on the HUD while the
+controlled droid's upright capsule is fully within the room volume, not straddling a
+doorway. Omit both fresh-start options when resuming that slot; its saved recipe retains
+version 2. The ordinary campaign still starts with version 1. This is not a timed escape,
+plantable explosive, playable save lock, final generator model or carrier return. The
+countdown model and snapshot guard are tested together, but no gameplay action arms the
+countdown; ordinary saves remain available under their existing conditions. When armed by
+an automation fixture, living AI squad members prioritize following the controlled droid
+instead of hold, rally or chip rules, without changing those settings. Hold and rally inputs
+are suspended until the override ends, so they cannot interrupt a lift rider. Followers stage their
+approaches when another droid is using a lift on their path, and reconsider the wait when
+the leader changes or moves substantially. A headless real-frame campaign-map smoke verifies
+a corridor crossing and three followers riding a lift in editor and a cooked standalone
+package on one generated layout. Startup and restore wait for a walkable generated entrance;
+a navigation timeout is reported and does not unlock play or saving. This remains dormant
+foundation, not a playable evacuation; obstructed routes, opposite-direction traffic,
+other layouts and rendered movement still need validation.
 
 The campaign pawn uses BR_Frame01 with ABP_DroidTest and the 21 slot meshes referenced
 by the authored ItemDataTable. This art mapping only controls appearance: item rolls,
@@ -121,6 +146,12 @@ Rendered art fitting and physical-pointer acceptance remain separate checks.
 
 Open `/Game/Generated/CampaignEntry` and play standalone. Existing default maps
 are unchanged. Use `?CampaignSlot=MyCampaign` for a separate checkpoint pair.
+To require a fresh campaign, start with `?CampaignSlot=MyNewCampaign?FreshCampaign`;
+this requires an explicit unused slot and rejects existing checkpoints, manual saves
+or autosaves without modifying them. Invalid startup options stop initialization rather
+than starting or saving a fallback campaign. Omit `?FreshCampaign` when reopening the
+campaign to resume it. This starts the current generated-base prototype, not the planned
+carrier expedition.
 
 | Input | Action |
 | --- | --- |
@@ -129,6 +160,7 @@ are unchanged. Use `?CampaignSlot=MyCampaign` for a separate checkpoint pair.
 | Left click | Attack; hold for automatic and spray weapons |
 | R | Reload |
 | V | Scan for the nearest enemy or pickup within sensor range |
+| T | Aim at a nearby squadmate and transfer battery charge |
 | F1-F4 | Switch the directly controlled droid |
 | H / G | Toggle AI hold/follow / rally AI squadmates |
 | P | Open or close the installed chip's real-time program editor |
@@ -141,7 +173,48 @@ are unchanged. Use `?CampaignSlot=MyCampaign` for a separate checkpoint pair.
 | C / Shift+C | Use selected supplies/fuel/portable battery; reverse portable transfer |
 | X | Drop selected bag item with its exact rolls and ammunition |
 | F5 / F9 | Checkpoint / restore |
+| F6 / F7 / F8 | Cycle manual slot 1-10 / save / restore (standalone) |
+| Page Up / Page Down | Cycle autosave slot 1-3 / restore it (standalone) |
+| Home | Cycle autosave interval: 5, 10, 15, 30 minutes (standalone) |
 | F10 | Open or close the real-time session and guest-profile panel |
+| F11 / Escape | Open or close the standalone save browser |
+
+F11 opens a real-time browser for all ten manual and three autosave slots. Select a
+slot to see its mission, base and generation, or an error if it is unavailable. Save
+or Restore requires pressing the corresponding button twice; selecting another slot
+or refreshing cancels confirmation. If the selected autosave rotates between clicks,
+review it and confirm again. Manual saves can be overwritten; autosave slots are
+reserved for automatic rotation. Restoring immediately replaces the active checkpoint
+and level after confirmation. The world does not pause while the browser is open.
+Close inventory and other panels first. The browser remains available when the
+controlled droid is disabled so that a previous save can be restored.
+
+Manual slots start at 1 on launch; the HUD shows the selection. Cycling a slot reports
+whether it is empty or shows its mission, base and generation; higher autosave
+generations are newer. F7 replaces the selected manual slot immediately, and F8
+restores it immediately. Each slot has its own
+alternating verified files, is bound to the current campaign identity, and uses the
+same safe-room and squad requirements as a checkpoint. Restoring a manual slot writes
+a new active checkpoint before replacing the level, so the rollback survives restart.
+Foreign and damaged files are rejected; changes to a manual slot after it was observed
+in the current session are rejected too. Three separate autosave slots rotate by oldest
+verified generation. The interval defaults to ten minutes of active play; Home changes
+it persistently for standalone campaigns on this installation, independent of campaign
+slots. Its two alternating settings files (`Adventure.Settings.Autosave.A.sav` and
+`Adventure.Settings.Autosave.B.sav` in the platform's SaveGames directory) are validated
+and read back after writing. Damaged, unsupported or externally changed settings are
+reported and not overwritten; if loading fails, this session uses ten minutes and
+interval changes remain disabled. Back up and resolve the reported settings files
+before restarting. Settings detect external changes observed before a write, not
+simultaneous writers.
+Changing the interval retains elapsed active play since the last autosave. Unsafe
+snapshots report an error and retry after 30 seconds; loading and paused time do not
+advance the timer. Autosave restore also writes a new active checkpoint. Three ten-minute
+saves offer an approximate, not guaranteed, 30-minute rewind. The slot number is a
+storage position, not an age ranking.
+
+The planned explosive escape save lock is not implemented. Physical mouse and rendered
+browser usability require playtesting.
 
 ### Guest profiles and experimental sessions
 
@@ -339,6 +412,12 @@ energy and 100 generator fuel. Migration preserves old energy without granting f
 - Right-click/C on a portable battery transfers into the installed internal battery.
   Shift-right-click/Shift-C charges the portable battery in reverse. Empty/full stores
   report failure; transfers never create free energy. Spent physical items remain.
+- In standalone, aim at a living squadmate within 250 units and press T to transfer
+  up to 25 energy from the controlled droid's installed battery to theirs. Both need
+  valid distinct batteries and a clear path; empty/full stores and transfers that
+  cannot be represented without charge loss or creation are rejected. The transfer
+  can be smaller than the available amount when necessary for exact conservation.
+  Inventory and chip editing must be closed. This does not yet implement zero-power shutdown.
 - There is no idle drain. Walking costs distance times `(0.001 + 0.0001 * equipped
   anatomical parts)`. Energy weapons consume this same store; ammunition weapons keep
   their existing rules. No battery or zero charge permits reduced 150-speed walking
@@ -494,6 +573,48 @@ a Close button and P/Escape while its controls have keyboard focus.
 - `RollItem` requires an explicit definition, nonnegative 63-bit seed, tier and
   rarity. `RollLoot` derives its private stream from the full level recipe,
   placement ID and item catalog fingerprint. It does not alter layout generation.
+  The separately versioned canonical demolition-charge definition and source stream
+  do not add candidates to the existing equipment catalog. An internal preflight checks
+  the exact source, timer, room and clear floor without mutating state. A private,
+  test-only planting transaction consumes the exact item, creates a level-owned
+  placeholder and arms a countdown that advances with game time; verified restore clears
+  the planted state and actor. Focused automation and isolated real-frame editor and cooked
+  smokes verify this foundation; the packaged run retains the existing `CQTest.TestGameInstance`
+  load error and fallback. A private entrance-presence assessment reports exact droid IDs
+  whose upright capsules fit wholly in the entrance, including disabled droids. On expiry,
+  the internal test flow freezes that presence, the full ordered squad roster and the
+  controlled droid's identity and health, reports invalid state and clears the capture on
+  verified restore. A fresh cooked real-frame smoke verifies this and the countdown text
+  states, and a packaged schema-9 write/restore retains the exact charge. A provisional
+  assessment lists droids outside the entrance and identifies a controlled droid outside or
+  disabled as requiring restore. A separate private loss-free evacuation preflight checks
+  the objective, controlled droid, all four entrance capsules and clear lift transfers.
+  A private test-only staging helper builds the next approved base within the same mission
+  and validates an in-memory checkpoint; it rechecks readiness and cleans up on failure.
+  A private loss-free transaction can verify and write that checkpoint, commit the candidate,
+  and restore the squad after navigation is ready. Editor automation and separate-process
+  cooked write/restore smokes cover the transaction, including identity and zero health for
+  a disabled droid already at the entrance; carrying is not implemented. The packaged
+  `CQTest.TestGameInstance` fallback remains. This direct next-base transition is a placeholder
+  rather than a carrier return, and base 11 is unsupported. The private transaction writes and
+  verifies a versioned, checksummed `.EvacuationPending` intent binding the campaign and exact
+  previous and destination checkpoint identities. The current build refuses startup and checkpoint
+  operations while that marker remains. Read-only inspection reports whether each file matches;
+  it never selects or changes a checkpoint. A private test-only staging check reconstructs either
+  matching checkpoint using the normal restore pipeline, destroys its candidate and rechecks file
+  identities. Inspection rechecks the intent, and staging rejects a different valid marker substituted
+  after inspection. These checks are not atomic against simultaneous external writes. It does not
+  verify navigation or commit recovery. Unknown or damaged markers remain blocked. Editor tests
+  cover injected failures, mismatched records, candidate cleanup and changes around staging. A fresh
+  cooked package passed normal write/restore, injected read-back failure, candidate staging and
+  separate-process inspection after the intent-race change. Preserve all files because automatic recovery
+  is not implemented. Older builds do not recognize the marker, external marker deletion can defeat
+  the guard, and filesystem crash durability is unverified. These limitations must be resolved before
+  player-facing use. Losses
+  and recovery are unimplemented,
+  and outside is not yet a final definition of separation. The prototype HUD is not visually
+  playtested. Charges are not stocked or usable by gameplay; player-facing planting and escape
+  remain unimplemented.
 - `F_InventoryItem.Instance` carries catalog identity, deterministic item GUID,
   seed, tier, mark, perks, weapon mechanics and mutable ammunition. Version zero
   means legacy/unrolled, not permission to reroll on lookup or loading.
@@ -510,18 +631,23 @@ a Close button and P/Escape while its controls have keyboard focus.
   anatomical slot to authored ItemDataTable mesh art without changing rolled stats.
   Replacing gear with real legacy equipment still applies its mesh. Fully legacy stat
   calculations retain their original uncapped, per-item integer behavior.
-- New campaign checkpoints use schema 8 for all four droids, their bags,
-  equipment, health, resources, cooldowns, programs, exact charge/fuel, shared gold,
-  shop stock/buyback, chest slots and living enemies' exact pending gear rewards. Schemas
-  1-7 remain supported for explicit migration. Player/enemy drops have reserved stable
-  IDs and remain owned by their generated base.
+- New campaign checkpoints without demolition charges use schema 8 for all four droids,
+  their bags, equipment, health, resources, cooldowns, programs, exact battery charge/fuel,
+  shared gold, shop stock/buyback, chest slots and living enemies' exact pending gear rewards.
+  A snapshot containing a demolition charge uses schema 9; schema 8 rejects that new item,
+  and older binaries reject schema 9. Schemas 1-8 remain supported with their existing
+  checksum projections. Player/enemy drops have reserved stable IDs and remain owned by
+  their generated base. Existing droid-profile versions reject demolition charges;
+  remove them before exporting a droid or returning a guest. A future profile format
+  must deliberately version and validate this item before allowing those transfers.
 - Verify schema-1 checksums against their original field projection before migration.
   Support the verified original editor/cooked entity-ID casing difference explicitly.
   Preserve legacy supplies and bag contents, granting starter equipment outside the
   bag. Unknown legacy definitions and changed catalogs fail without overwriting saves.
 - Preserve the original schema property default (1): Unreal omitted that default
-  in old binary saves. New snapshots explicitly set schema 8; legacy checksum
-  projections exclude chest fields for schema-1-7 and wallet/shop fields for schema-1-6.
+  in old binary saves. Snapshots explicitly set schema 8 or, for demolition-charge
+  content, schema 9; legacy checksum projections exclude chest fields for schema-1-7
+  and wallet/shop fields for schema-1-6.
 - Verify schema-1/schema-2 digests before migration; strip additive Program and
   squad fields from their original projections. Legacy supplies must clear rolled
   state before changing definition ID. Genuine old packaged saves are fixtures,

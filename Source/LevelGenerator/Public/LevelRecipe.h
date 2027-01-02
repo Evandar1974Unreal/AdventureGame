@@ -10,6 +10,9 @@ enum class ELevelConnection : uint8 { Corridor, Stairs, Lift };
 UENUM(BlueprintType)
 enum class ELevelFeature : uint8 { Keycard, Switch, Power, Objective, Exit, Loot, Enemy };
 
+UENUM(BlueprintType)
+enum class ELevelRoomRole : uint8 { Unassigned, Entrance, Generator };
+
 USTRUCT(BlueprintType)
 struct LEVELGENERATOR_API FLevelSettings
 {
@@ -82,6 +85,7 @@ struct LEVELGENERATOR_API FLevelRoom
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) FIntPoint HalfSize = FIntPoint::ZeroValue;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) int32 QuarterTurns = 0;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) int32 RequiredFlags = 0;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) ELevelRoomRole Role = ELevelRoomRole::Unassigned;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) TArray<FLevelSocket> Sockets;
 };
 
@@ -139,5 +143,5 @@ public:
 	static bool Generate(const FLevelRecipe& Recipe, const ULevelModuleCatalog& Catalog, FLevelLayout& Out, FString& Error);
 	static bool Validate(const FLevelLayout& Layout, FString& Error);
 	static bool ApproveMission(int32 Mission, const FLevelSettings& Settings, const ULevelModuleCatalog& Catalog,
-		TArray<FLevelLayout>& Out, FString& Error);
+		TArray<FLevelLayout>& Out, FString& Error, int32 GeneratorVersion = 1);
 };

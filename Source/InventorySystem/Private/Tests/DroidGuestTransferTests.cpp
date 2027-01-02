@@ -35,6 +35,17 @@ bool FDroidGuestTransferTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Input host state remains unchanged"), Active[1].DroidId, FGuid(1, 2, 3, 2));
 	TestEqual(TEXT("Imported droid occupies requested slot"), Next[1].DroidId, Guest.DroidId);
 	TestEqual(TEXT("Displaced host is parked"), NextTransfers[0].Parked.DroidId, Active[1].DroidId);
+	F_InventoryItem Charge;
+	if (!UItemisationLibrary::RollItem(UItemCatalog::CreateDemolitionDefault(GetTransientPackage()), TEXT("Utility.DemolitionCharge"), 600, 1, E_Quality::Q_Common, Charge, Error)) { AddError(Error); return false; }
+	FGeneratedDroidSave GuestWithCharge = Guest; GuestWithCharge.Inventory[0] = Charge;
+	TArray<FGeneratedDroidSave> RejectedCharge = Active; TArray<FDroidGuestTransfer> RejectedChargeTransfers;
+	TestFalse(TEXT("Guest import rejects unsupported charge"), FDroidGuestTransferRules::PrepareImport(Active, Transfers, Receipts, WorldItems,
+		GuestWithCharge, Catalog->Fingerprint(), Profile, Transfer, 1, *Catalog, RejectedCharge, RejectedChargeTransfers, Error));
+	TestTrue(TEXT("Rejected charge import preserves output"), RejectedCharge[1].DroidId == Active[1].DroidId && RejectedChargeTransfers.IsEmpty());
+	UGeneratedDroidProfile* Unsupported = NewObject<UGeneratedDroidProfile>();
+	Unsupported->ProfileId = Profile; Unsupported->ItemCatalogHash = Catalog->Fingerprint(); Unsupported->Droid = GuestWithCharge;
+	if (!Unsupported->Seal(Error)) { AddError(Error); return false; }
+	TestFalse(TEXT("Existing profile version rejects charge even with valid checksum"), Unsupported->Validate(Error));
 	UGeneratedDroidProfile* Local = NewObject<UGeneratedDroidProfile>();
 	Local->ProfileId = Profile; Local->ItemCatalogHash = Catalog->Fingerprint(); Local->Droid = Guest;
 	if (!TestTrue(TEXT("Seal local profile"), Local->Seal(Error)) || !TestTrue(TEXT("Lock profile before offer"), Local->LockForTransfer(Transfer, Error)))
@@ -76,6 +87,11 @@ bool FDroidGuestTransferTest::RunTest(const FString& Parameters)
 	FDroidReturnReceipt Receipt;
 	TArray<FGeneratedDroidSave> Returned;
 	TArray<FDroidGuestTransfer> ReturnedTransfers;
+	Next[1].Inventory[0] = Charge;
+	TestFalse(TEXT("Guest return rejects charge before committing"), FDroidGuestTransferRules::PrepareReturn(Next, NextTransfers, Receipts, WorldItems, *Catalog,
+		Transfer, Returned, ReturnedTransfers, NextReceipts, Receipt, Error));
+	TestTrue(TEXT("Rejected return preserves guest and outputs"), Next[1].Inventory[0].Instance.Identity == Charge.Instance.Identity && Returned.IsEmpty() && ReturnedTransfers.IsEmpty() && NextReceipts.IsEmpty());
+	Next[1].Inventory[0] = F_InventoryItem();
 	if (!TestTrue(TEXT("Prepare guest return"), FDroidGuestTransferRules::PrepareReturn(Next, NextTransfers, Receipts, WorldItems, *Catalog,
 		Transfer, Returned, ReturnedTransfers, NextReceipts, Receipt, Error))) { AddError(Error); return false; }
 	TestEqual(TEXT("Parked host restored unchanged"), Returned[1].DroidId, Active[1].DroidId);
@@ -91,6 +107,16 @@ bool FDroidGuestTransferTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Retry returns the same droid"), Retry.Returned.DroidId, Receipt.Returned.DroidId);
 	FDroidReturnReceipt Wrong = Receipt; Wrong.ProfileId = FGuid(77, 78, 79, 80);
 	TestFalse(TEXT("Wrong profile receipt rejected"), Local->ApplyReturn(Wrong, Error));
+	FDroidReturnReceipt ChargeReceipt = Receipt; ChargeReceipt.Returned.Inventory[0] = Charge;
+	const int32 LockedSequence = Local->Sequence; const FString LockedChecksum = Local->Checksum;
+	TestFalse(TEXT("Profile rejects return receipt containing charge"), Local->ApplyReturn(ChargeReceipt, Error));
+	TestTrue(TEXT("Rejected receipt preserves profile lock"), Local->PendingTransfer == Transfer && Local->Sequence == LockedSequence && Local->Checksum == LockedChecksum);
+	UGeneratedDroidProfile* Staged = DuplicateObject<UGeneratedDroidProfile>(Local, GetTransientPackage());
+	Staged->Version = 4; Staged->DispatchPrepared = true; Staged->BoundCampaignId = FGuid(70, 71, 72, 73);
+	ChargeReceipt.CampaignId = Staged->BoundCampaignId;
+	if (!Staged->Seal(Error)) { AddError(Error); return false; }
+	TestFalse(TEXT("Staged export rejects charge receipt"), Staged->CompleteLocalExport(ChargeReceipt, Error));
+	TestTrue(TEXT("Rejected export receipt retains stage"), Staged->Version == 4 && Staged->PendingTransfer == Transfer);
 	if (!TestTrue(TEXT("Apply matching return"), Local->ApplyReturn(Receipt, Error))) { AddError(Error); return false; }
 	TestFalse(TEXT("Return releases local profile lock"), Local->PendingTransfer.IsValid());
 	TestEqual(TEXT("Return applies exact health"), Local->Droid.Health, 41.f);

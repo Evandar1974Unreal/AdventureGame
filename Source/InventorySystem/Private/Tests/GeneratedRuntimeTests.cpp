@@ -7,6 +7,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Engine/OverlapResult.h"
+#include "EngineUtils.h"
 #include "NavigationSystem.h"
 #include "NavLinkCustomComponent.h"
 #include "Navigation/PathFollowingComponent.h"
@@ -52,6 +53,49 @@ namespace
 	};
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGeneratedRoomContainmentTest, "Adventure.LevelGenerator.RoomCapsuleContainment",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FGeneratedRoomContainmentTest::RunTest(const FString& Parameters)
+{
+	FGeneratedTestWorld Context;
+	AGeneratedLevel* Level = Context.World->SpawnActor<AGeneratedLevel>();
+	if (!TestNotNull(TEXT("Level exists"), Level)) { return false; }
+	Level->SetActorLocation(FVector(1000, -500, 70));
+	FLevelRoom Room; Room.Center = FIntVector(200, 300, 320); Room.HalfSize = FIntPoint(600, 800);
+	Level->Layout.Rooms.Add(Room);
+	auto Position = [Level, &Room](const FVector& Offset)
+	{
+		return Level->GetActorTransform().TransformPosition(FVector(Room.Center) + Offset);
+	};
+	auto Contains = [Level, &Position](const FVector& Offset)
+	{
+		return Level->ContainsUprightCapsule(0, Position(Offset), 34, 88);
+	};
+	TestTrue(TEXT("Capsule standing on elevated room floor is inside"), Contains(FVector(0, 0, 88)));
+	TestTrue(TEXT("Capsule touching horizontal wall is inside"), Contains(FVector(566, 0, 90)));
+	TestFalse(TEXT("Capsule crossing horizontal wall is outside"), Contains(FVector(566.1, 0, 90)));
+	TestFalse(TEXT("Capsule crossing negative wall is outside"), Contains(FVector(0, -766.1, 90)));
+	TestFalse(TEXT("Capsule crossing floor is outside"), Contains(FVector(0, 0, 87.9)));
+	TestTrue(TEXT("Capsule touching ceiling is inside"), Contains(FVector(0, 0, 212)));
+	TestFalse(TEXT("Capsule crossing ceiling is outside"), Contains(FVector(0, 0, 212.1)));
+	TestFalse(TEXT("Same horizontal position on lower floor is outside"), Contains(FVector(0, 0, -230)));
+	TestFalse(TEXT("Invalid room rejected"), Level->ContainsUprightCapsule(1, Position(FVector(0, 0, 90)), 34, 88));
+	TestFalse(TEXT("Invalid capsule rejected"), Level->ContainsUprightCapsule(0, Position(FVector(0, 0, 90)), 100, 88));
+	AGeneratedCampaignPlayer* Droid = Context.World->SpawnActor<AGeneratedCampaignPlayer>(Position(FVector(0, 0, 90)), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("Campaign droid exists"), Droid)) { return false; }
+	const UCapsuleComponent* Capsule = Droid->GetCapsuleComponent();
+	TestTrue(TEXT("Campaign capsule inside entrance volume"), Capsule && Level->ContainsUprightCapsule(0, Capsule->GetComponentLocation(),
+		Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight()));
+	Droid->SetActorLocation(Position(FVector(580, 0, 90)), false, nullptr, ETeleportType::TeleportPhysics);
+	TestFalse(TEXT("Droid straddling doorway is not wholly inside"), Level->ContainsUprightCapsule(0, Capsule->GetComponentLocation(),
+		Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight()));
+	Level->SetActorRotation(FRotator(0, 90, 0));
+	TestFalse(TEXT("Unsupported level rotation rejected"), Level->ContainsUprightCapsule(0, Position(FVector(0, 0, 90)), 34, 88));
+	Level->SetActorRotation(FRotator::ZeroRotator); Level->SetActorScale3D(FVector(2, 1, 1));
+	TestFalse(TEXT("Unsupported level scale rejected"), Level->ContainsUprightCapsule(0, Position(FVector(0, 0, 90)), 34, 88));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FGeneratedGeometryTest, "Adventure.LevelGenerator.RuntimeGeometry",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FGeneratedGeometryTest::RunTest(const FString& Parameters)
@@ -66,8 +110,20 @@ bool FGeneratedGeometryTest::RunTest(const FString& Parameters)
 	AGeneratedLevel* Level = Builder->BuildCandidate(Mission[0]);
 	if (!TestNotNull(TEXT("Runtime geometry built"), Level)) { AddError(Builder->LastError); return false; }
 	Builder->Commit(Level);
+	const UInstancedStaticMeshComponent* Shell = Level->FindComponentByClass<UInstancedStaticMeshComponent>();
+	if (!TestNotNull(TEXT("Structural shell exists"), Shell)) { return false; }
+	const FBox ShellBounds = Shell->Bounds.GetBox();
+	const ALevelNavigationBounds* NavBounds = nullptr;
+	for (TActorIterator<ALevelNavigationBounds> It(Context.World); It; ++It) { if (It->GetOwner() == Level) { NavBounds = *It; break; } }
+	if (!TestNotNull(TEXT("Navigation bounds exist"), NavBounds)) { return false; }
+	const ALevelNavigationData* NavData = nullptr;
+	for (TActorIterator<ALevelNavigationData> It(Context.World); It; ++It) { NavData = *It; break; }
+	TestTrue(TEXT("Generated navigation is dynamic"), NavData && NavData->SupportsRuntimeGeneration());
 	for (const FLevelRoom& Room : Level->Layout.Rooms)
 	{
+		const FVector RoomCenter = Level->GetActorTransform().TransformPosition(FVector(Room.Center));
+		TestTrue(TEXT("Shell bounds contain room floor"), ShellBounds.IsInsideOrOn(RoomCenter));
+		TestTrue(TEXT("Navigation bounds contain room floor"), NavBounds->Area.IsInsideOrOn(RoomCenter));
 		FHitResult Floor;
 		const FVector Center(Room.Center);
 		TestTrue(TEXT("Every room has physical floor"), Context.World->LineTraceSingleByChannel(Floor,

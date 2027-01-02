@@ -108,6 +108,17 @@ bool FCampaignShopTest::RunTest(const FString& Parameters)
 	if (!TestTrue(TEXT("Buy back exact item"), Shop->Buy(PC, Shop->Stock.Num() - 1, Id, Error))) { AddError(Error); return false; }
 	TestEqual(TEXT("Buyback identity retained"), Droid->Bag->Inventory[0].Instance.Identity, Id);
 	TestEqual(TEXT("Buyback debits sale price"), Mode->Gold, 0);
+	FGeneratedShopEntry Charge;
+	if (!TestTrue(TEXT("Create shop charge fixture"), FGeneratedEconomy::DemolitionCharge(Recipe, TEXT("shop"), 0, Charge.Item, Error))) { AddError(Error); return false; }
+	Charge.Price = FGeneratedEconomy::BuyPrice(Charge.Item); const FGuid ChargeId = Charge.Item.Instance.Identity;
+	Shop->Stock.Add(Charge); Mode->Gold = Charge.Price;
+	if (!TestTrue(TEXT("Buy exact demolition charge"), Shop->Buy(PC, Shop->Stock.Num() - 1, ChargeId, Error))) { AddError(Error); return false; }
+	TestEqual(TEXT("Charge purchase preserves identity"), Droid->Bag->Inventory[1].Instance.Identity, ChargeId);
+	TestEqual(TEXT("Charge purchase debits exact price"), Mode->Gold, 0);
+	if (!TestTrue(TEXT("Sell exact demolition charge"), Shop->Sell(PC, 1, ChargeId, Error))) { AddError(Error); return false; }
+	TestTrue(TEXT("Charge buyback preserves exact identity"), Shop->Stock.Last().Buyback && Shop->Stock.Last().Item.Instance.Identity == ChargeId);
+	if (!TestTrue(TEXT("Buy back demolition charge"), Shop->Buy(PC, Shop->Stock.Num() - 1, ChargeId, Error))) { AddError(Error); return false; }
+	TestEqual(TEXT("Charge buyback keeps identity"), Droid->Bag->Inventory[1].Instance.Identity, ChargeId);
 	Droid->SetActorLocation(FVector(1000, 0, 100)); Error.Empty();
 	TestFalse(TEXT("Out-of-range sale rejected"), Shop->Sell(PC, 0, Id, Error));
 	TestEqual(TEXT("Rejected sale retains item"), Droid->Bag->Inventory[0].Instance.Identity, Id);

@@ -31,7 +31,12 @@ standalone. Existing startup maps and game modes are unchanged.
   energy weapons, sensor scans and active internal plugins. See itemisation guidance
   for exact costs. Charging-point placement is gameplay-only and leaves layout hashes
   unchanged; both native variants are owned and cleaned by their generated level.
-- F5: checkpoint while standing inside a room; F9: restore.
+- F5: checkpoint while standing inside a room; F9: restore. In standalone, F6
+  cycles manual slots 1-10, F7 saves the selected slot and F8 restores it. Page Up
+  cycles three autosave slots, Page Down restores one, and Home changes the persistent
+  standalone autosave interval. F11 opens a real-time save browser with confirmation;
+  quick-key restores remain immediate. See itemisation documentation for restrictions
+  and retry behavior.
 - Collect the keycard, activate the security switch, route source -> relay ->
   security -> lifts, complete the objective, and use the exit.
 - Landing lift terminals **call** the platform; the platform terminal **travels**.
@@ -58,6 +63,14 @@ Mission starts at one; base is 1-11; arithmetic overflow is rejected. Level
 identity also includes generator version, catalog fingerprint, settings, and
 the approved retry index. Changing code or content without changing the
 appropriate version is not supported.
+
+Version 1 remains the default. Version 2 is an opt-in room-identity prototype:
+room 0 is the entrance and room 3 is the generator control room containing the
+existing source control. The role records participate in version-2 layout hashes;
+version-1 canonical records remain unchanged. The room-volume helper tests an entire
+upright capsule, including floor, ceiling and doorway edges, using the supported
+translated, unrotated, unit-scale level transform. It is not an escape boundary.
+These identities are not finished generator art, an explosive or a countdown.
 
 Topology uses versioned xorshift32 and unbiased bounded sampling. Encounters and
 loot use independent streams. Catalog entries and socket IDs are sorted before use.
@@ -100,7 +113,12 @@ Create a **LevelModuleCatalog** data asset to author additional room definitions
 The builder's **Preview Level** and **Clear Generated Level** buttons support
 editor inspection. For playable generated maps, select the generated campaign
 game mode and set the navigation system class to **LevelNavigationSystem** in
-World Settings. The supplied entry map already has both.
+World Settings. The supplied entry map already has both. Generated shell bounds are
+refreshed after instance creation before navigation bounds are registered, and the
+custom navigation data uses dynamic runtime generation. Powered lift links queue
+passengers and pause each active navigation request while manually boarding, riding and
+exiting; cancellation preserves the physical platform base and does not resume a newer
+request.
 
 Legacy tile-set, dimension, and difficulty fields remain for serialized
 compatibility; the new generator uses its catalog and generation settings.
@@ -124,6 +142,8 @@ $Project = (Get-Location).Path + '\TestProject.uproject'
 
 Use `-Catalog=/Game/MyCatalog.MyCatalog` for an authored catalog and
 `-Output=C:\Reports\ApprovedLevels.json` to choose the report destination.
+`-GeneratorVersion=1` is the default; `-GeneratorVersion=2` audits the room-role
+prototype. Use a separate output path to avoid replacing an existing report.
 `-CreateEntryMap` creates the opt-in entry map only when it does not already
 exist; it deliberately refuses to overwrite an existing map.
 

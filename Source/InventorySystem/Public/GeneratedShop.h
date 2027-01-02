@@ -67,5 +67,6 @@ class INVENTORYSYSTEM_API FGeneratedEconomy
 {
 public:
 	static bool Roll(const FLevelRecipe& Recipe, class UItemCatalog* Catalog, const FString& Domain, int32 Index, F_InventoryItem& Item, FString& Error, FName RequiredDefinition = NAME_None);
+	static bool DemolitionCharge(const FLevelRecipe& Recipe, const FString& Domain, int32 Index, F_InventoryItem& Item, FString& Error);
 	static int32 BuyPrice(const F_InventoryItem& Item);
 };

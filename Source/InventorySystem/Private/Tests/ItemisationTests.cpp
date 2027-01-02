@@ -91,6 +91,65 @@ bool FItemRollTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDemolitionItemTest, "Adventure.Itemisation.DemolitionCharge", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FDemolitionItemTest::RunTest(const FString& Parameters)
+{
+	FString Error;
+	UItemCatalog* Catalog = UItemCatalog::CreateDefault(GetTransientPackage());
+	UItemCatalog* Charges = UItemCatalog::CreateDemolitionDefault(GetTransientPackage());
+	const FString OriginalHash = Catalog->Fingerprint();
+	F_InventoryItem First, Repeat, Other, LootBefore, LootAfter;
+	FLevelRecipe Recipe;
+	if (!TestTrue(TEXT("Charge definition validates"), Charges->Validate(Error)) ||
+		!TestTrue(TEXT("Existing loot rolls"), UItemisationLibrary::RollLoot(Catalog, Recipe, 17, LootBefore, Error)) ||
+		!TestTrue(TEXT("Charge rolls"), UItemisationLibrary::RollItem(Charges, TEXT("Utility.DemolitionCharge"), 500, 1, E_Quality::Q_Common, First, Error)) ||
+		!TestTrue(TEXT("Charge roll repeats"), UItemisationLibrary::RollItem(Charges, TEXT("Utility.DemolitionCharge"), 500, 1, E_Quality::Q_Common, Repeat, Error)) ||
+		!TestTrue(TEXT("Second charge rolls"), UItemisationLibrary::RollItem(Charges, TEXT("Utility.DemolitionCharge"), 501, 1, E_Quality::Q_Common, Other, Error)))
+	{ AddError(Error); return false; }
+	TestEqual(TEXT("Equipment catalog fingerprint unchanged"), Catalog->Fingerprint(), OriginalHash);
+	TestTrue(TEXT("Existing loot remains deterministic"), UItemisationLibrary::RollLoot(Catalog, Recipe, 17, LootAfter, Error) && UItemisationLibrary::SameItem(LootBefore, LootAfter));
+	TestTrue(TEXT("Repeated charge identity is stable"), UItemisationLibrary::SameItem(First, Repeat));
+	TestNotEqual(TEXT("Distinct seeds give distinct identities"), First.Instance.Identity, Other.Instance.Identity);
+	TestEqual(TEXT("Charge is consumable"), First.ItemType, E_ItemType::IT_Consumable);
+	TestFalse(TEXT("Exact charges never stack"), UItemisationLibrary::CanStack(First, Repeat));
+	TestTrue(TEXT("Charge validates against the canonical equipment catalog"), UItemisationLibrary::ValidateItem(First, *Catalog, Error));
+	TestFalse(TEXT("Charge is not equippable"), UItemisationLibrary::CanEquip(First, int32(E_EquipmentSlot::ES_Misc), TArray<F_InventoryItem>(), Error));
+	TestFalse(TEXT("Charge cannot use another tier"), UItemisationLibrary::RollItem(Charges, First.ID, 500, 2, E_Quality::Q_Common, Repeat, Error));
+	TestFalse(TEXT("Charge cannot use another quality"), UItemisationLibrary::RollItem(Charges, First.ID, 500, 1, E_Quality::Q_Rare, Repeat, Error));
+	F_InventoryItem Forged = First; Forged.Instance.Identity = Other.Instance.Identity;
+	TestFalse(TEXT("Mismatched charge identity rejected"), UItemisationLibrary::ValidateItem(Forged, *Catalog, Error));
+	Forged = First; Forged.ItemType = E_ItemType::IT_Equipment;
+	TestFalse(TEXT("Forged equipment charge rejected"), UItemisationLibrary::ValidateItem(Forged, *Catalog, Error));
+	Forged = First; Forged.Instance.Reserve = 1;
+	TestFalse(TEXT("Charge cannot carry ammunition"), UItemisationLibrary::ValidateItem(Forged, *Catalog, Error));
+	Forged = First; Forged.Instance = FItemInstance();
+	TestFalse(TEXT("Charge cannot masquerade as a legacy item"), UItemisationLibrary::ValidateItem(Forged, *Catalog, Error));
+	Forged = First; Forged.MaxStackSize = 10;
+	TestFalse(TEXT("Charge cannot carry altered stack metadata"), UItemisationLibrary::ValidateItem(Forged, *Catalog, Error));
+	Forged = First; Forged.Health = 25;
+	TestFalse(TEXT("Charge cannot carry forged healing"), UItemisationLibrary::ValidateItem(Forged, *Catalog, Error));
+	Forged = First; Forged.bIsDropable = false;
+	TestFalse(TEXT("Charge cannot change its drop behavior"), UItemisationLibrary::ValidateItem(Forged, *Catalog, Error));
+	UItemCatalog* Modified = DuplicateObject<UItemCatalog>(Catalog, GetTransientPackage()); ++Modified->Version;
+	TestFalse(TEXT("Unrecognized custom catalog cannot accept charge"), UItemisationLibrary::ValidateItem(First, *Modified, Error));
+	F_InventoryItem Shop, SameShop, Chest, Retry;
+	if (!TestTrue(TEXT("Deterministic shop charge"), FGeneratedEconomy::DemolitionCharge(Recipe, TEXT("shop"), 0, Shop, Error)) ||
+		!TestTrue(TEXT("Repeated shop charge"), FGeneratedEconomy::DemolitionCharge(Recipe, TEXT("shop"), 0, SameShop, Error)) ||
+		!TestTrue(TEXT("Independent chest charge"), FGeneratedEconomy::DemolitionCharge(Recipe, TEXT("chest"), 0, Chest, Error)))
+	{ AddError(Error); return false; }
+	TestTrue(TEXT("Charge source repeats exact identity"), UItemisationLibrary::SameItem(Shop, SameShop));
+	TestNotEqual(TEXT("Shop and chest identities differ"), Shop.Instance.Identity, Chest.Instance.Identity);
+	Recipe.Attempt = 1;
+	TestTrue(TEXT("Retry creates a charge"), FGeneratedEconomy::DemolitionCharge(Recipe, TEXT("shop"), 0, Retry, Error));
+	TestNotEqual(TEXT("Full recipe affects source identity"), Shop.Instance.Identity, Retry.Instance.Identity);
+	const FGuid RetryIdentity = Retry.Instance.Identity;
+	TestFalse(TEXT("Unknown charge source rejected"), FGeneratedEconomy::DemolitionCharge(Recipe, TEXT("enemy"), 0, Retry, Error));
+	TestFalse(TEXT("Charge source failure is explicit"), Error.IsEmpty());
+	TestEqual(TEXT("Failed source leaves prior identity unchanged"), Retry.Instance.Identity, RetryIdentity);
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FItemInventoryTest, "Adventure.Itemisation.Inventory", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FItemInventoryTest::RunTest(const FString& Parameters)
 {

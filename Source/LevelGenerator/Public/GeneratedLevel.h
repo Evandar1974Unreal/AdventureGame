@@ -18,6 +18,7 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly) bool bReady = false;
 	bool Build(const FLevelLayout& InLayout, const ULevelModuleCatalog& Catalog, FString& Error, bool GeometryOnly = false);
 	FVector PlacementLocation(const FLevelPlacement& Placement) const;
+	bool ContainsUprightCapsule(int32 RoomIndex, const FVector& WorldCenter, double Radius, double HalfHeight) const;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiles")

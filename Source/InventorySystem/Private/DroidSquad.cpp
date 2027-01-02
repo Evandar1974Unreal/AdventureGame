@@ -11,11 +11,34 @@
 #include "LevelNavigation.h"
 #include "AIController.h"
 #include "Navigation/PathFollowingComponent.h"
+#include "NavigationData.h"
+#include "NavLinkCustomComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/CharacterMovementComponent.h"
+
+namespace
+{
+	bool HasPendingLiftPath(const AAIController* Controller, const ALevelLiftLink* Link, FVector* Entry = nullptr)
+	{
+		const UPathFollowingComponent* Path = Controller ? Controller->GetPathFollowingComponent() : nullptr;
+		if (!Path || Path->GetStatus() != EPathFollowingStatus::Moving || !Link || !Link->GetSmartLinkComp()) { return false; }
+		const FNavPathSharedPtr Route = Path->GetPath();
+		if (!Route.IsValid() || !Route->IsValid()) { return false; }
+		const TArray<FNavPathPoint>& Points = Route->GetPathPoints();
+		for (int32 Index = int32(Path->GetCurrentPathIndex()); Points.IsValidIndex(Index); ++Index)
+		{
+			if (Points[Index].CustomNavLinkId == Link->GetSmartLinkComp()->GetId())
+			{
+				if (Entry) { *Entry = Points[Index].Location; }
+				return true;
+			}
+		}
+		return false;
+	}
+}
 
 bool FGeneratedWorldDescriptor::Validate(const ULevelModuleCatalog& Catalog, const FString& ExpectedItems, FLevelLayout& Layout, FString& Error) const
 {
@@ -555,6 +578,7 @@ void AGeneratedCampaignPlayer::ToggleSquadHold()
 	AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>();
 	AGeneratedCampaignController* Requester = Cast<AGeneratedCampaignController>(Controller);
 	if (!Mode || !Requester || (GetNetMode() != NM_Standalone && !Requester->IsLocalController())) { return; }
+	if (GetNetMode() == NM_Standalone && Mode->IsEscapeArmed()) { Requester->Message(TEXT("Squad orders are suspended during evacuation.")); return; }
 	bool Hold = false;
 	for (AGeneratedCampaignPlayer* Droid : Mode->Squad) { if (Droid && Droid != this && (!Droid->Controller || Droid->Controller->IsA<AAIController>()) && !Droid->HoldPosition) { Hold = true; break; } }
 	for (AGeneratedCampaignPlayer* Droid : Mode->Squad)
@@ -576,6 +600,7 @@ void AGeneratedCampaignPlayer::RallySquad()
 	AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>();
 	AGeneratedCampaignController* Requester = Cast<AGeneratedCampaignController>(Controller);
 	if (!Mode || !Requester || (GetNetMode() != NM_Standalone && !Requester->IsLocalController())) { return; }
+	if (GetNetMode() == NM_Standalone && Mode->IsEscapeArmed()) { Requester->Message(TEXT("Squad orders are suspended during evacuation.")); return; }
 	for (AGeneratedCampaignPlayer* Droid : Mode->Squad) { if (Droid && Droid != this && (!Droid->Controller || Droid->Controller->IsA<AAIController>())) { Droid->HoldPosition = false; Droid->Rallying = true; } }
 	if (AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller)) { PC->Message(TEXT("Squad rallying to leader.")); }
 }
@@ -628,9 +653,91 @@ void AGeneratedCampaignPlayer::EvaluateInstructions()
 	AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>();
 	if (!HasAuthority() || !AI || !Mode || Health <= 0) { return; }
 	if (Mode->IsLoading()) { AI->StopMovement(); AIPathGoal.Reset(); return; }
-	if (HoldPosition) { InstructionStatus = TEXT("Holding"); AI->StopMovement(); AIPathGoal.Reset(); return; }
+	if (Mode->Builder && Mode->Builder->CurrentLevel)
+	{
+		for (const AActor* Actor : Mode->Builder->CurrentLevel->GameplayActors)
+		{
+			const ALevelLiftLink* Link = Cast<ALevelLiftLink>(Actor);
+			if (IsValid(Link) && (Link->Passenger == this || Link->Waiting.ContainsByPredicate([this](const FLevelLiftTicket& Ticket) { return Ticket.Character == this; })))
+			{
+				InstructionStatus = Mode->IsEscapeArmed() ? TEXT("Evacuating: using lift") : TEXT("Using lift");
+				return;
+			}
+		}
+	}
 	AGeneratedCampaignPlayer* Leader = Cast<AGeneratedCampaignPlayer>(GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr);
 	if (Leader && (Leader == this || Leader->Health <= 0)) { Leader = nullptr; }
+	auto Stop = [&]() { if (AIPathGoal.IsValid()) { AI->StopMovement(); AIPathGoal.Reset(); } };
+	auto Move = [&](AActor* Goal, float Distance)
+	{
+		if (!Goal) { Stop(); return; }
+		const double Now = GetWorld()->GetTimeSeconds();
+		if ((AIPathGoal.Get() != Goal || AI->GetMoveStatus() != EPathFollowingStatus::Moving) && Now >= NextAIMove)
+		{
+			AIPathGoal = Goal; NextAIMove = Now + 1;
+			if (AI->MoveToActor(Goal, Distance) == EPathFollowingRequestResult::Failed)
+			{ FailedGoal = Goal; FailedGoalUntil = Now + 3; InstructionStatus = Mode->IsEscapeArmed() && Mode->Squad.Contains(this) ? TEXT("Evacuating: navigation failed; retry pending") : TEXT("Navigation failed; retry pending"); }
+			else if (Mode->IsEscapeArmed() && FailedGoal.Get() == Goal) { FailedGoal.Reset(); FailedGoalUntil = 0; }
+		}
+	};
+	if (GetNetMode() == NM_Standalone && Mode->IsEscapeArmed() && Mode->Squad.Contains(this))
+	{
+		if (!Leader || !Mode->Squad.Contains(Leader))
+		{
+			EscapeApproachWaiting.Reset(); EscapeApproachGoal.Reset();
+			InstructionStatus = TEXT("Evacuating: no living leader");
+			AI->StopMovement(); AIPathGoal.Reset(); NextAIMove = 0;
+			return;
+		}
+		auto LiftBusy = [this, Mode](ALevelLiftLink* Link)
+		{
+			const TWeakObjectPtr<ALevelLiftLink> Key(Link);
+			TWeakObjectPtr<AGeneratedCampaignPlayer>* Reservation = Mode->EscapeLiftApproaches.Find(Key);
+			AGeneratedCampaignPlayer* Owner = Reservation ? Reservation->Get() : nullptr;
+			const bool Riding = Owner && (Link->Passenger == Owner || Link->Waiting.ContainsByPredicate([Owner](const FLevelLiftTicket& Ticket) { return Ticket.Character == Owner; }));
+			if (!Owner || !Mode->Squad.Contains(Owner) || Owner->Health <= 0 || (!Riding && !HasPendingLiftPath(Cast<AAIController>(Owner->GetController()), Link)))
+			{ Mode->EscapeLiftApproaches.Remove(Key); Owner = nullptr; }
+			return (Owner && Owner != this) || (IsValid(Link->Passenger) && Link->Passenger != this) ||
+				Link->Waiting.ContainsByPredicate([this](const FLevelLiftTicket& Ticket) { return IsValid(Ticket.Character) && Ticket.Character != this; });
+		};
+		if (ALevelLiftLink* Waiting = EscapeApproachWaiting.Get())
+		{
+			if (Mode->Builder && Mode->Builder->CurrentLevel && Mode->Builder->CurrentLevel->GameplayActors.Contains(Waiting) &&
+				EscapeApproachGoal.Get() == Leader && FVector::DistSquared(Leader->GetActorLocation(), EscapeApproachLeaderPoint) < FMath::Square(250.0) &&
+				FVector::DistSquared(GetActorLocation(), Leader->GetActorLocation()) > FMath::Square(250.0) &&
+				FVector::DistSquared(GetActorLocation(), EscapeApproachPoint) < FMath::Square(700.0) && LiftBusy(Waiting))
+			{ InstructionStatus = TEXT("Evacuating: waiting for lift approach"); return; }
+			EscapeApproachWaiting.Reset(); EscapeApproachGoal.Reset(); NextAIMove = 0;
+		}
+		InstructionStatus = FailedGoal.Get() == Leader && GetWorld()->GetTimeSeconds() < FailedGoalUntil ?
+			TEXT("Evacuating: navigation failed; retry pending") : TEXT("Evacuating: following leader");
+		if (FVector::DistSquared(GetActorLocation(), Leader->GetActorLocation()) > FMath::Square(250.0))
+		{
+			if (AIPathGoal.Get() != Leader) { AI->StopMovement(); AIPathGoal.Reset(); NextAIMove = 0; }
+			Move(Leader, 200);
+			if (Mode->Builder && Mode->Builder->CurrentLevel)
+			{
+				// Reserve only a lift on this path, before multiple droids converge on its entrance.
+				for (AActor* Actor : Mode->Builder->CurrentLevel->GameplayActors)
+				{
+					ALevelLiftLink* Link = Cast<ALevelLiftLink>(Actor); FVector Entry;
+					if (!IsValid(Link) || !HasPendingLiftPath(AI, Link, &Entry) || FVector::DistSquared(GetActorLocation(), Entry) >= FMath::Square(600.0)) { continue; }
+					if (LiftBusy(Link))
+					{
+						AI->StopMovement(); AIPathGoal.Reset(); EscapeApproachWaiting = Link; EscapeApproachGoal = Leader; EscapeApproachPoint = Entry;
+						EscapeApproachLeaderPoint = Leader->GetActorLocation();
+						InstructionStatus = TEXT("Evacuating: waiting for lift approach");
+					}
+					else { Mode->EscapeLiftApproaches.Add(Link, this); }
+					break;
+				}
+			}
+		}
+		else { Stop(); InstructionStatus = TEXT("Evacuating: following leader"); }
+		return;
+	}
+	EscapeApproachWaiting.Reset(); EscapeApproachGoal.Reset();
+	if (HoldPosition) { InstructionStatus = TEXT("Holding"); AI->StopMovement(); AIPathGoal.Reset(); return; }
 	AGeneratedCampaignPlayer* Ally = nullptr;
 	double AllyDistance = TNumericLimits<double>::Max();
 	for (AGeneratedCampaignPlayer* Candidate : Mode->Squad)
@@ -674,18 +781,6 @@ void AGeneratedCampaignPlayer::EvaluateInstructions()
 	Context.HealthPercent = Health; Context.EnergyPercent = 100 * Items->Energy / Items->Stats().Capacity;
 	Context.LeaderDistance = Leader ? FVector::Dist(GetActorLocation(), Leader->GetActorLocation()) : 0;
 	const int32 RuleIndex = UDroidInstructions::IsChip(Chip) ? UDroidInstructions::SelectRule(Chip.Instance.Program, Context) : INDEX_NONE;
-	auto Stop = [&]() { if (AIPathGoal.IsValid()) { AI->StopMovement(); AIPathGoal.Reset(); } };
-	auto Move = [&](AActor* Goal, float Distance)
-	{
-		if (!Goal) { Stop(); return; }
-		const double Now = GetWorld()->GetTimeSeconds();
-		if ((AIPathGoal.Get() != Goal || AI->GetMoveStatus() != EPathFollowingStatus::Moving) && Now >= NextAIMove)
-		{
-			AIPathGoal = Goal; NextAIMove = Now + 1;
-			if (AI->MoveToActor(Goal, Distance) == EPathFollowingRequestResult::Failed)
-			{ FailedGoal = Goal; FailedGoalUntil = Now + 3; InstructionStatus = TEXT("Navigation failed; retry pending"); }
-		}
-	};
 	if (Rallying)
 	{
 		InstructionStatus = Leader ? TEXT("Rallying") : TEXT("Rally: no leader");

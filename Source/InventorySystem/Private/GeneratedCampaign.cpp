@@ -1,5 +1,10 @@
 #include "GeneratedCampaign.h"
 #include "CampaignItemPresentation.h"
+#include "CampaignSaveBrowser.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Button.h"
+#include "Components/ComboBoxString.h"
+#include "Components/TextBlock.h"
 #include "GeneratedChargingPoint.h"
 #include "GeneratedChest.h"
 #include "DroidPower.h"
@@ -12,6 +17,7 @@
 #include "NavigationSystem.h"
 #include "LevelNavigation.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -22,9 +28,23 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Serialization/JsonSerializer.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
+#include "Misc/ScopeExit.h"
 
 namespace
 {
+	bool ContainsDemolitionCharge(const UGeneratedCampaignSave& Save)
+	{
+		auto HasCharge = [](const TArray<F_InventoryItem>& Items) { return Items.ContainsByPredicate(UItemisationLibrary::IsDemolitionCharge); };
+		auto DroidHasCharge = [&](const FGeneratedDroidSave& Droid) { return HasCharge(Droid.Inventory) || HasCharge(Droid.Equipment) || HasCharge(Droid.PowerEquipment); };
+		if (HasCharge(Save.Inventory) || HasCharge(Save.Equipment) || HasCharge(Save.PowerEquipment) || Save.Squad.ContainsByPredicate(DroidHasCharge)) { return true; }
+		for (const FDroidGuestTransfer& Transfer : Save.GuestTransfers) { if (DroidHasCharge(Transfer.Parked)) { return true; } }
+		for (const FDroidReturnReceipt& Receipt : Save.GuestReceipts) { if (DroidHasCharge(Receipt.Returned)) { return true; } }
+		for (const FGeneratedEntitySave& Entity : Save.Entities) { if (UItemisationLibrary::IsDemolitionCharge(Entity.Item)) { return true; } }
+		for (const FGeneratedShopEntry& Entry : Save.ShopStock) { if (UItemisationLibrary::IsDemolitionCharge(Entry.Item)) { return true; } }
+		for (const FGeneratedChestSave& Chest : Save.Chests) { if (HasCharge(Chest.Items)) { return true; } }
+		return false;
+	}
+
 	void CanonicalKeys(const TSharedRef<FJsonObject>& Object)
 	{
 		TArray<FString> Keys; Object->Values.GetKeys(Keys);
@@ -138,8 +158,31 @@ namespace
 		return FLevelArchitect::Digest(Canonical);
 	}
 
-	bool VerifyCheckpointGeneration(const FString& SaveSlot, int32 Sequence, const FString& Checksum, FString& Error)
+	FString EvacuationIntentDigest(const UGeneratedEvacuationIntent& Intent)
 	{
+		return FLevelArchitect::Digest(FString::Printf(TEXT("%d|%s|%d|%s|%d|%s"), Intent.Version,
+			*Intent.CampaignId.ToString(EGuidFormats::Digits), Intent.PreviousSequence, *Intent.PreviousChecksum,
+			Intent.DestinationSequence, *Intent.DestinationChecksum));
+	}
+
+	bool CheckEvacuationMarker(const FString& Base, FString& Error)
+	{
+		if (!UGameplayStatics::DoesSaveGameExist(Base + TEXT(".EvacuationPending"), 0)) { return true; }
+		Error = TEXT("An evacuation checkpoint has an unresolved write; do not overwrite or delete its files. Recovery is required.");
+		FEvacuationRecoveryInspection Inspection; FString InspectionError;
+		if (AGeneratedCampaignGameMode::InspectPendingEvacuation(Base, Inspection, InspectionError))
+		{
+			Error += FString::Printf(TEXT(" Previous checkpoint: %s; destination: %s."),
+				Inspection.PreviousMatches ? TEXT("matches intent") : TEXT("not verified"),
+				Inspection.DestinationMatches ? TEXT("matches intent") : Inspection.DestinationPresent ? TEXT("not verified") : TEXT("absent"));
+		}
+		else { Error += TEXT(" Intent cannot be verified."); }
+		return false;
+	}
+
+	bool VerifyCheckpointGeneration(const FString& SaveSlot, int32 Sequence, const FString& Checksum, FString& Error, bool EvacuationWrite = false)
+	{
+		if (!EvacuationWrite && !CheckEvacuationMarker(SaveSlot, Error)) { return false; }
 		bool FoundLatest = Sequence == 0;
 		for (const TCHAR* Suffix : { TEXT(".A"), TEXT(".B") })
 		{
@@ -154,6 +197,69 @@ namespace
 		if (!FoundLatest) { Error = TEXT("Latest checkpoint disappeared; refusing to proceed."); return false; }
 		return true;
 	}
+
+	bool ReadCheckpointPair(const FString& Base, UGeneratedCampaignSave*& Latest, FString& Error, const FGuid* ExpectedCampaign = nullptr)
+	{
+		Latest = nullptr;
+		if (!CheckEvacuationMarker(Base, Error)) { return false; }
+		for (const TCHAR* Suffix : { TEXT(".A"), TEXT(".B") })
+		{
+			const FString Slot = Base + Suffix;
+			if (!UGameplayStatics::DoesSaveGameExist(Slot, 0)) { continue; }
+			UGeneratedCampaignSave* Save = Cast<UGeneratedCampaignSave>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+			if (!Save || !Save->Validate(Error))
+			{ if (!Save) { Error = TEXT("Checkpoint is unreadable or belongs to an unsupported class."); } return false; }
+			if (ExpectedCampaign && (Save->Schema < 5 || Save->CampaignId != *ExpectedCampaign))
+			{ Error = TEXT("Manual slot belongs to a different campaign."); return false; }
+			if (Latest && Save->Sequence == Latest->Sequence && Save->Checksum != Latest->Checksum)
+			{ Error = TEXT("Conflicting checkpoint generations; refusing to restore."); return false; }
+			if (!Latest || Save->Sequence > Latest->Sequence) { Latest = Save; }
+		}
+		return true;
+	}
+}
+
+bool UGeneratedEvacuationIntent::Seal(FString& Error)
+{
+	Checksum = EvacuationIntentDigest(*this);
+	return Validate(Error);
+}
+
+bool UGeneratedEvacuationIntent::Validate(FString& Error) const
+{
+	if (Version != 1 || !CampaignId.IsValid() || PreviousSequence < 1 || PreviousSequence == MAX_int32 ||
+		DestinationSequence != PreviousSequence + 1 || PreviousChecksum.Len() != 40 || DestinationChecksum.Len() != 40 ||
+		Checksum.Len() != 40 || Checksum != EvacuationIntentDigest(*this))
+	{ Error = TEXT("Evacuation intent is invalid or unsupported."); return false; }
+	Error.Empty(); return true;
+}
+
+bool AGeneratedCampaignGameMode::InspectPendingEvacuation(const FString& Slot, FEvacuationRecoveryInspection& Out, FString& Error)
+{
+	bool ValidSlot = !Slot.IsEmpty() && Slot.Len() <= 80;
+	for (TCHAR C : Slot) { ValidSlot &= FChar::IsAlnum(C) || C == TEXT('_'); }
+	if (!ValidSlot) { Error = TEXT("Invalid campaign slot for evacuation inspection."); return false; }
+	UGeneratedEvacuationIntent* Intent = Cast<UGeneratedEvacuationIntent>(UGameplayStatics::LoadGameFromSlot(Slot + TEXT(".EvacuationPending"), 0));
+	if (!Intent || !Intent->Validate(Error))
+	{ if (!Intent) { Error = TEXT("Evacuation intent is missing, unreadable or unsupported."); } return false; }
+	FEvacuationRecoveryInspection Result;
+	const FString PreviousSlot = Slot + (Intent->PreviousSequence % 2 ? TEXT(".A") : TEXT(".B"));
+	const FString DestinationSlot = Slot + (Intent->DestinationSequence % 2 ? TEXT(".A") : TEXT(".B"));
+	auto Matches = [&](const FString& Path, int32 Sequence, const FString& Checksum)
+	{
+		UGeneratedCampaignSave* Save = Cast<UGeneratedCampaignSave>(UGameplayStatics::LoadGameFromSlot(Path, 0));
+		FString ValidationError;
+		return Save && Save->Validate(ValidationError) && Save->Schema >= 5 && Save->CampaignId == Intent->CampaignId &&
+			Save->Sequence == Sequence && Save->Checksum == Checksum;
+	};
+	Result.PreviousMatches = UGameplayStatics::DoesSaveGameExist(PreviousSlot, 0) && Matches(PreviousSlot, Intent->PreviousSequence, Intent->PreviousChecksum);
+	Result.DestinationPresent = UGameplayStatics::DoesSaveGameExist(DestinationSlot, 0);
+	Result.DestinationMatches = Result.DestinationPresent && Matches(DestinationSlot, Intent->DestinationSequence, Intent->DestinationChecksum);
+	UGeneratedEvacuationIntent* Current = Cast<UGeneratedEvacuationIntent>(UGameplayStatics::LoadGameFromSlot(Slot + TEXT(".EvacuationPending"), 0));
+	if (!Current || !Current->Validate(Error) || Current->Checksum != Intent->Checksum)
+	{ Error = TEXT("The evacuation intent changed during inspection."); return false; }
+	Result.IntentChecksum = Intent->Checksum;
+	Out = Result; Error.Empty(); return true;
 }
 
 UGeneratedCampaignSave::UGeneratedCampaignSave()
@@ -170,8 +276,8 @@ bool UGeneratedCampaignSave::Seal(FString& Error)
 bool UGeneratedCampaignSave::Validate(FString& Error)
 {
 	int32 Seed = 0;
-	if ((Schema < 1 || Schema > 8) || Gold < 0 || (Schema < 7 && Gold != 0) || (Schema >= 5 && !CampaignId.IsValid()) || Sequence < 1 || Flags < 0 || Flags > 127 || !Recipe.GetSeed(Seed, Error) ||
-		LayoutHash.Len() != 40 || !PlayerTransform.IsValid() || ViewRotation.ContainsNaN() ||
+	if ((Schema < 1 || Schema > 9) || Gold < 0 || (Schema < 7 && Gold != 0) || (Schema >= 5 && !CampaignId.IsValid()) || Sequence < 1 || Flags < 0 || Flags > 127 || !Recipe.GetSeed(Seed, Error) ||
+		(Schema < 9 && ContainsDemolitionCharge(*this)) || LayoutHash.Len() != 40 || !PlayerTransform.IsValid() || ViewRotation.ContainsNaN() ||
 		!FMath::IsFinite(Health) || Health <= 0 || Health > 100 || Inventory.Num() != (Schema == 1 ? 64 : UItemisationLibrary::BagCapacity(Equipment)))
 	{
 		Error = TEXT("Unsupported or invalid campaign save schema/state.");
@@ -484,22 +590,106 @@ FTransform AGeneratedCampaignGameMode::Entrance(const AGeneratedLevel& Level) co
 	return FTransform(FRotator::ZeroRotator, Level.GetActorTransform().TransformPosition(FVector(Level.Layout.Rooms[0].Center) + FVector(0, 0, 90)));
 }
 
+bool AGeneratedCampaignGameMode::ValidateFreshCampaignSlot(const FString& Slot, FString& Error)
+{
+	Error.Empty();
+	if (Slot.IsEmpty() || Slot.Len() > 80)
+	{
+		Error = TEXT("FreshCampaign requires an explicit CampaignSlot of 1-80 letters, digits, or underscores.");
+		return false;
+	}
+	for (TCHAR C : Slot)
+	{
+		if (!FChar::IsAlnum(C) && C != TEXT('_'))
+		{
+			Error = TEXT("FreshCampaign requires an explicit CampaignSlot of 1-80 letters, digits, or underscores.");
+			return false;
+		}
+	}
+	auto HasPair = [](const FString& Base)
+	{ return UGameplayStatics::DoesSaveGameExist(Base + TEXT(".A"), 0) || UGameplayStatics::DoesSaveGameExist(Base + TEXT(".B"), 0) || UGameplayStatics::DoesSaveGameExist(Base + TEXT(".EvacuationPending"), 0); };
+	bool Exists = HasPair(Slot);
+	for (int32 Index = 1; Index <= 10 && !Exists; ++Index) { Exists = HasPair(Slot + FString::Printf(TEXT(".Manual%02d"), Index)); }
+	for (int32 Index = 1; Index <= 3 && !Exists; ++Index) { Exists = HasPair(Slot + FString::Printf(TEXT(".Auto%02d"), Index)); }
+	if (Exists)
+	{
+		Error = TEXT("FreshCampaign refuses an existing checkpoint or save archive; choose a different CampaignSlot.");
+		return false;
+	}
+	return true;
+}
+
 void AGeneratedCampaignGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
+	StartupError.Empty();
+	ON_SCOPE_EXIT { StartupError = ErrorMessage; };
 	Super::InitGame(MapName, Options, ErrorMessage);
+	if (!ErrorMessage.IsEmpty()) { return; }
 	const FString Slot = UGameplayStatics::ParseOption(Options, TEXT("CampaignSlot"));
-	if (!Slot.IsEmpty()) { SaveSlot = Slot; }
+	FreshCampaignRequested = UGameplayStatics::HasOption(Options, TEXT("FreshCampaign"));
+	GeneratorRoomPrototype = UGameplayStatics::HasOption(Options, TEXT("GeneratorRoomPrototype"));
+	if (GeneratorRoomPrototype && !FreshCampaignRequested) { ErrorMessage = TEXT("GeneratorRoomPrototype requires FreshCampaign and an unused explicit CampaignSlot."); return; }
+	if (FreshCampaignRequested || !Slot.IsEmpty()) { SaveSlot = Slot; }
+	if (FreshCampaignRequested && !ValidateFreshCampaignSlot(SaveSlot, ErrorMessage)) { return; }
 	StartSquadSmoke = UGameplayStatics::HasOption(Options, TEXT("SquadSmoke"));
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
 	AllowListenTest = UGameplayStatics::HasOption(Options, TEXT("SquadListenTest")) && Slot.StartsWith(TEXT("SquadNetTest_")) && Slot.Len() > 13;
 	if (UGameplayStatics::HasOption(Options, TEXT("SquadListenTest")) && !AllowListenTest)
 	{ ErrorMessage = TEXT("SquadListenTest requires an explicit isolated SquadNetTest_ campaign slot."); return; }
+	if (FParse::Param(FCommandLine::Get(), TEXT("EscapeMovementSmoke")) &&
+		(!FreshCampaignRequested || !Slot.StartsWith(TEXT("EscapeMovementAcceptance_")) || Slot.Len() <= 25))
+	{ ErrorMessage = TEXT("EscapeMovementSmoke requires a fresh isolated EscapeMovementAcceptance_ campaign slot."); UE_LOG(LogTemp, Error, TEXT("EscapeMovementSmoke FAIL: %s"), *ErrorMessage); FPlatformMisc::RequestExit(false); return; }
+	const FString PlantSmokePrefix(TEXT("DemPlantSmoke"));
+	if (FParse::Param(FCommandLine::Get(), TEXT("DemolitionPlantSmoke")) &&
+		(!FreshCampaignRequested || !GeneratorRoomPrototype || !Slot.StartsWith(PlantSmokePrefix) || Slot.Len() <= PlantSmokePrefix.Len()))
+	{ ErrorMessage = TEXT("DemolitionPlantSmoke requires a fresh isolated DemPlantSmoke slot and GeneratorRoomPrototype."); UE_LOG(LogTemp, Error, TEXT("DemolitionPlantSmoke FAIL: %s"), *ErrorMessage); FPlatformMisc::RequestExit(false); return; }
+	FString EvacuationPhase;
+	if (FParse::Value(FCommandLine::Get(), TEXT("EvacuationCommitSmoke="), EvacuationPhase))
+	{
+		const bool Exists = UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".A"), 0) || UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".B"), 0);
+		const bool MarkerExists = UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".EvacuationPending"), 0);
+		const bool PlantSmoke = FParse::Param(FCommandLine::Get(), TEXT("DemolitionPlantSmoke"));
+		const bool Writing = EvacuationPhase == TEXT("write") || EvacuationPhase == TEXT("pending");
+		if (!Slot.StartsWith(PlantSmokePrefix) || Slot.Len() <= PlantSmokePrefix.Len() ||
+			(!Writing && EvacuationPhase != TEXT("restore") && EvacuationPhase != TEXT("inspect")) || FParse::Param(FCommandLine::Get(), TEXT("DemolitionPlantExpirySmoke")) ||
+			(Writing ? (!FreshCampaignRequested || !GeneratorRoomPrototype || !PlantSmoke || Exists || MarkerExists) :
+				(FreshCampaignRequested || PlantSmoke || !Exists || (EvacuationPhase == TEXT("inspect") ? !MarkerExists : MarkerExists))))
+		{ ErrorMessage = TEXT("EvacuationCommitSmoke requires an isolated DemPlantSmoke slot and valid phase."); UE_LOG(LogTemp, Error, TEXT("EvacuationCommitSmoke FAIL: %s"), *ErrorMessage); FPlatformMisc::RequestExit(false); return; }
+	}
+	FString DemolitionPhase;
+	if (FParse::Value(FCommandLine::Get(), TEXT("DemolitionItemSmoke="), DemolitionPhase))
+	{
+		const FString Prefix(TEXT("DemolitionAcceptance_"));
+		const bool Exists = UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".A"), 0) || UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".B"), 0);
+		if (!Slot.StartsWith(Prefix) || Slot.Len() <= Prefix.Len() || (DemolitionPhase != TEXT("write") && DemolitionPhase != TEXT("restore")) ||
+			(DemolitionPhase == TEXT("write") ? (!FreshCampaignRequested || Exists) : (FreshCampaignRequested || !Exists)))
+		{ ErrorMessage = TEXT("DemolitionItemSmoke requires an isolated DemolitionAcceptance_ slot, fresh for write and existing for restore."); UE_LOG(LogTemp, Error, TEXT("DemolitionItemSmoke FAIL: %s"), *ErrorMessage); FPlatformMisc::RequestExit(false); return; }
+	}
 	FString EconomyPhase;
 	if (FParse::Value(FCommandLine::Get(), TEXT("EconomySmoke="), EconomyPhase))
 	{
 		const bool Exists = UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".A"), 0) || UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".B"), 0);
 		if (!Slot.StartsWith(TEXT("EconomyAcceptance_")) || Slot.Len() <= 18 || (EconomyPhase != TEXT("write") && EconomyPhase != TEXT("restore")) || (EconomyPhase == TEXT("write") ? Exists : !Exists))
 		{ ErrorMessage = TEXT("EconomySmoke requires an explicit unique EconomyAcceptance_ slot: write must be new, restore must exist."); UE_LOG(LogTemp, Error, TEXT("EconomySmoke FAIL: %s"), *ErrorMessage); FPlatformMisc::RequestExit(false); return; }
+	}
+	FString ManualPhase;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ManualSaveSmoke="), ManualPhase))
+	{
+		const bool Exists = UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".A"), 0) || UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".B"), 0);
+		const bool Writing = ManualPhase == TEXT("write") || ManualPhase == TEXT("auto") || ManualPhase == TEXT("browser");
+		if (!Slot.StartsWith(TEXT("ManualAcceptance_")) || Slot.Len() <= 17 || (!Writing && ManualPhase != TEXT("restore") && ManualPhase != TEXT("autorestore") && ManualPhase != TEXT("browserrestore")) || (Writing ? Exists : !Exists))
+		{ ErrorMessage = TEXT("ManualSaveSmoke requires an isolated ManualAcceptance_ slot and valid phase."); UE_LOG(LogTemp, Error, TEXT("ManualSaveSmoke FAIL: %s"), *ErrorMessage); FPlatformMisc::RequestExit(false); return; }
+	}
+	FString SettingsPhase;
+	if (FParse::Value(FCommandLine::Get(), TEXT("CampaignSettingsSmoke="), SettingsPhase))
+	{
+		const bool Exists = UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".A"), 0) || UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".B"), 0);
+		const FString SettingsSlot = SaveSlot + TEXT(".Settings");
+		const bool SettingsExist = UGameplayStatics::DoesSaveGameExist(SettingsSlot + TEXT(".A"), 0) || UGameplayStatics::DoesSaveGameExist(SettingsSlot + TEXT(".B"), 0);
+		if (!Slot.StartsWith(TEXT("SettingsAcceptance_")) || Slot.Len() <= 19 || (SettingsPhase != TEXT("write") && SettingsPhase != TEXT("restore")) ||
+			(SettingsPhase == TEXT("write") ? (!FreshCampaignRequested || Exists || SettingsExist) : (FreshCampaignRequested || !Exists || !SettingsExist)))
+		{ ErrorMessage = TEXT("CampaignSettingsSmoke requires an isolated SettingsAcceptance_ slot and valid phase."); UE_LOG(LogTemp, Error, TEXT("CampaignSettingsSmoke FAIL: %s"), *ErrorMessage); FPlatformMisc::RequestExit(false); return; }
+		AutosaveSettings = FCampaignAutosaveSettingsStore(SettingsSlot);
 	}
 #endif
 	bool ValidSlot = !SaveSlot.IsEmpty() && SaveSlot.Len() <= 80;
@@ -513,12 +703,36 @@ void AGeneratedCampaignGameMode::InitGame(const FString& MapName, const FString&
 void AGeneratedCampaignGameMode::StartPlay()
 {
 	Super::StartPlay();
+	if (!StartupError.IsEmpty()) { Report(StartupError); return; }
 	if (GetNetMode() != NM_Standalone && !(GetNetMode() == NM_ListenServer && AllowListenTest))
 	{
 		Report(TEXT("Generated campaign multiplayer is disabled outside the explicit development listen test."));
 		return;
 	}
 	if (GetNetMode() == NM_ListenServer) { UE_LOG(LogTemp, Warning, TEXT("EXPERIMENTAL SquadListenTest enabled; do not use valuable profiles or saves.")); }
+	if (FreshCampaignRequested && !ValidateFreshCampaignSlot(SaveSlot, LastError)) { Report(LastError); return; }
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	FString EvacuationSmokePhase;
+	if (FParse::Value(FCommandLine::Get(), TEXT("EvacuationCommitSmoke="), EvacuationSmokePhase) && EvacuationSmokePhase == TEXT("inspect"))
+	{
+		FEvacuationRecoveryInspection Inspection; FString Error;
+		if (GetNetMode() == NM_Standalone && InspectPendingEvacuation(SaveSlot, Inspection, Error) && Inspection.PreviousMatches && Inspection.DestinationPresent && Inspection.DestinationMatches)
+		{ UE_LOG(LogTemp, Display, TEXT("EvacuationCommitSmoke inspect PASS: both checkpoint identities match the intent.")); }
+		else { UE_LOG(LogTemp, Error, TEXT("EvacuationCommitSmoke FAIL: pending checkpoint inspection failed: %s"), *Error); }
+		FPlatformMisc::RequestExit(false); return;
+	}
+#endif
+	if (!CheckEvacuationMarker(SaveSlot, LastError)) { Report(LastError); return; }
+	if (GetNetMode() == NM_Standalone)
+	{
+		AutosaveMinutes = 10;
+		FString SettingsError;
+		if (!AutosaveSettings.Load(AutosaveMinutes, SettingsError))
+		{
+			UE_LOG(LogTemp, Error, TEXT("%s Using the default 10-minute interval for this session."), *SettingsError);
+			Report(SettingsError + TEXT(" Using the default 10-minute interval for this session."));
+		}
+	}
 	if (!DefaultPawnClass || !DefaultPawnClass->IsChildOf(AGeneratedCampaignPlayer::StaticClass()) ||
 		!EnemyClass || !LootClass || !ControlClass || !ChargingPointClass || !ShopClass || !ChestClass)
 	{ Report(TEXT("Campaign actor classes must specify a campaign droid and all generated actor classes.")); return; }
@@ -535,16 +749,26 @@ void AGeneratedCampaignGameMode::StartPlay()
 	if (ItemPresentation && !ItemPresentation->Validate(*ItemCatalog, LastError)) { Report(LastError); return; }
 	if (UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".A"), 0) || UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".B"), 0))
 	{
+		if (FreshCampaignRequested) { Report(TEXT("FreshCampaign refuses an existing checkpoint; choose a different CampaignSlot.")); return; }
 		LoadCampaign();
 		return;
 	}
-	if (!FLevelArchitect::ApproveMission(1, Settings, *Catalog, Approved, LastError)) { Report(LastError); return; }
+	if (!FLevelArchitect::ApproveMission(1, Settings, *Catalog, Approved, LastError, GeneratorRoomPrototype ? 2 : 1)) { Report(LastError); return; }
 	AGeneratedLevel* Level = Builder->BuildCandidate(Approved[0]);
 	if (!Level) { Report(Builder->LastError); return; }
 	if (!Populate(Level)) { Level->Destroy(); Report(LastError); return; }
 	if (!PublishCandidate(Level)) { Level->Destroy(); Report(LastError); return; }
 	Builder->Commit(Level);
 	AwaitingNavigation = true;
+}
+
+bool AGeneratedCampaignGameMode::ChangeAutosaveInterval(FString& Error)
+{
+	if (GetNetMode() != NM_Standalone) { Error = TEXT("Autosave settings require a standalone campaign."); return false; }
+	const int32 Next = AutosaveMinutes == 5 ? 10 : AutosaveMinutes == 10 ? 15 : AutosaveMinutes == 15 ? 30 : 5;
+	if (!AutosaveSettings.Save(Next, Error)) { return false; }
+	AutosaveMinutes = Next;
+	return true;
 }
 
 void AGeneratedCampaignGameMode::RestartPlayer(AController* Controller)
@@ -557,22 +781,69 @@ void AGeneratedCampaignGameMode::RestartPlayer(AController* Controller)
 void AGeneratedCampaignGameMode::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (!StartupError.IsEmpty()) { return; }
 	UpdateNetworkClaims();
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
 	TickListenSmoke();
+	TickEscapeMovementSmoke();
+	TickDemolitionPlantSmoke();
 #endif
-	if (!AwaitingNavigation || !Builder || !Builder->CurrentLevel) { return; }
-	NavigationWait += DeltaSeconds;
-	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-	if (!Navigation || !Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate) || Navigation->IsNavigationBuildInProgress())
+	if (IsEscapeArmed() && !PlantedDemolitionCharge.ID.IsNone() && FMath::IsFinite(DeltaSeconds) && DeltaSeconds > 0)
 	{
-		if (NavigationWait > 60)
+		FString Error;
+		if (!EscapeCountdown.Advance(DeltaSeconds, Error)) { Report(Error); }
+		else if (EscapeCountdown.GetState() == EBaseEscapeCountdownState::Detonated)
 		{
-			AwaitingNavigation = false;
-			Report(TEXT("Navigation initialization timed out. Use the generated navigation system in World Settings."));
+			SquadAtDetonation.Empty(); EntrancePresenceAtDetonation.Empty(); ControlledDroidAtDetonation.Invalidate(); ControlledHealthAtDetonation = 0; DetonationAssessment = FBaseDetonationAssessment(); HasDetonationPresence = false;
+			const AGeneratedCampaignController* PC = PlayerController();
+			AGeneratedCampaignPlayer* Controlled = PC ? Cast<AGeneratedCampaignPlayer>(PC->GetPawn()) : nullptr;
+			TArray<FGuid> Present, Roster;
+			FBaseDetonationAssessment Assessment;
+			if (!IsValid(Controlled) || !Squad.Contains(Controlled) || !PC->ControlsDroid(Controlled->DroidId) || !FMath::IsFinite(Controlled->Health))
+			{ Error = TEXT("The controlled droid is unavailable or invalid."); }
+			else if (AssessEntrancePresence(Present, Error))
+			{
+				for (const AGeneratedCampaignPlayer* Droid : Squad) { Roster.Add(Droid->DroidId); }
+				if (FBaseDetonationAssessment::Evaluate(Roster, Present, Controlled->DroidId, Controlled->Health, Assessment, Error))
+				{
+					SquadAtDetonation = MoveTemp(Roster); EntrancePresenceAtDetonation = MoveTemp(Present);
+					ControlledDroidAtDetonation = Controlled->DroidId; ControlledHealthAtDetonation = Controlled->Health;
+					DetonationAssessment = MoveTemp(Assessment); HasDetonationPresence = true;
+				}
+			}
+			if (!HasDetonationPresence) { Report(TEXT("Cannot assess entrance at detonation: ") + Error); }
+		}
+	}
+	if (!IsEscapeArmed()) { EscapeLiftApproaches.Empty(); }
+	if (GetNetMode() == NM_Standalone && !AwaitingNavigation && EscapeCountdown.CanSave() && Builder && Builder->CurrentLevel && CampaignId.IsValid() && PlayerController() && FMath::IsFinite(DeltaSeconds) && DeltaSeconds > 0)
+	{
+		AutosaveElapsed += DeltaSeconds;
+		const float Interval = float(AutosaveMinutes * 60);
+		if (AutosaveElapsed >= Interval)
+		{ AutosaveElapsed = SaveAutosave() ? 0.f : FMath::Max(0.f, Interval - 30.f); }
+	}
+	if (!AwaitingNavigation || !Builder || !Builder->CurrentLevel) { return; }
+	const float PreviousWait = NavigationWait;
+	if (FMath::IsFinite(DeltaSeconds) && DeltaSeconds > 0) { NavigationWait += DeltaSeconds; }
+	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const ALevelNavigationData* NavData = Navigation ? Cast<ALevelNavigationData>(Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate)) : nullptr;
+	AGeneratedLevel* CurrentLevel = Builder->CurrentLevel;
+	FNavLocation Floor;
+	const FVector EntrancePoint = CurrentLevel->Layout.Rooms.IsEmpty() ? FVector::ZeroVector : Entrance(*CurrentLevel).GetLocation();
+	const bool Ready = Navigation && NavData && NavData->IsRegistered() && NavData->SupportsRuntimeGeneration() &&
+		!Navigation->IsNavigationBuildInProgress() && !CurrentLevel->Layout.Rooms.IsEmpty() &&
+		Navigation->ProjectPointToNavigation(EntrancePoint, Floor, FVector(200, 200, 150), NavData) &&
+		FMath::Abs(Floor.Location.Z - (EntrancePoint.Z - 90)) <= 20 &&
+		CurrentLevel->ContainsUprightCapsule(0, Floor.Location + FVector(0, 0, 88), 34, 88);
+	if (!Ready)
+	{
+		if (PreviousWait <= 60 && NavigationWait > 60)
+		{
+			Report(TEXT("Navigation initialization timed out: no usable generated entrance floor. Check LevelNavigationSystem and runtime navigation generation."));
 		}
 		return;
 	}
+	if (LastError.StartsWith(TEXT("Navigation initialization timed out:"))) { LastError.Empty(); }
 	AwaitingNavigation = false;
 	NavigationWait = 0;
 	AGeneratedCampaignController* PC = PlayerController();
@@ -669,8 +940,127 @@ void AGeneratedCampaignGameMode::Tick(float DeltaSeconds)
 	}
 	if (StartSquadSmoke) { StartSquadSmoke = false; PC->SquadSmoke(); }
 #if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	FString DemolitionPhase;
+	if (FParse::Value(FCommandLine::Get(), TEXT("DemolitionItemSmoke="), DemolitionPhase))
+	{
+		FString Error; F_InventoryItem Expected;
+		auto FailSmoke = [](const FString& Reason) { UE_LOG(LogTemp, Error, TEXT("DemolitionItemSmoke FAIL: %s"), *Reason); FPlatformMisc::RequestExit(false); };
+		if (!Pawn->Bag || !Builder || !Builder->CurrentLevel || !FGeneratedEconomy::DemolitionCharge(Builder->CurrentLevel->Layout.Recipe, TEXT("shop"), 0, Expected, Error))
+		{ FailSmoke(Error.IsEmpty() ? TEXT("Cannot prepare charge fixture.") : Error); return; }
+		if (DemolitionPhase == TEXT("write"))
+		{
+			int32 Empty = INDEX_NONE; bool Found = false; Pawn->Bag->GetEmptyInventorySpace(Empty, Found);
+			if (!Found || !Pawn->Bag->SetInventoryItem(Empty, Expected) || !SaveCampaign())
+			{ FailSmoke(LastError.IsEmpty() ? TEXT("Cannot save exact charge fixture.") : LastError); return; }
+		}
+		UGeneratedCampaignSave* Saved = nullptr;
+		if (!ReadCheckpointPair(SaveSlot, Saved, Error, &CampaignId) || !Saved || Saved->Schema != 9 ||
+			!Pawn->Bag->Inventory.ContainsByPredicate([&](const F_InventoryItem& Item) { return UItemisationLibrary::SameItem(Item, Expected); }))
+		{ FailSmoke(Error.IsEmpty() ? TEXT("Saved or restored charge does not match the deterministic source.") : Error); return; }
+		UE_LOG(LogTemp, Display, TEXT("DemolitionItemSmoke %s PASS: schema=%d charge=%s catalog=%s equipment=%s"), *DemolitionPhase, Saved->Schema,
+			*Expected.Instance.Identity.ToString(), *Expected.Instance.CatalogHash, *ItemCatalog->Fingerprint());
+		FPlatformMisc::RequestExit(false); return;
+	}
 	FString EconomyPhase;
 	if (FParse::Value(FCommandLine::Get(), TEXT("EconomySmoke="), EconomyPhase)) { PC->EconomySmoke(EconomyPhase); }
+	FString SettingsPhase;
+	if (FParse::Value(FCommandLine::Get(), TEXT("CampaignSettingsSmoke="), SettingsPhase))
+	{
+		FString Error;
+		const bool Success = SettingsPhase == TEXT("write") ? AutosaveMinutes == 10 && ChangeAutosaveInterval(Error) && AutosaveMinutes == 15 : AutosaveMinutes == 15;
+		if (!Success) { UE_LOG(LogTemp, Error, TEXT("CampaignSettingsSmoke FAIL: interval %d: %s"), AutosaveMinutes, *Error); }
+		else { UE_LOG(LogTemp, Display, TEXT("CampaignSettingsSmoke %s PASS: interval %d minutes."), *SettingsPhase, AutosaveMinutes); }
+		FPlatformMisc::RequestExit(false);
+		return;
+	}
+	FString ManualPhase;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ManualSaveSmoke="), ManualPhase))
+	{
+		auto FailSmoke = [this](const FString& Reason) { UE_LOG(LogTemp, Error, TEXT("ManualSaveSmoke FAIL: %s"), *Reason); FPlatformMisc::RequestExit(false); };
+		const bool Auto = ManualPhase == TEXT("auto") || ManualPhase == TEXT("autorestore");
+		const bool Browser = ManualPhase == TEXT("browser");
+		if ((ManualPhase == TEXT("write") || ManualPhase == TEXT("auto") || Browser) && !ManualSmokeStarted)
+		{
+			ManualSmokeStarted = true;
+			if (Gold != 0) { FailSmoke(TEXT("smoke requires a fresh wallet")); return; }
+			auto BrowserAction = [&](bool Saving)
+			{
+				PC->ToggleSaveBrowser();
+				if (!PC->SaveBrowser || !PC->SaveBrowser->IsInViewport() || !PC->SaveBrowser->WidgetTree->RootWidget) { return false; }
+				TArray<UWidget*> Widgets; PC->SaveBrowser->WidgetTree->GetAllWidgets(Widgets);
+				UButton* Action = nullptr; UComboBoxString* Choices = nullptr;
+				for (UWidget* Widget : Widgets)
+				{
+					if (UComboBoxString* Combo = Cast<UComboBoxString>(Widget)) { Choices = Combo; }
+					UButton* Button = Cast<UButton>(Widget); UTextBlock* Label = Button ? Cast<UTextBlock>(Button->GetContent()) : nullptr;
+					if (Label && Label->GetText().ToString() == (Saving ? TEXT("Save selected") : TEXT("Restore selected"))) { Action = Button; }
+				}
+				if (!Choices || Choices->GetOptionCount() != 13 || !Action) { return false; }
+				Choices->SetSelectedIndex(0); Action->OnClicked.Broadcast();
+				if (AwaitingNavigation || (Saving && UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".Manual01.A"), 0))) { return false; }
+				Action->OnClicked.Broadcast();
+				if (Saving) { const bool Saved = UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".Manual01.A"), 0); PC->CloseSaveBrowser(); return Saved; }
+				return AwaitingNavigation && !PC->SaveBrowser;
+			};
+			if (Auto)
+			{
+				for (int32 Index = 0; Index < 4; ++Index) { Gold = Index; if (!SaveAutosave()) { FailSmoke(LastError); return; } }
+			}
+			else if (!(Browser ? BrowserAction(true) : SaveManualCampaign(1))) { FailSmoke(LastError.IsEmpty() ? TEXT("manual save callback failed") : LastError); return; }
+			Gold = 37;
+			if (!SaveCampaign() || !(Browser ? BrowserAction(false) : Auto ? LoadAutosave(2) : LoadManualCampaign(1))) { FailSmoke(LastError.IsEmpty() ? TEXT("manual restore callback failed") : LastError); return; }
+			return;
+		}
+		UGeneratedCampaignSave* ManualSave = nullptr;
+		AGeneratedCampaignPlayer* Controlled = Cast<AGeneratedCampaignPlayer>(PC->GetPawn());
+		if (!ReadCheckpointPair(SaveSlot + (Auto ? TEXT(".Auto02") : TEXT(".Manual01")), ManualSave, LastError, &CampaignId) || !ManualSave || !Controlled ||
+			Gold != (Auto ? 1 : 0) || !ManualSave->Squad.IsValidIndex(ManualSave->ControlledSlot) ||
+			Controlled->DroidId != ManualSave->Squad[ManualSave->ControlledSlot].DroidId ||
+			Controlled->Items->PowerEquipment[0].Instance.Identity != ManualSave->Squad[ManualSave->ControlledSlot].PowerEquipment[0].Instance.Identity)
+		{ FailSmoke(LastError.IsEmpty() ? TEXT("restored campaign or exact battery differs") : LastError); return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("GeneratorRoomSmoke")))
+		{
+			const AGeneratedLevel* Level = Builder ? Builder->CurrentLevel.Get() : nullptr;
+			if (!Level || ManualSave->Recipe.GeneratorVersion != 2 || Level->Layout.Recipe.GeneratorVersion != 2 ||
+				!Level->Layout.Rooms.IsValidIndex(3) || Level->Layout.Rooms[0].Role != ELevelRoomRole::Entrance ||
+				Level->Layout.Rooms[3].Role != ELevelRoomRole::Generator || Level->Layout.Hash != ManualSave->LayoutHash)
+			{ FailSmoke(TEXT("versioned room identity differs from saved layout")); return; }
+			const FLevelRoom& Room = Level->Layout.Rooms[3];
+			const UCapsuleComponent* Capsule = Controlled->GetCapsuleComponent();
+			const double Radius = Capsule->GetScaledCapsuleRadius(), Height = Capsule->GetScaledCapsuleHalfHeight();
+			const FVector Inside = Level->GetActorTransform().TransformPosition(FVector(Room.Center) + FVector(0, 0, Height));
+			const FVector Straddling = Level->GetActorTransform().TransformPosition(FVector(Room.Center) + FVector(Room.HalfSize.X - Radius / 2, 0, Height));
+			if (!Level->ContainsUprightCapsule(3, Inside, Radius, Height) || Level->ContainsUprightCapsule(3, Straddling, Radius, Height))
+			{ FailSmoke(TEXT("generator room capsule boundaries differ in packaged build")); return; }
+			UE_LOG(LogTemp, Display, TEXT("GeneratorRoomSmoke PASS: version two room roles, capsule boundaries and saved layout hash match."));
+		}
+		if (ManualPhase == TEXT("autorestore"))
+		{
+			UGeneratedCampaignSave* Rotated = nullptr;
+			if (!SaveAutosave() || !ReadCheckpointPair(SaveSlot + TEXT(".Auto02"), Rotated, LastError, &CampaignId) || !Rotated || Rotated->Sequence != 5)
+			{ FailSmoke(LastError.IsEmpty() ? TEXT("autosave did not rotate oldest slot after restart") : LastError); return; }
+		}
+		if (FParse::Param(FCommandLine::Get(), TEXT("EscapeSaveSmoke")))
+		{
+			if (Auto) { FailSmoke(TEXT("escape save smoke requires the manual smoke fixture")); return; }
+			if (!EscapeSaveSmokeStarted)
+			{
+				EscapeSaveSmokeStarted = true;
+				FString Error;
+				const int32 Sequence = SaveSequence;
+				if (!EscapeCountdown.Arm(30, Error) || SaveCampaign() || SaveManualCampaign(5) || SaveAutosave() ||
+					SaveSequence != Sequence || UGameplayStatics::DoesSaveGameExist(SaveSlot + TEXT(".Manual05.A"), 0))
+				{ FailSmoke(TEXT("armed escape did not block every save path")); return; }
+				if (!LoadManualCampaign(1) || !AwaitingNavigation)
+				{ FailSmoke(LastError.IsEmpty() ? TEXT("manual recovery failed") : LastError); return; }
+				return;
+			}
+			if (!EscapeCountdown.CanSave()) { FailSmoke(TEXT("verified recovery did not clear the escape save lock")); return; }
+			UE_LOG(LogTemp, Display, TEXT("EscapeSaveSmoke PASS: saves blocked while armed, verified restore unlocked."));
+		}
+		UE_LOG(LogTemp, Display, TEXT("ManualSaveSmoke %s PASS: restored squad identity, battery and wallet."), *ManualPhase);
+		FPlatformMisc::RequestExit(false);
+	}
 #endif
 }
 
@@ -869,8 +1259,180 @@ bool AGeneratedCampaignGameMode::Populate(AGeneratedLevel* Level)
 	return true;
 }
 
+bool AGeneratedCampaignGameMode::PrepareDemolitionPlacement(AGeneratedCampaignController* Controller, const FGuid& DroidId,
+	int32 BagSlot, const FGuid& ItemId, int32 Seconds, FVector& FloorLocation, FString& Error) const
+{
+	Error.Empty();
+	if (GetNetMode() != NM_Standalone || !HasAuthority() || !Controller || Controller != PlayerController() ||
+		!Controller->IsLocalController() || AwaitingNavigation || !Builder || !IsValid(Builder->CurrentLevel) || !ItemCatalog)
+	{ Error = TEXT("Demolition placement requires a ready standalone campaign."); return false; }
+	AGeneratedCampaignPlayer* Droid = Cast<AGeneratedCampaignPlayer>(Controller->GetPawn());
+	if (!IsValid(Droid) || Droid->Health <= 0 || !Controller->ControlsDroid(DroidId) || !Squad.Contains(Droid) ||
+		!Droid->Bag || !Droid->Bag->Inventory.IsValidIndex(BagSlot))
+	{ Error = TEXT("The controlled droid or source bag slot is unavailable."); return false; }
+	const F_InventoryItem& Charge = Droid->Bag->Inventory[BagSlot];
+	if (!ItemId.IsValid() || Charge.Instance.Identity != ItemId || !UItemisationLibrary::IsDemolitionCharge(Charge) ||
+		!UItemisationLibrary::ValidateItem(Charge, *ItemCatalog, Error))
+	{ if (Error.IsEmpty()) { Error = TEXT("The selected demolition charge is invalid or has changed."); } return false; }
+	FBaseEscapeCountdown Candidate = EscapeCountdown;
+	if (!Candidate.Arm(Seconds, Error)) { return false; }
+	const AGeneratedLevel* Level = Builder->CurrentLevel;
+	const int32 RoomIndex = Level->Layout.Rooms.IndexOfByPredicate([](const FLevelRoom& Room) { return Room.Role == ELevelRoomRole::Generator; });
+	const UCapsuleComponent* Capsule = Droid->GetCapsuleComponent();
+	if (Level->Layout.Recipe.GeneratorVersion < 2 || RoomIndex == INDEX_NONE || !Capsule ||
+		!Capsule->GetUpVector().Equals(FVector::UpVector) ||
+		!Level->ContainsUprightCapsule(RoomIndex, Capsule->GetComponentLocation(), Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight()))
+	{ Error = TEXT("The droid must be fully inside the generator room."); return false; }
+	const FVector Center = Capsule->GetComponentLocation();
+	const FVector ExpectedFloor = Center - FVector(0, 0, Capsule->GetScaledCapsuleHalfHeight());
+	FHitResult Hit; FCollisionQueryParams Query(SCENE_QUERY_STAT(DemolitionPlacement), false, Droid);
+	const UInstancedStaticMeshComponent* Shell = Level->FindComponentByClass<UInstancedStaticMeshComponent>();
+	if (!Shell || !GetWorld()->LineTraceSingleByChannel(Hit, ExpectedFloor + FVector(0, 0, 20), ExpectedFloor - FVector(0, 0, 50), ECC_Visibility, Query) ||
+		Hit.GetComponent() != Shell || Hit.ImpactNormal.Z < 0.99 || FMath::Abs(Hit.ImpactPoint.Z - ExpectedFloor.Z) > 10 ||
+		!Level->ContainsUprightCapsule(RoomIndex, Hit.ImpactPoint + FVector(0, 0, 10), 10, 10) ||
+		GetWorld()->OverlapBlockingTestByChannel(Hit.ImpactPoint + FVector(0, 0, 10.5), FQuat::Identity, ECC_Visibility,
+			FCollisionShape::MakeBox(FVector(10, 10, 9.5)), Query))
+	{ Error = TEXT("A clear generator-room floor is required to place the charge."); return false; }
+	FloorLocation = Hit.ImpactPoint;
+	return true;
+}
+
+bool AGeneratedCampaignGameMode::PlantDemolitionCharge(AGeneratedCampaignController* Controller, const FGuid& DroidId,
+	int32 BagSlot, const FGuid& ItemId, int32 Seconds, FString& Error)
+{
+	FVector Floor;
+	if (!PrepareDemolitionPlacement(Controller, DroidId, BagSlot, ItemId, Seconds, Floor, Error)) { return false; }
+	FBaseEscapeCountdown Candidate = EscapeCountdown;
+	if (!Candidate.Arm(Seconds, Error)) { return false; }
+	AGeneratedCampaignPlayer* Droid = CastChecked<AGeneratedCampaignPlayer>(Controller->GetPawn());
+	const F_InventoryItem Charge = Droid->Bag->Inventory[BagSlot];
+	if (!IsValid(Charge.WorldMesh)) { Error = TEXT("The planted charge mesh is unavailable; the item was retained."); return false; }
+	AGeneratedLevel* Level = Builder->CurrentLevel;
+	FActorSpawnParameters Parameters; Parameters.Owner = Level;
+	AActor* Placed = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform(Floor + FVector(0, 0, 10)), Parameters);
+	if (!Placed) { Error = TEXT("Could not create the planted charge; the item was retained."); return false; }
+	UStaticMeshComponent* Visual = NewObject<UStaticMeshComponent>(Placed);
+	if (!Visual) { Placed->Destroy(); Error = TEXT("Could not create the planted charge visual; the item was retained."); return false; }
+	Placed->SetRootComponent(Visual); Placed->AddInstanceComponent(Visual);
+	if (!Visual->SetStaticMesh(Charge.WorldMesh)) { Placed->Destroy(); Error = TEXT("Could not assign the planted charge mesh; the item was retained."); return false; }
+	Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Visual->SetWorldLocation(Floor + FVector(0, 0, 10)); Visual->SetWorldScale3D(FVector(0.2)); Visual->RegisterComponent();
+	if (!Visual->IsRegistered()) { Placed->Destroy(); Error = TEXT("Could not register the planted charge visual; the item was retained."); return false; }
+	if (!Droid->Bag->ClearInventoryItem(BagSlot))
+	{ Placed->Destroy(); Error = TEXT("Could not remove the exact charge from the bag; placement was cancelled."); return false; }
+	Level->GameplayActors.Add(Placed); PlantedDemolitionCharge = Charge; PlantedDemolitionActor = Placed;
+	SquadAtDetonation.Empty(); EntrancePresenceAtDetonation.Empty(); ControlledDroidAtDetonation.Invalidate(); ControlledHealthAtDetonation = 0; DetonationAssessment = FBaseDetonationAssessment(); HasDetonationPresence = false;
+	EscapeCountdown = Candidate;
+	Error.Empty(); return true;
+}
+
+FString AGeneratedCampaignGameMode::DemolitionCountdownText() const
+{
+	if (GetNetMode() != NM_Standalone || PlantedDemolitionCharge.ID.IsNone()) { return FString(); }
+	if (EscapeCountdown.GetState() == EBaseEscapeCountdownState::Armed)
+	{
+		const int32 Seconds = FMath::CeilToInt(EscapeCountdown.GetRemaining());
+		return FString::Printf(TEXT("DETONATION IN %02d:%02d - REACH THE ENTRANCE"), Seconds / 60, Seconds % 60);
+	}
+	if (EscapeCountdown.GetState() == EBaseEscapeCountdownState::Detonated)
+	{ return TEXT("DETONATED - RESTORE CHECKPOINT (PROTOTYPE)"); }
+	return FString();
+}
+
+bool AGeneratedCampaignGameMode::AssessEntrancePresence(TArray<FGuid>& PresentDroids, FString& Error) const
+{
+	Error.Empty();
+	const EBaseEscapeCountdownState CountdownState = EscapeCountdown.GetState();
+	if (GetNetMode() != NM_Standalone || !HasAuthority() || AwaitingNavigation || !Builder ||
+		!IsValid(Builder->CurrentLevel) || (CountdownState != EBaseEscapeCountdownState::Armed && CountdownState != EBaseEscapeCountdownState::Detonated) ||
+		!IsValid(PlantedDemolitionActor.Get()) || PlantedDemolitionActor->GetOwner() != Builder->CurrentLevel ||
+		!Builder->CurrentLevel->GameplayActors.Contains(PlantedDemolitionActor.Get()) || Squad.Num() != 4)
+	{ Error = TEXT("Entrance assessment requires a ready standalone planted escape and complete squad."); return false; }
+	const AGeneratedLevel* Level = Builder->CurrentLevel;
+	const int32 RoomIndex = Level->Layout.Rooms.IndexOfByPredicate([](const FLevelRoom& Room) { return Room.Role == ELevelRoomRole::Entrance; });
+	if (Level->Layout.Recipe.GeneratorVersion < 2 || RoomIndex == INDEX_NONE ||
+		Level->Layout.Rooms.FilterByPredicate([](const FLevelRoom& Room) { return Room.Role == ELevelRoomRole::Entrance; }).Num() != 1 ||
+		Level->GetActorLocation().ContainsNaN() || !Level->GetActorRotation().IsNearlyZero() || !Level->GetActorScale3D().Equals(FVector::OneVector))
+	{ Error = TEXT("The generated entrance boundary is unavailable or invalid."); return false; }
+	TSet<FGuid> Seen;
+	TArray<FGuid> Present;
+	for (const AGeneratedCampaignPlayer* Droid : Squad)
+	{
+		const UCapsuleComponent* Capsule = IsValid(Droid) ? Droid->GetCapsuleComponent() : nullptr;
+		if (!IsValid(Droid) || !Droid->DroidId.IsValid() || Seen.Contains(Droid->DroidId) || !IsValid(Capsule) ||
+			!Capsule->GetUpVector().Equals(FVector::UpVector) || Capsule->GetComponentLocation().ContainsNaN() ||
+			!FMath::IsFinite(Capsule->GetScaledCapsuleRadius()) || !FMath::IsFinite(Capsule->GetScaledCapsuleHalfHeight()) ||
+			Capsule->GetScaledCapsuleRadius() <= 0 || Capsule->GetScaledCapsuleHalfHeight() < Capsule->GetScaledCapsuleRadius())
+		{ Error = TEXT("A squad droid has an invalid identity or entrance boundary capsule."); return false; }
+		Seen.Add(Droid->DroidId);
+		if (Level->ContainsUprightCapsule(RoomIndex, Capsule->GetComponentLocation(), Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight()))
+		{ Present.Add(Droid->DroidId); }
+	}
+	PresentDroids = MoveTemp(Present);
+	return true;
+}
+
+bool AGeneratedCampaignGameMode::CheckSquadLiftClear(FString& Error) const
+{
+	if (!Builder || !IsValid(Builder->CurrentLevel)) { Error = TEXT("The current level is unavailable."); return false; }
+	for (const AActor* Actor : Builder->CurrentLevel->GameplayActors)
+	{
+		if (const ALevelLiftLink* Link = Cast<ALevelLiftLink>(Actor))
+		{
+			if (Link->Passenger || !Link->Waiting.IsEmpty()) { Error = TEXT("Wait for squad lift transfers to finish."); return false; }
+		}
+	}
+	for (const ALevelMechanism* Mechanism : Builder->CurrentLevel->Mechanisms)
+	{
+		if (!Mechanism || !Mechanism->bLift) { continue; }
+		for (const AGeneratedCampaignPlayer* Droid : Squad)
+		{
+			if (!IsValid(Droid)) { Error = TEXT("A squad droid is missing."); return false; }
+			if (Droid->GetMovementBase() == Mechanism->Mesh) { Error = TEXT("Leave the lift before advancing."); return false; }
+		}
+	}
+	Error.Empty(); return true;
+}
+
+bool AGeneratedCampaignGameMode::CheckDemolitionEvacuationReady(FString& Error) const
+{
+	if (!IsEscapeArmed()) { Error = TEXT("An active explosive countdown is required."); return false; }
+	TArray<FGuid> Present;
+	if (!AssessEntrancePresence(Present, Error)) { return false; }
+	const AGeneratedCampaignController* PC = PlayerController();
+	const AGeneratedCampaignPlayer* Controlled = PC ? Cast<AGeneratedCampaignPlayer>(PC->GetPawn()) : nullptr;
+	if (!IsValid(Controlled) || !Squad.Contains(Controlled) || !PC->ControlsDroid(Controlled->DroidId) ||
+		!FMath::IsFinite(Controlled->Health) || Controlled->Health <= 0)
+	{ Error = TEXT("A living controlled droid must reach the entrance."); return false; }
+	if (!(Builder->CurrentLevel->ProgressFlags & 8)) { Error = TEXT("Complete the objective before leaving this base."); return false; }
+	if (Present.Num() != Squad.Num()) { Error = TEXT("All squad droids must be fully inside the entrance."); return false; }
+	return CheckSquadLiftClear(Error);
+}
+
 UGeneratedCampaignSave* AGeneratedCampaignGameMode::Snapshot(AGeneratedLevel* Level, bool AtEntrance)
 {
+	if (!EscapeCountdown.CanSave())
+	{
+		LastError = TEXT("Cannot save while the explosive countdown is active or after detonation; restore a checkpoint.");
+		return nullptr;
+	}
+	return CaptureSnapshot(Level, AtEntrance, false);
+}
+
+UGeneratedCampaignSave* AGeneratedCampaignGameMode::CaptureSnapshot(AGeneratedLevel* Level, bool AtEntrance, bool ForPreparedEvacuation)
+{
+	if (ForPreparedEvacuation)
+	{
+		if (!CheckDemolitionEvacuationReady(LastError)) { return nullptr; }
+		const FLevelRecipe& Current = Builder->CurrentLevel->Layout.Recipe;
+		if (!AtEntrance || !IsValid(Level) || !Level->bReady || Level == Builder->CurrentLevel || Level->GetOwner() != Builder ||
+			Current.Base < 1 || Current.Base >= 11 || !Approved.IsValidIndex(Current.Base) ||
+			Level->Layout.Hash != Approved[Current.Base].Hash || Level->Layout.Recipe.Mission != Current.Mission ||
+			Level->Layout.Recipe.Base != Current.Base + 1 || Level->Layout.Recipe.GeneratorVersion != Current.GeneratorVersion)
+		{ LastError = TEXT("The prepared evacuation level is not the approved destination."); return nullptr; }
+	}
+	else if (!EscapeCountdown.CanSave())
+	{ LastError = TEXT("Cannot save while the explosive countdown is active or after detonation; restore a checkpoint."); return nullptr; }
 	AGeneratedCampaignController* PC = PlayerController();
 	AGeneratedCampaignPlayer* Pawn = PC ? Cast<AGeneratedCampaignPlayer>(PC->GetPawn()) : nullptr;
 	if (!PC || !Pawn || Pawn->Health <= 0)
@@ -978,14 +1540,89 @@ UGeneratedCampaignSave* AGeneratedCampaignGameMode::Snapshot(AGeneratedLevel* Le
 		Entity.Travel = Mechanism->Travel; Entity.Target = Mechanism->Target; Entity.Transform = Mechanism->GetActorTransform();
 		Save->Entities.Add(Entity);
 	}
+	if (ContainsDemolitionCharge(*Save))
+	{
+		if (Save->Schema != 8) { LastError = TEXT("Demolition charges require a standalone physical campaign checkpoint."); return nullptr; }
+		Save->Schema = 9;
+	}
 	return Save;
 }
 
-bool AGeneratedCampaignGameMode::WriteSave(UGeneratedCampaignSave* Save)
+bool AGeneratedCampaignGameMode::PrepareLossFreeEvacuation(AGeneratedLevel*& OutCandidate, UGeneratedCampaignSave*& OutCheckpoint, FString& Error)
 {
-	if (!Save || SaveSequence == MAX_int32) { LastError = TEXT("Invalid checkpoint or save sequence overflow."); return false; }
-	Save->Sequence = SaveSequence + 1;
-	if (!Save->Seal(LastError) || !Save->Validate(LastError) || !VerifyCheckpointGeneration(SaveSlot, SaveSequence, SaveChecksum, LastError)) { return false; }
+	if (!CheckDemolitionEvacuationReady(Error)) { return false; }
+	const FLevelRecipe& Current = Builder->CurrentLevel->Layout.Recipe;
+	if (Current.Base < 1 || Current.Base >= 11 || !Approved.IsValidIndex(Current.Base) || SaveSequence < 1 || SaveSequence == MAX_int32 || !CampaignId.IsValid())
+	{ Error = TEXT("Cannot prepare an evacuation destination or checkpoint for this base."); return false; }
+	const FLevelLayout& Destination = Approved[Current.Base];
+	if (Destination.Recipe.Mission != Current.Mission || Destination.Recipe.Base != Current.Base + 1 || Destination.Recipe.GeneratorVersion != Current.GeneratorVersion)
+	{ Error = TEXT("The approved evacuation destination does not follow the current base."); return false; }
+	AGeneratedLevel* Candidate = Builder->BuildCandidate(Destination);
+	if (!Candidate) { Error = Builder->LastError; return false; }
+	if (!Populate(Candidate) || !CanPublishCandidate(Candidate->Layout))
+	{ Error = LastError; Candidate->Destroy(); return false; }
+	UGeneratedCampaignSave* Checkpoint = CaptureSnapshot(Candidate, true, true);
+	if (!Checkpoint) { Error = LastError; Candidate->Destroy(); return false; }
+	Checkpoint->Sequence = SaveSequence + 1;
+	if (!Checkpoint->Seal(Error) || !Checkpoint->Validate(Error)) { Candidate->Destroy(); return false; }
+	OutCandidate = Candidate; OutCheckpoint = Checkpoint; Error.Empty(); return true;
+}
+
+bool AGeneratedCampaignGameMode::CompleteLossFreeEvacuation(FString& Error)
+{
+	AGeneratedLevel* Candidate = nullptr;
+	UGeneratedCampaignSave* Checkpoint = nullptr;
+	if (!PrepareLossFreeEvacuation(Candidate, Checkpoint, Error)) { return false; }
+	if (!CheckDemolitionEvacuationReady(Error)) { Candidate->Destroy(); return false; }
+	if (!PublishCandidate(Candidate) || !VerifyCheckpointGeneration(SaveSlot, SaveSequence, SaveChecksum, LastError))
+	{ Error = LastError; Candidate->Destroy(); return false; }
+	const FString MarkerSlot = SaveSlot + TEXT(".EvacuationPending");
+	UGeneratedEvacuationIntent* Intent = NewObject<UGeneratedEvacuationIntent>(this);
+	Intent->CampaignId = CampaignId; Intent->PreviousSequence = SaveSequence; Intent->PreviousChecksum = SaveChecksum;
+	Intent->DestinationSequence = Checkpoint->Sequence; Intent->DestinationChecksum = Checkpoint->Checksum;
+	if (!Intent->Seal(Error)) { Candidate->Destroy(); return false; }
+	if (!UGameplayStatics::SaveGameToSlot(Intent, MarkerSlot, 0))
+	{ Error = TEXT("Cannot write the evacuation intent marker; recovery may be required."); Candidate->Destroy(); return false; }
+	UGeneratedEvacuationIntent* Marker = Cast<UGeneratedEvacuationIntent>(UGameplayStatics::LoadGameFromSlot(MarkerSlot, 0));
+	if (!Marker || !Marker->Validate(LastError) || Marker->Checksum != Intent->Checksum)
+	{ Error = TEXT("Cannot verify the evacuation intent marker; recovery is required."); Candidate->Destroy(); return false; }
+	const int32 PreviousSequence = SaveSequence;
+	const FString PreviousChecksum = SaveChecksum;
+	if (!WriteSave(Checkpoint, 0, true))
+	{ Error = LastError + TEXT(" Evacuation recovery is required."); Candidate->Destroy(); return false; }
+#if WITH_DEV_AUTOMATION_TESTS
+	if (EvacuationAfterWriteForTest) { EvacuationAfterWriteForTest(); }
+#endif
+	Marker = Cast<UGeneratedEvacuationIntent>(UGameplayStatics::LoadGameFromSlot(MarkerSlot, 0));
+	if (!Marker || !Marker->Validate(LastError) || Marker->Checksum != Intent->Checksum)
+	{
+		SaveSequence = PreviousSequence; SaveChecksum = PreviousChecksum;
+		Error = TEXT("The evacuation intent marker changed or disappeared; recovery is required."); Candidate->Destroy(); return false;
+	}
+	UGameplayStatics::DeleteGameInSlot(MarkerSlot, 0);
+	if (UGameplayStatics::DoesSaveGameExist(MarkerSlot, 0))
+	{
+		SaveSequence = PreviousSequence; SaveChecksum = PreviousChecksum;
+		Error = TEXT("Cannot clear the evacuation intent marker; recovery is required."); Candidate->Destroy(); return false;
+	}
+	Builder->Commit(Candidate);
+	EscapeCountdown = FBaseEscapeCountdown(); PlantedDemolitionCharge = F_InventoryItem(); PlantedDemolitionActor.Reset();
+	SquadAtDetonation.Empty(); EntrancePresenceAtDetonation.Empty(); ControlledDroidAtDetonation.Invalidate(); ControlledHealthAtDetonation = 0; DetonationAssessment = FBaseDetonationAssessment(); HasDetonationPresence = false;
+	EscapeLiftApproaches.Empty();
+	PendingRestore = Checkpoint; AwaitingNavigation = true; NavigationWait = 0;
+	if (AGeneratedCampaignController* PC = PlayerController())
+	{
+		if (AGeneratedCampaignPlayer* Pawn = Cast<AGeneratedCampaignPlayer>(PC->GetPawn())) { Pawn->ResetMovement(); Pawn->DisableInput(PC); }
+	}
+	Error.Empty(); return true;
+}
+
+bool AGeneratedCampaignGameMode::WriteSave(UGeneratedCampaignSave* Save, int32 NextSequence, bool EvacuationWrite)
+{
+	if (!Save || SaveSequence == MAX_int32 || NextSequence < 0 || (NextSequence && (NextSequence <= SaveSequence || (SaveSequence > 0 && NextSequence % 2 == SaveSequence % 2))))
+	{ LastError = TEXT("Invalid checkpoint or save sequence overflow."); return false; }
+	Save->Sequence = NextSequence ? NextSequence : SaveSequence + 1;
+	if (!Save->Seal(LastError) || !Save->Validate(LastError) || !VerifyCheckpointGeneration(SaveSlot, SaveSequence, SaveChecksum, LastError, EvacuationWrite)) { return false; }
 	const FString Slot = SaveSlot + (Save->Sequence % 2 ? TEXT(".A") : TEXT(".B"));
 	if (UGameplayStatics::DoesSaveGameExist(Slot, 0))
 	{
@@ -998,6 +1635,13 @@ bool AGeneratedCampaignGameMode::WriteSave(UGeneratedCampaignSave* Save)
 	}
 	if (!UGameplayStatics::SaveGameToSlot(Save, Slot, 0)) { LastError = TEXT("Checkpoint write failed; the previous slot is retained."); return false; }
 	UGeneratedCampaignSave* ReadBack = Cast<UGeneratedCampaignSave>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+#if WITH_DEV_AUTOMATION_TESTS
+	if (EvacuationWrite && FailEvacuationReadBackForTest) { ReadBack = nullptr; }
+#endif
+#if !UE_BUILD_SHIPPING && !UE_BUILD_TEST
+	FString EvacuationSmokePhase;
+	if (EvacuationWrite && FParse::Value(FCommandLine::Get(), TEXT("EvacuationCommitSmoke="), EvacuationSmokePhase) && EvacuationSmokePhase == TEXT("pending")) { ReadBack = nullptr; }
+#endif
 	if (!ReadBack || !ReadBack->Validate(LastError) || ReadBack->Checksum != Save->Checksum)
 	{
 		LastError = TEXT("Checkpoint verification failed; the previous slot is retained.");
@@ -1046,6 +1690,123 @@ bool AGeneratedCampaignGameMode::SaveCampaign()
 	if (AGeneratedCampaignController* PC = PlayerController()) { PC->Message(TEXT("Checkpoint saved and verified.")); }
 	LastError.Empty();
 	return true;
+}
+
+bool AGeneratedCampaignGameMode::DescribeSaveSlot(bool Automatic, int32 Slot, FString& Description)
+{
+	if (GetNetMode() != NM_Standalone || !CampaignId.IsValid() || Slot < 1 || Slot > (Automatic ? 3 : 10))
+	{ Description = TEXT("Save selection requires a ready standalone campaign and a valid slot."); return false; }
+	const FString Base = SaveSlot + (Automatic ? FString::Printf(TEXT(".Auto%02d"), Slot) : FString::Printf(TEXT(".Manual%02d"), Slot));
+	UGeneratedCampaignSave* Save = nullptr;
+	if (!ReadCheckpointPair(Base, Save, Description, &CampaignId)) { return false; }
+	TMap<int32, TPair<int32, FString>>& Generations = Automatic ? AutosaveGenerations : ManualGenerations;
+	if (const TPair<int32, FString>* Known = Generations.Find(Slot); Known &&
+		(Known->Key != (Save ? Save->Sequence : 0) || Known->Value != (Save ? Save->Checksum : FString())))
+	{ Description = TEXT("Save slot changed externally; refusing to proceed."); return false; }
+	Generations.FindOrAdd(Slot) = TPair<int32, FString>(Save ? Save->Sequence : 0, Save ? Save->Checksum : FString());
+	Description = Save ? FString::Printf(TEXT("%s slot %d: mission %d base %d, generation %d."), Automatic ? TEXT("Autosave") : TEXT("Manual"), Slot, Save->Recipe.Mission, Save->Recipe.Base, Save->Sequence) :
+		FString::Printf(TEXT("%s slot %d: empty."), Automatic ? TEXT("Autosave") : TEXT("Manual"), Slot);
+	return true;
+}
+
+bool AGeneratedCampaignGameMode::SaveManualCampaign(int32 Slot)
+{
+	if (GetNetMode() != NM_Standalone || Slot < 1 || Slot > 10 || !Builder || !Builder->CurrentLevel || AwaitingNavigation || !CampaignId.IsValid())
+	{ Report(TEXT("Manual save requires a ready standalone campaign and slot 1-10.")); return false; }
+	if (!VerifyCheckpointGeneration(SaveSlot, SaveSequence, SaveChecksum, LastError)) { Report(LastError); return false; }
+	UGeneratedCampaignSave* Save = Snapshot(Builder->CurrentLevel, false);
+	if (!Save) { Report(LastError); return false; }
+	const FString ManualBase = SaveSlot + FString::Printf(TEXT(".Manual%02d"), Slot);
+	if (const TPair<int32, FString>* Known = ManualGenerations.Find(Slot); Known && !VerifyCheckpointGeneration(ManualBase, Known->Key, Known->Value, LastError))
+	{ Report(LastError); return false; }
+	UGeneratedCampaignSave* Existing = nullptr;
+	if (!ReadCheckpointPair(ManualBase, Existing, LastError, &CampaignId)) { Report(LastError); return false; }
+	ManualGenerations.FindOrAdd(Slot) = TPair<int32, FString>(Existing ? Existing->Sequence : 0, Existing ? Existing->Checksum : FString());
+	const FString PreviousSlot = SaveSlot, PreviousChecksum = SaveChecksum;
+	const int32 PreviousSequence = SaveSequence;
+	bool Written = false;
+	{
+		ON_SCOPE_EXIT { SaveSlot = PreviousSlot; SaveSequence = PreviousSequence; SaveChecksum = PreviousChecksum; };
+		SaveSlot = ManualBase; SaveSequence = Existing ? Existing->Sequence : 0; SaveChecksum = Existing ? Existing->Checksum : FString();
+		Written = WriteSave(Save);
+	}
+	if (!Written) { Report(LastError); return false; }
+	ManualGenerations.FindOrAdd(Slot) = TPair<int32, FString>(Save->Sequence, Save->Checksum);
+	if (AGeneratedCampaignController* PC = PlayerController()) { PC->Message(FString::Printf(TEXT("Manual slot %d saved and verified."), Slot)); }
+	LastError.Empty(); return true;
+}
+
+bool AGeneratedCampaignGameMode::LoadManualCampaign(int32 Slot)
+{
+	if (GetNetMode() != NM_Standalone || Slot < 1 || Slot > 10 || !Builder || AwaitingNavigation || !CampaignId.IsValid())
+	{ Report(TEXT("Manual restore requires a ready standalone campaign and slot 1-10.")); return false; }
+	if (!VerifyCheckpointGeneration(SaveSlot, SaveSequence, SaveChecksum, LastError)) { Report(LastError); return false; }
+	const FString ManualBase = SaveSlot + FString::Printf(TEXT(".Manual%02d"), Slot);
+	if (const TPair<int32, FString>* Known = ManualGenerations.Find(Slot); Known && !VerifyCheckpointGeneration(ManualBase, Known->Key, Known->Value, LastError))
+	{ Report(LastError); return false; }
+	UGeneratedCampaignSave* Save = nullptr;
+	if (!ReadCheckpointPair(ManualBase, Save, LastError, &CampaignId)) { Report(LastError); return false; }
+	ManualGenerations.FindOrAdd(Slot) = TPair<int32, FString>(Save ? Save->Sequence : 0, Save ? Save->Checksum : FString());
+	if (!Save) { Report(TEXT("No manual save exists in that slot.")); return false; }
+	return RestoreCampaign(Save, true);
+}
+
+bool AGeneratedCampaignGameMode::SaveAutosave()
+{
+	if (GetNetMode() != NM_Standalone || !Builder || !Builder->CurrentLevel || AwaitingNavigation || !CampaignId.IsValid())
+	{ Report(TEXT("Autosave requires a ready standalone campaign.")); return false; }
+	if (!VerifyCheckpointGeneration(SaveSlot, SaveSequence, SaveChecksum, LastError)) { Report(LastError); return false; }
+	UGeneratedCampaignSave* SnapshotSave = Snapshot(Builder->CurrentLevel, false);
+	if (!SnapshotSave) { Report(LastError); return false; }
+	UGeneratedCampaignSave* Slots[3] = {nullptr, nullptr, nullptr};
+	int32 Oldest = 0, Highest = 0;
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const FString Base = SaveSlot + FString::Printf(TEXT(".Auto%02d"), Index + 1);
+		if (const TPair<int32, FString>* Known = AutosaveGenerations.Find(Index + 1); Known && !VerifyCheckpointGeneration(Base, Known->Key, Known->Value, LastError))
+		{ Report(LastError); return false; }
+		if (!ReadCheckpointPair(Base, Slots[Index], LastError, &CampaignId)) { Report(LastError); return false; }
+		AutosaveGenerations.FindOrAdd(Index + 1) = TPair<int32, FString>(Slots[Index] ? Slots[Index]->Sequence : 0, Slots[Index] ? Slots[Index]->Checksum : FString());
+		if (Slots[Index])
+		{
+			for (int32 Previous = 0; Previous < Index; ++Previous)
+			{ if (Slots[Previous] && Slots[Previous]->Sequence == Slots[Index]->Sequence) { Report(TEXT("Autosave generations conflict; refusing to overwrite.")); return false; } }
+			Highest = FMath::Max(Highest, Slots[Index]->Sequence);
+		}
+		if ((Slots[Oldest] && !Slots[Index]) || (Slots[Oldest] && Slots[Index] && Slots[Index]->Sequence < Slots[Oldest]->Sequence)) { Oldest = Index; }
+	}
+	if (Highest >= MAX_int32 - 1) { Report(TEXT("Autosave sequence overflow.")); return false; }
+	int32 NextSequence = Highest + 1;
+	if (Slots[Oldest] && NextSequence % 2 == Slots[Oldest]->Sequence % 2) { ++NextSequence; }
+	const FString PreviousSlot = SaveSlot, PreviousChecksum = SaveChecksum;
+	const int32 PreviousSequence = SaveSequence;
+	bool Written = false;
+	{
+		ON_SCOPE_EXIT { SaveSlot = PreviousSlot; SaveSequence = PreviousSequence; SaveChecksum = PreviousChecksum; };
+		SaveSlot = PreviousSlot + FString::Printf(TEXT(".Auto%02d"), Oldest + 1);
+		SaveSequence = Slots[Oldest] ? Slots[Oldest]->Sequence : 0;
+		SaveChecksum = Slots[Oldest] ? Slots[Oldest]->Checksum : FString();
+		Written = WriteSave(SnapshotSave, NextSequence);
+	}
+	if (!Written) { Report(LastError); return false; }
+	AutosaveGenerations.FindOrAdd(Oldest + 1) = TPair<int32, FString>(SnapshotSave->Sequence, SnapshotSave->Checksum);
+	if (AGeneratedCampaignController* PC = PlayerController()) { PC->Message(FString::Printf(TEXT("Autosave %d saved and verified."), Oldest + 1)); }
+	LastError.Empty(); return true;
+}
+
+bool AGeneratedCampaignGameMode::LoadAutosave(int32 Slot)
+{
+	if (GetNetMode() != NM_Standalone || Slot < 1 || Slot > 3 || !Builder || AwaitingNavigation || !CampaignId.IsValid())
+	{ Report(TEXT("Autosave restore requires a ready standalone campaign and slot 1-3.")); return false; }
+	if (!VerifyCheckpointGeneration(SaveSlot, SaveSequence, SaveChecksum, LastError)) { Report(LastError); return false; }
+	const FString Base = SaveSlot + FString::Printf(TEXT(".Auto%02d"), Slot);
+	if (const TPair<int32, FString>* Known = AutosaveGenerations.Find(Slot); Known && !VerifyCheckpointGeneration(Base, Known->Key, Known->Value, LastError))
+	{ Report(LastError); return false; }
+	UGeneratedCampaignSave* Save = nullptr;
+	if (!ReadCheckpointPair(Base, Save, LastError, &CampaignId)) { Report(LastError); return false; }
+	AutosaveGenerations.FindOrAdd(Slot) = TPair<int32, FString>(Save ? Save->Sequence : 0, Save ? Save->Checksum : FString());
+	if (!Save) { Report(TEXT("No autosave exists in that slot.")); return false; }
+	return RestoreCampaign(Save, true);
 }
 
 bool AGeneratedCampaignGameMode::PrepareSessionLeave(AGeneratedCampaignController* Guest, int32 Epoch, const FGuid& ExpectedCampaign, const FGuid& ProfileId, const FGuid& TransferId, bool RetainLock, FString& Error)
@@ -1194,9 +1955,17 @@ bool AGeneratedCampaignGameMode::ExportSquadMember(AGeneratedCampaignController*
 	if (GuestTransfers.ContainsByPredicate([Slot](const FDroidGuestTransfer& Transfer) { return Transfer.Slot == Slot; }) ||
 		Squad[Slot]->Health <= 0 || GuestReceipts.Num() >= 256)
 	{ Error = TEXT("Cannot export a reserved or disabled droid, or export journal is full."); return false; }
+	const AGeneratedCampaignPlayer* Droid = Squad[Slot];
+	if (!Droid->Bag || !Droid->Items) { Error = TEXT("Droid inventory is unavailable for export."); return false; }
+	if (Droid->Bag->Inventory.ContainsByPredicate(UItemisationLibrary::IsDemolitionCharge) ||
+		Droid->Items->Equipment.ContainsByPredicate(UItemisationLibrary::IsDemolitionCharge) ||
+		Droid->Items->PowerEquipment.ContainsByPredicate(UItemisationLibrary::IsDemolitionCharge))
+	{ Error = TEXT("Remove demolition charges before exporting a droid profile."); return false; }
 	if (!EnsureCampaignIdentity(Error)) { return false; }
 	UGeneratedCampaignSave* Candidate = Snapshot(Builder->CurrentLevel, false);
 	if (!Candidate) { Error = LastError; return false; }
+	if (FDroidGuestTransferRules::ContainsDemolitionCharge(Candidate->Squad[Slot]))
+	{ Error = TEXT("Remove demolition charges before exporting a droid profile."); return false; }
 	const int32 SourceSequence = SaveSequence; const FString SourceChecksum = SaveChecksum;
 	UGeneratedDroidProfile* Profile = NewObject<UGeneratedDroidProfile>(this);
 	Profile->Version = 4; Profile->ProfileId = FGuid::NewGuid(); Profile->ItemCatalogHash = Candidate->ItemCatalogHash;
@@ -1519,58 +2288,98 @@ bool AGeneratedCampaignGameMode::LoadCampaign()
 	if (!Builder || AwaitingNavigation) { Report(TEXT("Campaign is not ready to restore.")); return false; }
 	if (SaveSequence > 0 && !VerifyCheckpointGeneration(SaveSlot, SaveSequence, SaveChecksum, LastError)) { Report(LastError); return false; }
 	UGeneratedCampaignSave* Latest = nullptr;
-	bool Found = false;
-	for (const TCHAR* Suffix : { TEXT(".A"), TEXT(".B") })
-	{
-		const FString Slot = SaveSlot + Suffix;
-		if (!UGameplayStatics::DoesSaveGameExist(Slot, 0)) { continue; }
-		Found = true;
-		UGeneratedCampaignSave* Save = Cast<UGeneratedCampaignSave>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
-		if (!Save || !Save->Validate(LastError))
-		{
-			if (!Save) { LastError = TEXT("Checkpoint is unreadable or belongs to an unsupported class."); }
-			Report(LastError);
-			return false;
-		}
-		if (Latest && Save->Sequence == Latest->Sequence && Save->Checksum != Latest->Checksum)
-		{ Report(TEXT("Conflicting checkpoint generations; refusing to restore.")); return false; }
-		if (!Latest || Save->Sequence > Latest->Sequence) { Latest = Save; }
-	}
-	if (!Found || !Latest) { Report(TEXT("No campaign checkpoint exists.")); return false; }
-	if (Latest->Schema >= 7 && GetNetMode() != NM_Standalone)
-	{ Report(TEXT("Economy checkpoints are standalone only; multiplayer remains disabled.")); return false; }
-	if (Latest->Schema < 3 && !Squad.IsEmpty())
-	{ Report(TEXT("A legacy single-droid checkpoint cannot replace an active squad. Restart to migrate it safely.")); return false; }
+	if (!ReadCheckpointPair(SaveSlot, Latest, LastError)) { Report(LastError); return false; }
+	if (!Latest) { Report(TEXT("No campaign checkpoint exists.")); return false; }
+	return RestoreCampaign(Latest, false);
+}
+
+bool AGeneratedCampaignGameMode::PrepareRestoreCandidate(UGeneratedCampaignSave* Save, AGeneratedLevel*& OutCandidate, TArray<FLevelLayout>& OutMission)
+{
+	if (!IsValid(Save) || !Builder || !Catalog) { LastError = TEXT("Checkpoint restoration requires a save, builder and catalog."); return false; }
+	if (!Save->Validate(LastError)) { return false; }
+	if (Save->Schema >= 7 && GetNetMode() != NM_Standalone)
+	{ LastError = TEXT("Economy checkpoints are standalone only; multiplayer remains disabled."); return false; }
+	if (Save->Schema < 3 && !Squad.IsEmpty())
+	{ LastError = TEXT("A legacy single-droid checkpoint cannot replace an active squad. Restart to migrate it safely."); return false; }
 	FLevelLayout Layout;
-	if (!FLevelArchitect::Generate(Latest->Recipe, *Catalog, Layout, LastError) || Layout.Hash != Latest->LayoutHash)
+	LastError.Empty();
+	if (!FLevelArchitect::Generate(Save->Recipe, *Catalog, Layout, LastError) || Layout.Hash != Save->LayoutHash)
 	{
 		if (LastError.IsEmpty()) { LastError = TEXT("Saved layout hash is incompatible with installed content."); }
-		Report(LastError); return false;
+		return false;
 	}
 	TArray<FLevelLayout> Mission;
-	if (!FLevelArchitect::ApproveMission(Latest->Recipe.Mission, Latest->Recipe.Settings, *Catalog, Mission, LastError) ||
-		Mission[Latest->Recipe.Base - 1].Hash != Layout.Hash)
+	if (!FLevelArchitect::ApproveMission(Save->Recipe.Mission, Save->Recipe.Settings, *Catalog, Mission, LastError, Save->Recipe.GeneratorVersion) ||
+		!Mission.IsValidIndex(Save->Recipe.Base - 1) || Mission[Save->Recipe.Base - 1].Hash != Layout.Hash)
 	{
 		if (LastError.IsEmpty()) { LastError = TEXT("Saved recipe is not the approved recipe for this number."); }
-		Report(LastError); return false;
+		return false;
 	}
 	AGeneratedLevel* Candidate = Builder->BuildCandidate(Layout);
-	if (!Candidate) { Report(Builder->LastError); return false; }
-	if (!Populate(Candidate) || !RestoreEntities(Candidate, *Latest))
-	{
-		Candidate->Destroy(); Report(LastError); return false;
-	}
+	if (!Candidate) { LastError = Builder->LastError; return false; }
+	if (!Populate(Candidate) || !RestoreEntities(Candidate, *Save))
+	{ Candidate->Destroy(); return false; }
+	OutCandidate = Candidate; OutMission = MoveTemp(Mission); return true;
+}
+
+bool AGeneratedCampaignGameMode::CheckPendingEvacuationCandidate(bool Destination, FString& Error)
+{
+	if (GetNetMode() != NM_Standalone || !HasAuthority() || !Builder || !Catalog || !ItemCatalog)
+	{ Error = TEXT("Pending evacuation staging requires a standalone campaign builder and catalogs."); return false; }
+	FEvacuationRecoveryInspection Inspection;
+	if (!InspectPendingEvacuation(SaveSlot, Inspection, Error)) { return false; }
+	if (Destination ? !Inspection.DestinationMatches : !Inspection.PreviousMatches)
+	{ Error = TEXT("The selected evacuation checkpoint does not match the intent."); return false; }
+#if WITH_DEV_AUTOMATION_TESTS
+	if (EvacuationAfterInspectionForTest) { EvacuationAfterInspectionForTest(); }
+#endif
+	const FString MarkerSlot = SaveSlot + TEXT(".EvacuationPending");
+	UGeneratedEvacuationIntent* Intent = Cast<UGeneratedEvacuationIntent>(UGameplayStatics::LoadGameFromSlot(MarkerSlot, 0));
+	if (!Intent || !Intent->Validate(Error) || Intent->Checksum != Inspection.IntentChecksum)
+	{ Error = TEXT("The evacuation intent changed after inspection."); return false; }
+	const int32 Sequence = Destination ? Intent->DestinationSequence : Intent->PreviousSequence;
+	const FString ExpectedChecksum = Destination ? Intent->DestinationChecksum : Intent->PreviousChecksum;
+	const FString MarkerChecksum = Intent->Checksum;
+	const FString CheckpointSlot = SaveSlot + (Sequence % 2 ? TEXT(".A") : TEXT(".B"));
+	UGeneratedCampaignSave* Save = Cast<UGeneratedCampaignSave>(UGameplayStatics::LoadGameFromSlot(CheckpointSlot, 0));
+	if (!Save || !Save->Validate(Error) || Save->Sequence != Sequence || Save->Checksum != ExpectedChecksum || Save->CampaignId != Intent->CampaignId)
+	{ Error = TEXT("The selected evacuation checkpoint changed during inspection."); return false; }
+	AGeneratedLevel* Candidate = nullptr; TArray<FLevelLayout> Mission;
+	if (!PrepareRestoreCandidate(Save, Candidate, Mission)) { Error = LastError; return false; }
+	const bool Migrated = Save->Migrate(Error);
+	Candidate->Destroy();
+	if (!Migrated) { return false; }
+#if WITH_DEV_AUTOMATION_TESTS
+	if (EvacuationAfterStagingForTest) { EvacuationAfterStagingForTest(); }
+#endif
+	UGeneratedEvacuationIntent* Current = Cast<UGeneratedEvacuationIntent>(UGameplayStatics::LoadGameFromSlot(MarkerSlot, 0));
+	UGeneratedCampaignSave* CurrentSave = Cast<UGeneratedCampaignSave>(UGameplayStatics::LoadGameFromSlot(CheckpointSlot, 0));
+	if (!Current || !Current->Validate(Error) || Current->Checksum != MarkerChecksum || !CurrentSave || !CurrentSave->Validate(Error) ||
+		CurrentSave->CampaignId != Intent->CampaignId || CurrentSave->Sequence != Sequence || CurrentSave->Checksum != ExpectedChecksum)
+	{ Error = TEXT("The evacuation intent or checkpoint changed during staging."); return false; }
+	Error.Empty(); return true;
+}
+
+bool AGeneratedCampaignGameMode::RestoreCampaign(UGeneratedCampaignSave* Latest, bool Manual)
+{
+	AGeneratedLevel* Candidate = nullptr; TArray<FLevelLayout> Mission;
+	if (!PrepareRestoreCandidate(Latest, Candidate, Mission)) { Report(LastError); return false; }
 	const FString LoadedChecksum = Latest->Checksum;
 	if (!Latest->Migrate(LastError)) { Candidate->Destroy(); Report(LastError); return false; }
 	if (CampaignId.IsValid() && (Latest->Schema < 5 || CampaignId != Latest->CampaignId))
 	{ Candidate->Destroy(); Report(TEXT("Checkpoint campaign identity changed; refusing rollback.")); return false; }
+	if (Manual && (!CanPublishCandidate(Candidate->Layout) || !WriteSave(Latest)))
+	{ Candidate->Destroy(); Report(LastError); return false; }
 	const FGuid PreviousCampaign = CampaignId;
 	CampaignId = Latest->Schema >= 5 ? Latest->CampaignId : FGuid();
 	if (!PublishCandidate(Candidate)) { CampaignId = PreviousCampaign; Candidate->Destroy(); Report(LastError); return false; }
 	Builder->Commit(Candidate);
 	Approved = MoveTemp(Mission); Settings = Latest->Recipe.Settings; Builder->Settings = Settings;
 	Gold = Latest->Gold;
-	SaveSequence = Latest->Sequence; SaveChecksum = LoadedChecksum; PendingRestore = Latest; AwaitingNavigation = true;
+	if (!Manual) { SaveSequence = Latest->Sequence; SaveChecksum = LoadedChecksum; }
+	EscapeCountdown = FBaseEscapeCountdown(); PlantedDemolitionCharge = F_InventoryItem(); PlantedDemolitionActor.Reset();
+	SquadAtDetonation.Empty(); EntrancePresenceAtDetonation.Empty(); ControlledDroidAtDetonation.Invalidate(); ControlledHealthAtDetonation = 0; DetonationAssessment = FBaseDetonationAssessment(); HasDetonationPresence = false;
+	PendingRestore = Latest; AwaitingNavigation = true;
 	if (AGeneratedCampaignController* PC = PlayerController())
 	{
 		if (AGeneratedCampaignPlayer* Pawn = Cast<AGeneratedCampaignPlayer>(PC->GetPawn())) { Pawn->ResetMovement(); Pawn->DisableInput(PC); }
@@ -1580,6 +2389,10 @@ bool AGeneratedCampaignGameMode::LoadCampaign()
 
 bool AGeneratedCampaignGameMode::AdvanceBase()
 {
+	if (!EscapeCountdown.CanSave())
+	{
+		Report(TEXT("Cannot advance while the explosive countdown is active or after detonation; restore a checkpoint.")); return false;
+	}
 	if (!Builder || !Builder->CurrentLevel || AwaitingNavigation || !(Builder->CurrentLevel->ProgressFlags & 8))
 	{
 		Report(TEXT("Complete the objective before leaving this base.")); return false;
@@ -1595,21 +2408,8 @@ bool AGeneratedCampaignGameMode::AdvanceBase()
 			if (Droid->Health > 0 && FVector::DistSquared(Droid->GetActorLocation(), Leader->GetActorLocation()) > FMath::Square(600.0))
 			{ Report(TEXT("Rally all living squad members at the exit first.")); return false; }
 		}
-		for (AActor* Actor : Builder->CurrentLevel->GameplayActors)
-		{
-			if (const ALevelLiftLink* Link = Cast<ALevelLiftLink>(Actor))
-			{
-				if (Link->Passenger || !Link->Waiting.IsEmpty()) { Report(TEXT("Wait for squad lift transfers to finish.")); return false; }
-			}
-		}
-		for (const ALevelMechanism* Mechanism : Builder->CurrentLevel->Mechanisms)
-		{
-			if (!Mechanism || !Mechanism->bLift) { continue; }
-			for (const AGeneratedCampaignPlayer* Droid : Squad)
-			{
-				if (Droid->GetMovementBase() == Mechanism->Mesh) { Report(TEXT("Leave the lift before advancing.")); return false; }
-			}
-		}
+		FString LiftError;
+		if (!CheckSquadLiftClear(LiftError)) { Report(LiftError); return false; }
 	}
 	const FLevelRecipe& Current = Builder->CurrentLevel->Layout.Recipe;
 	int32 Base = Current.Base + 1;
@@ -1617,7 +2417,7 @@ bool AGeneratedCampaignGameMode::AdvanceBase()
 	if (Base > 11)
 	{
 		Base = 1;
-		if (Current.Mission == MAX_int32 || !FLevelArchitect::ApproveMission(Current.Mission + 1, Settings, *Catalog, NextMission, LastError))
+		if (Current.Mission == MAX_int32 || !FLevelArchitect::ApproveMission(Current.Mission + 1, Settings, *Catalog, NextMission, LastError, Current.GeneratorVersion))
 		{
 			if (Current.Mission == MAX_int32) { LastError = TEXT("Mission numbering overflow."); }
 			Report(LastError); return false;

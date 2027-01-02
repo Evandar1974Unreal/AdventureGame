@@ -42,6 +42,7 @@ public:
 	static UItemCatalog* CreateLegacyDefault(UObject* Outer);
 	static UItemCatalog* CreateVersion2Default(UObject* Outer);
 	static UItemCatalog* CreateVersion3Default(UObject* Outer);
+	static UItemCatalog* CreateDemolitionDefault(UObject* Outer);
 	UFUNCTION(BlueprintCallable, Category="Itemisation") static UItemCatalog* CreateDefault(UObject* Outer);
 };
 
@@ -73,6 +74,7 @@ public:
 	static F_ToolTipInfo ResolveToolTip(const F_ItemInformation& Info, const class UBaseInventoryComponent* Inventory);
 	static bool SameItem(const F_InventoryItem& A, const F_InventoryItem& B);
 	static bool CanStack(const F_InventoryItem& A, const F_InventoryItem& B);
+	static bool IsDemolitionCharge(const F_InventoryItem& Item);
 	static int32 BackpackCapacity(const F_InventoryItem& Item);
 	static int32 BagCapacity(const TArray<F_InventoryItem>& Equipment);
 	static int32 PowerKind(const F_InventoryItem& Item);
@@ -101,6 +103,7 @@ public:
 	bool InitializePower(int64 Seed, float Charge, bool Fresh);
 	bool ExchangePower(class UBaseInventoryComponent* Bag, int32 Index, int32 Slot);
 	bool TransferBattery(class UBaseInventoryComponent* Bag, int32 Index, bool ChargeExternal);
+	bool TransferToDroid(UItemEquipmentComponent* Destination, float Requested, float& Transferred);
 	bool LoadFuel(class UBaseInventoryComponent* Bag, int32 Index);
 	bool ChargeFromMains(class UBaseInventoryComponent* Bag, int32 Index, float Requested, float& Transferred);
 	bool ConsumeSystemPower(float Cost);

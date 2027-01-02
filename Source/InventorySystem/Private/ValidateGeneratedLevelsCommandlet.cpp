@@ -25,11 +25,14 @@ int32 UValidateGeneratedLevelsCommandlet::Main(const FString& Parameters)
 {
 	int32 Missions = 91;
 	FParse::Value(*Parameters, TEXT("Missions="), Missions);
-	if (Missions < 1 || Missions > 1000)
+	FString VersionOption;
+	const bool HasVersion = FParse::Value(*Parameters, TEXT("GeneratorVersion="), VersionOption);
+	if (Missions < 1 || Missions > 1000 || (HasVersion && VersionOption != TEXT("1") && VersionOption != TEXT("2")))
 	{
-		UE_LOG(LogTemp, Error, TEXT("Missions must be 1-1000."));
+		UE_LOG(LogTemp, Error, TEXT("Missions must be 1-1000 and GeneratorVersion must be 1 or 2."));
 		return 1;
 	}
+	const int32 GeneratorVersion = VersionOption == TEXT("2") ? 2 : 1;
 	FString CatalogPath;
 	FParse::Value(*Parameters, TEXT("Catalog="), CatalogPath);
 	ULevelModuleCatalog* Catalog = CatalogPath.IsEmpty() ?
@@ -46,7 +49,7 @@ int32 UValidateGeneratedLevelsCommandlet::Main(const FString& Parameters)
 	for (int32 Mission = 1; Mission <= Missions; ++Mission)
 	{
 		TArray<FLevelLayout> Approved;
-		if (!FLevelArchitect::ApproveMission(Mission, FLevelSettings(), *Catalog, Approved, Error))
+		if (!FLevelArchitect::ApproveMission(Mission, FLevelSettings(), *Catalog, Approved, Error, GeneratorVersion))
 		{
 			Catalog->RemoveFromRoot();
 			UE_LOG(LogTemp, Error, TEXT("Mission %d rejected: %s"), Mission, *Error);
@@ -93,6 +96,7 @@ int32 UValidateGeneratedLevelsCommandlet::Main(const FString& Parameters)
 	}
 	TSharedRef<FJsonObject> Report = MakeShared<FJsonObject>();
 	Report->SetStringField(TEXT("catalogHash"), Catalog->Fingerprint());
+	Report->SetNumberField(TEXT("generatorVersion"), GeneratorVersion);
 	Report->SetStringField(TEXT("kit"), CatalogPath.IsEmpty() ? TEXT("Audited sci-fi hallway floors with deterministic collision shells, stairs and lifts.") : CatalogPath);
 	Report->SetArrayField(TEXT("approved"), Records);
 	Report->SetArrayField(TEXT("assetAudit"), Assets);

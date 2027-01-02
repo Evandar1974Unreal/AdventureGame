@@ -1,5 +1,6 @@
 #include "GeneratedCampaign.h"
 #include "CampaignItemPresentation.h"
+#include "CampaignSaveBrowser.h"
 #include "BaseInventoryComponent.h"
 #include "DroidInstructions.h"
 #include "DroidChipWidget.h"
@@ -221,6 +222,7 @@ void AGeneratedCampaignPlayer::SetupPlayerInputComponent(UInputComponent* Compon
 	Component->BindKey(EKeys::LeftMouseButton, IE_Pressed, this, &AGeneratedCampaignPlayer::Fire);
 	Component->BindKey(EKeys::LeftMouseButton, IE_Released, this, &AGeneratedCampaignPlayer::StopFire);
 	Component->BindKey(EKeys::R, IE_Pressed, this, &AGeneratedCampaignPlayer::ReloadWeapon);
+	Component->BindKey(EKeys::T, IE_Pressed, this, &AGeneratedCampaignPlayer::RechargeSquadmateInput);
 	Component->BindKey(EKeys::I, IE_Pressed, this, &AGeneratedCampaignPlayer::ToggleInventory);
 	Component->BindKey(EKeys::Down, IE_Pressed, this, &AGeneratedCampaignPlayer::NextItem);
 	Component->BindKey(EKeys::Up, IE_Pressed, this, &AGeneratedCampaignPlayer::PreviousItem);
@@ -229,7 +231,13 @@ void AGeneratedCampaignPlayer::SetupPlayerInputComponent(UInputComponent* Compon
 	Component->BindKey(EKeys::X, IE_Pressed, this, &AGeneratedCampaignPlayer::DropSelected);
 	Component->BindKey(EKeys::V, IE_Pressed, this, &AGeneratedCampaignPlayer::Scan);
 	Component->BindKey(EKeys::F5, IE_Pressed, this, &AGeneratedCampaignPlayer::Save);
+	Component->BindKey(EKeys::F6, IE_Pressed, this, &AGeneratedCampaignPlayer::NextManualSlot);
+	Component->BindKey(EKeys::F7, IE_Pressed, this, &AGeneratedCampaignPlayer::SaveManualSlot);
+	Component->BindKey(EKeys::F8, IE_Pressed, this, &AGeneratedCampaignPlayer::LoadManualSlot);
 	Component->BindKey(EKeys::F9, IE_Pressed, this, &AGeneratedCampaignPlayer::Load);
+	Component->BindKey(EKeys::PageUp, IE_Pressed, this, &AGeneratedCampaignPlayer::NextAutosaveSlot);
+	Component->BindKey(EKeys::PageDown, IE_Pressed, this, &AGeneratedCampaignPlayer::LoadAutosaveSlot);
+	Component->BindKey(EKeys::Home, IE_Pressed, this, &AGeneratedCampaignPlayer::ChangeAutosaveInterval);
 	Component->BindKey(EKeys::F1, IE_Pressed, this, &AGeneratedCampaignPlayer::SwitchOne);
 	Component->BindKey(EKeys::F2, IE_Pressed, this, &AGeneratedCampaignPlayer::SwitchTwo);
 	Component->BindKey(EKeys::F3, IE_Pressed, this, &AGeneratedCampaignPlayer::SwitchThree);
@@ -304,6 +312,50 @@ void AGeneratedCampaignPlayer::Use()
 		else { PC->Message(TEXT("The control is obstructed.")); }
 	}
 	else { PC->Message(TEXT("Look at a control, pickup, or doorway terminal and press E.")); }
+}
+
+bool AGeneratedCampaignPlayer::RechargeSquadmate(AGeneratedCampaignPlayer* Target, FString& Error)
+{
+	Error.Empty();
+	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
+	AGeneratedCampaignGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>() : nullptr;
+	if (!HasAuthority() || GetNetMode() != NM_Standalone || !PC || !PC->IsLocalController() || Health <= 0 || ShowInventory || PC->IsProgramming() ||
+		!Mode || Mode->IsLoading() || !Mode->Squad.Contains(this) || !IsValid(Target) || Target == this || Target->GetWorld() != GetWorld() ||
+		!Mode->Squad.Contains(Target) || Target->Health <= 0 || !Items || !Target->Items)
+	{ Error = TEXT("Charging requires two living squad droids in a ready standalone campaign."); return false; }
+	if (FVector::DistSquared(GetActorLocation(), Target->GetActorLocation()) > FMath::Square(250.0))
+	{ Error = TEXT("Squadmate is too far away to recharge."); return false; }
+	FHitResult Hit;
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(DroidChargeReach), false, this);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, GetActorLocation(), Target->GetActorLocation(), ECC_Visibility, Query) && Hit.GetActor() != Target)
+	{ Error = TEXT("Squadmate is obstructed; move into clear reach."); return false; }
+	float Transferred = 0;
+	if (!Items->TransferToDroid(Target->Items, 25.f, Transferred)) { Error = Items->LastError; return false; }
+	PC->Message(FString::Printf(TEXT("Transferred %.2f battery energy to droid %d."), Transferred, Target->SquadSlot + 1));
+	PC->RefreshCampaignInventoryUI();
+	return true;
+}
+
+void AGeneratedCampaignPlayer::RechargeSquadmateInput()
+{
+	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
+	if (!PC || Health <= 0 || ShowInventory || PC->IsProgramming()) { return; }
+	if (GetNetMode() != NM_Standalone) { PC->Message(TEXT("Squad recharge is available in standalone only.")); return; }
+	FCollisionQueryParams Query(SCENE_QUERY_STAT(DroidChargeAim), false, this);
+	TArray<FHitResult> Hits;
+	const FVector Start = Camera->GetComponentLocation();
+	GetWorld()->SweepMultiByObjectType(Hits, Start, Start + Camera->GetForwardVector() * 600, FQuat::Identity,
+		FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(24), Query);
+	for (const FHitResult& Hit : Hits)
+	{
+		if (AGeneratedCampaignPlayer* Target = Cast<AGeneratedCampaignPlayer>(Hit.GetActor()))
+		{
+			FString Error;
+			if (!RechargeSquadmate(Target, Error)) { PC->Message(Error); }
+			return;
+		}
+	}
+	PC->Message(TEXT("Look at a nearby squadmate and press T to transfer battery charge."));
 }
 
 void AGeneratedCampaignPlayer::Fire()
@@ -445,6 +497,53 @@ void AGeneratedCampaignPlayer::Load()
 	if (AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>()) { Mode->LoadCampaign(); }
 }
 
+void AGeneratedCampaignPlayer::NextManualSlot()
+{
+	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
+	AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>();
+	if (!PC || !Mode || GetNetMode() != NM_Standalone) { return; }
+	Mode->ManualSlot = Mode->ManualSlot % 10 + 1;
+	FString Description;
+	if (!Mode->DescribeSaveSlot(false, Mode->ManualSlot, Description)) { PC->Message(Description, true); return; }
+	PC->Message(Description + TEXT(" F7 saves; F8 restores."));
+}
+
+void AGeneratedCampaignPlayer::SaveManualSlot()
+{
+	if (AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>()) { Mode->SaveManualCampaign(Mode->ManualSlot); }
+}
+
+void AGeneratedCampaignPlayer::LoadManualSlot()
+{
+	if (AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>()) { Mode->LoadManualCampaign(Mode->ManualSlot); }
+}
+
+void AGeneratedCampaignPlayer::NextAutosaveSlot()
+{
+	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
+	AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>();
+	if (!PC || !Mode || GetNetMode() != NM_Standalone) { return; }
+	Mode->AutosaveSlot = Mode->AutosaveSlot % 3 + 1;
+	FString Description;
+	if (!Mode->DescribeSaveSlot(true, Mode->AutosaveSlot, Description)) { PC->Message(Description, true); return; }
+	PC->Message(Description + TEXT(" Page Down restores it."));
+}
+
+void AGeneratedCampaignPlayer::LoadAutosaveSlot()
+{
+	if (AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>()) { Mode->LoadAutosave(Mode->AutosaveSlot); }
+}
+
+void AGeneratedCampaignPlayer::ChangeAutosaveInterval()
+{
+	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(Controller);
+	AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>();
+	if (!PC || !Mode || GetNetMode() != NM_Standalone) { return; }
+	FString Error;
+	if (!Mode->ChangeAutosaveInterval(Error)) { PC->Message(Error, true); return; }
+	PC->Message(FString::Printf(TEXT("Autosave interval: %d minutes."), Mode->AutosaveMinutes));
+}
+
 float AGeneratedCampaignPlayer::TakeDamage(float Damage, const FDamageEvent& Event, AController* EventInstigator, AActor* Causer)
 {
 	if (!HasAuthority() || !FMath::IsFinite(Damage) || Damage <= 0 || Health <= 0) { return 0; }
@@ -467,7 +566,7 @@ float AGeneratedCampaignPlayer::TakeDamage(float Damage, const FDamageEvent& Eve
 					if (Mode->Squad[Slot] && Mode->Squad[Slot]->Health > 0 && Mode->SwitchDroid(PC, Slot)) { Switched = true; break; }
 				}
 			}
-			if (!Switched) { PC->Message(TEXT("Squad disabled. Press F9 to restore your checkpoint."), true); }
+			if (!Switched) { PC->Message(TEXT("Squad disabled. Press F9 to restore your checkpoint or F11 to choose a save."), true); }
 		}
 	}
 	OnDroidDamaged(Applied, Health == 0);
@@ -653,8 +752,32 @@ void AGeneratedCampaignController::CloseSessionPanel()
 	bShowMouseCursor = false; SetInputMode(FInputModeGameOnly());
 }
 
+void AGeneratedCampaignController::ToggleSaveBrowser()
+{
+	if (!IsLocalController()) { return; }
+	if (SaveBrowser) { CloseSaveBrowser(); return; }
+	AGeneratedCampaignPlayer* Droid = Cast<AGeneratedCampaignPlayer>(GetPawn());
+	AGeneratedCampaignGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>() : nullptr;
+	if (GetNetMode() != NM_Standalone || !Mode || !Mode->Builder || !Mode->Builder->CurrentLevel || Mode->IsLoading() || !Mode->CampaignId.IsValid() || !Droid)
+	{ Message(TEXT("The save browser requires a ready standalone campaign and controlled droid.")); return; }
+	if (Droid->ShowInventory || IsProgramming()) { Message(TEXT("Close the current panel before opening saves.")); return; }
+	Droid->StopFire(); Droid->ResetMovement();
+	SaveBrowser = CreateWidget<UCampaignSaveBrowser>(this, UCampaignSaveBrowser::StaticClass());
+	if (!SaveBrowser) { Message(TEXT("Cannot create save browser."), true); return; }
+	SaveBrowser->InitializeBrowser(this); SaveBrowser->AddToViewport();
+	FInputModeUIOnly Input; Input.SetWidgetToFocus(SaveBrowser->TakeWidget()); SetInputMode(Input); bShowMouseCursor = true;
+}
+
+void AGeneratedCampaignController::CloseSaveBrowser()
+{
+	if (!SaveBrowser) { return; }
+	SaveBrowser->RemoveFromParent(); SaveBrowser = nullptr;
+	bShowMouseCursor = false; SetInputMode(FInputModeGameOnly());
+}
+
 void AGeneratedCampaignController::OnRep_Pawn()
 {
+	CloseSaveBrowser();
 	CloseChest();
 	CloseProgramEditor();
 	Super::OnRep_Pawn();
@@ -668,6 +791,7 @@ void AGeneratedCampaignController::OnRep_Pawn()
 
 void AGeneratedCampaignController::OnPossess(APawn* InPawn)
 {
+	CloseSaveBrowser();
 	CloseChest();
 	CloseProgramEditor();
 	Super::OnPossess(InPawn);
@@ -681,6 +805,7 @@ void AGeneratedCampaignController::OnPossess(APawn* InPawn)
 
 void AGeneratedCampaignController::OnUnPossess()
 {
+	CloseSaveBrowser();
 	CloseChest();
 	CloseProgramEditor();
 	if (CampaignInventoryUI) { CampaignInventoryUI->Inventory->InventoryVisable = ESlateVisibility::Hidden; CampaignInventoryUI->Equipment->EquipmentVisibility = ESlateVisibility::Hidden; }
@@ -751,24 +876,45 @@ void AGeneratedCampaignHUD::DrawHUD()
 	Super::DrawHUD();
 	AGeneratedCampaignController* PC = Cast<AGeneratedCampaignController>(PlayerOwner);
 	if (!PC || !Canvas) { return; }
-	DrawText(TEXT("WASD move | Mouse look | E use | Click attack | F5 checkpoint | F9 restore | F10 session"), FColor::White, 20, 20);
-	DrawText(PC->Status, FColor::Yellow, 20, 50);
-	const AGeneratedCampaignPlayer* Pawn = Cast<AGeneratedCampaignPlayer>(PC->GetPawn());
 	const AGeneratedCampaignGameMode* Mode = GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>();
+	const FString Controls = Mode && GetNetMode() == NM_Standalone ? FString::Printf(TEXT("WASD mouse | E use | T charge | Click attack | F5/F9 | F6 %d F7/F8 | PgUp %d PgDn | Home %dm | F11 saves"), Mode->ManualSlot, Mode->AutosaveSlot, Mode->AutosaveMinutes) :
+		TEXT("WASD move | Mouse look | E use | Click attack | F5 checkpoint | F9 restore | F10 session");
+	DrawText(Controls, FColor::White, 20, 140);
+	DrawText(PC->Status, FColor::Yellow, 20, 170);
+	if (Mode)
+	{
+		const FString Countdown = Mode->DemolitionCountdownText();
+		if (!Countdown.IsEmpty()) { DrawText(Countdown, FColor::Red, 20, 105); }
+	}
+	const AGeneratedCampaignPlayer* Pawn = Cast<AGeneratedCampaignPlayer>(PC->GetPawn());
 	if (Mode && Mode->Builder && Mode->Builder->CurrentLevel)
 	{
 		const AGeneratedLevel* Level = Mode->Builder->CurrentLevel;
 		DrawText(FString::Printf(TEXT("Mission %d Base %d | Health %.0f | Items %d | Card:%d Switch:%d Power:%d Objective:%d"),
 			Level->Layout.Recipe.Mission, Level->Layout.Recipe.Base, Pawn ? Pawn->Health : 0,
 			PC->Inventory->GetInventoryItemCount(), !!(Level->ProgressFlags & 1), !!(Level->ProgressFlags & 2),
-			!!(Level->ProgressFlags & 4), !!(Level->ProgressFlags & 8)), FColor::Cyan, 20, 80);
+			!!(Level->ProgressFlags & 4), !!(Level->ProgressFlags & 8)), FColor::Cyan, 20, 200);
+		if (Pawn && Level->Layout.Recipe.GeneratorVersion >= 2)
+		{
+			const UCapsuleComponent* Capsule = Pawn->GetCapsuleComponent();
+			for (int32 Index = 0; Capsule && Capsule->GetUpVector().Equals(FVector::UpVector) && Index < Level->Layout.Rooms.Num(); ++Index)
+			{
+				const FLevelRoom& Room = Level->Layout.Rooms[Index];
+				if (Room.Role != ELevelRoomRole::Unassigned && Level->ContainsUprightCapsule(Index, Capsule->GetComponentLocation(),
+					Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight()))
+				{
+					DrawText(Room.Role == ELevelRoomRole::Entrance ? TEXT("Entrance room") : TEXT("Generator control room (prototype)"), FColor::Cyan, 20, 230);
+					break;
+				}
+			}
+		}
 	}
 	const AGeneratedCampaignWorldState* State = GetWorld()->GetGameState<AGeneratedCampaignWorldState>();
 	const TArray<TObjectPtr<AGeneratedCampaignPlayer>>* Roster = Mode ? &Mode->Squad : State ? &State->Roster : nullptr;
 	if (Roster && Roster->Num() == 4)
 	{
 		const float X = FMath::Max(20.f, Canvas->SizeX - 440.f);
-		DrawText(TEXT("F1-F4 select | H hold | G rally | P program"), FColor::White, X, 150);
+		DrawText(TEXT("F1-F4 select | H hold | G rally | P program"), FColor::White, X, 270);
 		for (int32 Slot = 0; Slot < Roster->Num(); ++Slot)
 		{
 			const AGeneratedCampaignPlayer* Droid = (*Roster)[Slot];
@@ -776,17 +922,17 @@ void AGeneratedCampaignHUD::DrawHUD()
 			const F_InventoryItem Chip = Droid->GetProcessorChip();
 			const FString ChipText = UDroidInstructions::IsChip(Chip) ? FString::Printf(TEXT("Mk%d %d/%d"), Chip.Instance.Mark, Chip.Instance.Program.Rules.Num(), UDroidInstructions::Capacity(Chip.Instance.Mark)) : TEXT("no chip");
 			const FString Control = Droid->Health <= 0 ? TEXT("disabled") : Droid == Pawn ? TEXT("controlled") : Droid->InstructionStatus;
-			DrawText(FString::Printf(TEXT("%d  HP %.0f  %s  %s"), Slot + 1, Droid->Health, *ChipText, *Control), Droid->Health <= 0 ? FColor::Red : FColor::Cyan, X, 175 + Slot * 24);
+			DrawText(FString::Printf(TEXT("%d  HP %.0f  %s  %s"), Slot + 1, Droid->Health, *ChipText, *Control), Droid->Health <= 0 ? FColor::Red : FColor::Cyan, X, 295 + Slot * 24);
 		}
 	}
 	if (Pawn)
 	{
 		const F_InventoryItem& Weapon = Pawn->Items->Equipment[int32(E_EquipmentSlot::ES_Weapon)];
 		DrawText(FString::Printf(TEXT("%s | Energy %.0f/%.0f | Ammo %d/%d +%d | R reload | V sensor | I inventory"),
-			Weapon.ID.IsNone() ? TEXT("Fist") : *Weapon.Name.ToString(), Pawn->Items->Energy, Pawn->Items->Stats().Capacity, Weapon.Instance.Ammo, Weapon.Instance.MagazineSize, Weapon.Instance.Reserve), FColor::White, 20, 110);
+			Weapon.ID.IsNone() ? TEXT("Fist") : *Weapon.Name.ToString(), Pawn->Items->Energy, Pawn->Items->Stats().Capacity, Weapon.Instance.Ammo, Weapon.Instance.MagazineSize, Weapon.Instance.Reserve), FColor::White, 20, 230);
 		if (Pawn->ShowInventory)
 		{
-			DrawText(TEXT("Up/Down select | Enter equip/unequip | C use supplies | X drop | I close"), FColor::White, 20, 150);
+			DrawText(TEXT("Up/Down select | Enter equip/unequip | C use supplies | X drop | I close"), FColor::White, 20, 270);
 			const int32 Page = Pawn->SelectedItem / 10 * 10;
 			const int32 BagSize = PC->Inventory->Inventory.Num();
 			for (int32 Index = Page; Index < FMath::Min(Page + 10, BagSize + Pawn->Items->Equipment.Num()); ++Index)
@@ -794,11 +940,11 @@ void AGeneratedCampaignHUD::DrawHUD()
 				const F_InventoryItem& Item = Index < BagSize ? PC->Inventory->Inventory[Index] : Pawn->Items->Equipment[Index - BagSize];
 				const FString Slot = Index < BagSize ? FString::Printf(TEXT("Bag %d"), Index + 1) : StaticEnum<E_EquipmentSlot>()->GetDisplayNameTextByValue(Index - BagSize).ToString();
 				DrawText(FString::Printf(TEXT("%s %s: %s"), Index == Pawn->SelectedItem ? TEXT(">") : TEXT(" "), *Slot, Item.ID.IsNone() ? TEXT("Empty") : *Item.Name.ToString()),
-					UItemisationLibrary::QualityColour(Item.Quality).ToFColor(true), 20, 180 + (Index - Page) * 22);
+					UItemisationLibrary::QualityColour(Item.Quality).ToFColor(true), 20, 300 + (Index - Page) * 22);
 			}
 			const int32 SelectedIndex = FMath::Clamp(Pawn->SelectedItem, 0, BagSize + Pawn->Items->Equipment.Num() - 1);
 			const F_InventoryItem& Selected = SelectedIndex < BagSize ? PC->Inventory->Inventory[SelectedIndex] : Pawn->Items->Equipment[SelectedIndex - BagSize];
-			DrawText(UItemisationLibrary::DescribeItem(Selected).ToString(), FColor::White, 20, 420);
+			DrawText(UItemisationLibrary::DescribeItem(Selected).ToString(), FColor::White, 20, 540);
 		}
 	}
 	DrawText(TEXT("+"), FColor::White, Canvas->SizeX * 0.5f, Canvas->SizeY * 0.5f);

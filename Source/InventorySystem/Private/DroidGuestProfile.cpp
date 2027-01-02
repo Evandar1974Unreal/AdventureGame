@@ -76,6 +76,8 @@ bool UGeneratedDroidProfile::Validate(FString& Error)
 	UItemCatalog* Catalog = UItemCatalog::CreateDefault(this);
 	if (!Catalog || !Catalog->AcceptsFingerprint(ItemCatalogHash))
 	{ Error = TEXT("Guest profile item catalog is incompatible."); return false; }
+	if (FDroidGuestTransferRules::ContainsDemolitionCharge(Droid))
+	{ Error = TEXT("Demolition charges are not supported in droid profiles."); return false; }
 	TSet<FGuid> Items, Applied;
 	if (!FDroidGuestTransferRules::ValidateDroid(Droid, *Catalog, Items, Error)) { return false; }
 	for (const FGuid& Transfer : AppliedTransfers)
@@ -131,6 +133,8 @@ bool UGeneratedDroidProfile::ApplyReturn(const FDroidReturnReceipt& Receipt, FSt
 	if (PendingTransfer != Receipt.TransferId || Receipt.Returned.DroidId != Droid.DroidId || AppliedTransfers.Num() >= 256 || Sequence == MAX_int32 ||
 		(Version == 3 && Receipt.CampaignId != BoundCampaignId))
 	{ Error = TEXT("Return receipt does not match the unresolved transfer or campaign."); return false; }
+	if (FDroidGuestTransferRules::ContainsDemolitionCharge(Receipt.Returned))
+	{ Error = TEXT("Demolition charges are not supported in droid profiles."); return false; }
 	UItemCatalog* Catalog = UItemCatalog::CreateDefault(this); TSet<FGuid> Items;
 	if (!FDroidGuestTransferRules::ValidateDroid(Receipt.Returned, *Catalog, Items, Error)) { return false; }
 	const FGeneratedDroidSave PreviousDroid = Droid; const FGuid PreviousTransfer = PendingTransfer; const FString PreviousChecksum = Checksum; const bool PreviousDispatch = DispatchPrepared; const FGuid PreviousCampaign = BoundCampaignId;
@@ -146,6 +150,8 @@ bool UGeneratedDroidProfile::CompleteLocalExport(const FDroidReturnReceipt& Rece
 		Receipt.CampaignId != BoundCampaignId || Receipt.Returned.DroidId != Droid.DroidId ||
 		Sequence == MAX_int32 || AppliedTransfers.Num() >= 256)
 	{ Error = TEXT("Export receipt does not match the staged local profile."); return false; }
+	if (FDroidGuestTransferRules::ContainsDemolitionCharge(Receipt.Returned))
+	{ Error = TEXT("Demolition charges are not supported in droid profiles."); return false; }
 	UItemCatalog* Catalog = UItemCatalog::CreateDefault(this); TSet<FGuid> Items;
 	if (!FDroidGuestTransferRules::ValidateDroid(Receipt.Returned, *Catalog, Items, Error)) { return false; }
 	const FGeneratedDroidSave PreviousDroid = Droid; const FGuid Transfer = PendingTransfer; const FGuid Campaign = BoundCampaignId;

@@ -25,6 +25,7 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Border.h"
+#include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/TextBlock.h"
@@ -159,7 +160,7 @@ void AGeneratedCampaignController::BeginPlay()
 		}
 		PowerStatus = CampaignInventoryUI->WidgetTree->ConstructWidget<UTextBlock>();
 		if (UCanvasPanelSlot* Slot = CampaignInventoryUI->CanvasPanel->AddChildToCanvas(PowerStatus))
-		{ Slot->SetPosition(FVector2D(16, 52)); Slot->SetAutoSize(true); }
+		{ Slot->SetPosition(FVector2D(16, 110)); Slot->SetAutoSize(true); }
 	}
 	RefreshCampaignInventoryUI();
 }
@@ -174,44 +175,90 @@ void AGeneratedCampaignController::CreateCampaignSquadStatus()
 	Background->SetContent(Row);
 	if (UCanvasPanelSlot* CanvasSlot = CampaignInventoryUI->CanvasPanel->AddChildToCanvas(Background))
 	{
-		CanvasSlot->SetPosition(FVector2D(16, 16));
-		CanvasSlot->SetAutoSize(true);
+		CanvasSlot->SetAnchors(FAnchors(0, 0, 1, 0));
+		CanvasSlot->SetOffsets(FMargin(16, 16, 16, 92));
 	}
+	Background->SetVisibility(ESlateVisibility::HitTestInvisible);
+	CampaignSquadStatusBackground = Background;
+	CampaignSquadStatusButtons.Reset();
 	CampaignSquadStatusSlots.Reset();
 	for (int32 Slot = 0; Slot < 4; ++Slot)
 	{
+		UButton* Button = CampaignInventoryUI->WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
 		UTextBlock* Label = CampaignInventoryUI->WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 		Label->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-		if (UHorizontalBoxSlot* BoxSlot = Row->AddChildToHorizontalBox(Label)) { BoxSlot->SetPadding(FMargin(8, 2)); }
+		FSlateFontInfo Font = Label->GetFont(); Font.Size = 12; Label->SetFont(Font);
+		Label->SetAutoWrapText(true);
+		Label->SetClipping(EWidgetClipping::ClipToBounds);
+		Button->AddChild(Label);
+		if (UHorizontalBoxSlot* BoxSlot = Row->AddChildToHorizontalBox(Button))
+		{ BoxSlot->SetPadding(FMargin(8, 2)); BoxSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); }
+		CampaignSquadStatusButtons.Add(Button);
 		CampaignSquadStatusSlots.Add(Label);
 	}
+	CampaignSquadStatusButtons[0]->OnClicked.AddDynamic(this, &AGeneratedCampaignController::SelectSquadStatusOne);
+	CampaignSquadStatusButtons[1]->OnClicked.AddDynamic(this, &AGeneratedCampaignController::SelectSquadStatusTwo);
+	CampaignSquadStatusButtons[2]->OnClicked.AddDynamic(this, &AGeneratedCampaignController::SelectSquadStatusThree);
+	CampaignSquadStatusButtons[3]->OnClicked.AddDynamic(this, &AGeneratedCampaignController::SelectSquadStatusFour);
 }
 
 void AGeneratedCampaignController::RefreshCampaignSquadStatus()
 {
 	const AGeneratedCampaignGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>() : nullptr;
+	const AGeneratedCampaignWorldState* State = GetWorld() ? GetWorld()->GetGameState<AGeneratedCampaignWorldState>() : nullptr;
+	const TArray<TObjectPtr<AGeneratedCampaignPlayer>>* Roster = Mode ? &Mode->Squad : State ? &State->Roster : nullptr;
 	const AGeneratedCampaignPlayer* Selected = CurrentDroid(this);
+	if (CampaignSquadStatusBackground)
+	{ CampaignSquadStatusBackground->SetVisibility(Selected && Selected->ShowInventory && !IsProgramming() ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::HitTestInvisible); }
 	for (int32 Slot = 0; Slot < CampaignSquadStatusSlots.Num(); ++Slot)
 	{
 		UTextBlock* Label = CampaignSquadStatusSlots[Slot];
 		if (!Label) { continue; }
-		const AGeneratedCampaignPlayer* Droid = Mode && Mode->Squad.IsValidIndex(Slot) ? Mode->Squad[Slot] : nullptr;
-		if (!Droid)
+		UButton* Button = CampaignSquadStatusButtons.IsValidIndex(Slot) ? CampaignSquadStatusButtons[Slot].Get() : nullptr;
+		const AGeneratedCampaignPlayer* Droid = Roster && Roster->IsValidIndex(Slot) ? (*Roster)[Slot].Get() : nullptr;
+		if (!IsValid(Droid) || !Droid->Items)
 		{
-			Label->SetText(FText::FromString(FString::Printf(TEXT("Droid %d: unavailable"), Slot + 1)));
+			const FText Unavailable = FText::FromString(FString::Printf(TEXT("Droid %d: unavailable"), Slot + 1));
+			Label->SetText(Unavailable);
+			if (Button) { Button->SetToolTipText(Unavailable); }
 			Label->SetColorAndOpacity(FSlateColor(FLinearColor(.6f, .6f, .6f)));
 			continue;
 		}
-		const TCHAR* Control = Droid == Selected ? TEXT("CONTROLLED") : Droid->Health <= 0 ? TEXT("DISABLED") : Droid->Controller && Droid->Controller->IsA<AAIController>() ? TEXT("AI") : TEXT("IDLE");
-		Label->SetText(FText::FromString(FString::Printf(TEXT("Droid %d  %s  HP %.0f  EN %.0f/%.0f"), Slot + 1, Control, Droid->Health, Droid->Items->Energy, Droid->Items->Stats().Capacity)));
-		Label->SetColorAndOpacity(FSlateColor(Droid == Selected ? FLinearColor(0.35f, 0.9f, 1.f) : Droid->Health <= 0 ? FLinearColor(.9f, .35f, .3f) : FLinearColor::White));
+		const bool IsAI = Droid->Controller && Droid->Controller->IsA<AAIController>();
+		const TCHAR* Control = Droid->Health <= 0 ? TEXT("DISABLED") : Droid == Selected ? TEXT("CONTROLLED") : IsAI ? TEXT("AI") : TEXT("IDLE");
+		const int32 WeaponSlot = int32(E_EquipmentSlot::ES_Weapon);
+		const F_InventoryItem* Weapon = Droid->Items->Equipment.IsValidIndex(WeaponSlot) ? &Droid->Items->Equipment[WeaponSlot] : nullptr;
+		const FString WeaponName = Weapon && !Weapon->ID.IsNone() ? Weapon->Name.ToString() : TEXT("Fist");
+		const FString Action = Droid->Health <= 0 ? TEXT("Disabled") : Droid == Selected ? TEXT("Direct control") : !IsAI ? TEXT("Idle") : Droid->InstructionStatus.IsEmpty() ? TEXT("Waiting") : Droid->InstructionStatus;
+		const FString Details = FString::Printf(TEXT("Droid %d  %s\nHP %.0f  Battery %.0f/%.0f\nWeapon: %s\n%s"), Slot + 1, Control, Droid->Health, Droid->Items->Energy, Droid->Items->Stats().Capacity, *WeaponName, *Action);
+		Label->SetText(FText::FromString(Details));
+		if (Button) { Button->SetToolTipText(FText::FromString(Details + TEXT("\nClick to select while inventory is open."))); }
+		Label->SetColorAndOpacity(FSlateColor(Droid->Health <= 0 ? FLinearColor(.9f, .35f, .3f) : Droid == Selected ? FLinearColor(0.35f, 0.9f, 1.f) : FLinearColor::White));
 	}
 }
+
+void AGeneratedCampaignController::SelectSquadStatus(int32 Slot)
+{
+	AGeneratedCampaignPlayer* Droid = CurrentDroid(this);
+	if (!IsLocalController() || !Droid || !Droid->ShowInventory || IsProgramming()) { return; }
+	if (HasAuthority())
+	{
+		AGeneratedCampaignGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<AGeneratedCampaignGameMode>() : nullptr;
+		if (!Mode || !Mode->SwitchDroid(this, Slot)) { Message(TEXT("Droid selection failed: unavailable, disabled, occupied or world not ready.")); }
+	}
+	else { ServerClaimDroid(LocalWorldEpoch(), Droid->DroidId, Slot); }
+}
+
+void AGeneratedCampaignController::SelectSquadStatusOne() { SelectSquadStatus(0); }
+void AGeneratedCampaignController::SelectSquadStatusTwo() { SelectSquadStatus(1); }
+void AGeneratedCampaignController::SelectSquadStatusThree() { SelectSquadStatus(2); }
+void AGeneratedCampaignController::SelectSquadStatusFour() { SelectSquadStatus(3); }
 
 void AGeneratedCampaignController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 	InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &AGeneratedCampaignController::ToggleSessionPanel);
+	InputComponent->BindKey(EKeys::F11, IE_Pressed, this, &AGeneratedCampaignController::ToggleSaveBrowser);
 	InputComponent->BindKey(EKeys::One, IE_Pressed, this, &AGeneratedCampaignController::UseHotbarOne);
 	InputComponent->BindKey(EKeys::Two, IE_Pressed, this, &AGeneratedCampaignController::UseHotbarTwo);
 	InputComponent->BindKey(EKeys::Three, IE_Pressed, this, &AGeneratedCampaignController::UseHotbarThree);

@@ -4,6 +4,10 @@
 #include "GeneratedLevel.h"
 #include "LevelMechanism.h"
 #include "LevelNavigation.h"
+#include "AIController.h"
+#include "Navigation/PathFollowingComponent.h"
+#include "NavigationData.h"
+#include "NavLinkCustomComponent.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
@@ -46,6 +50,64 @@ bool FDroidWorldHooksTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Possession preserves physical platform base"), First->GetCharacterMovement()->GetMovementBase() == Lift->Mesh);
 	TestEqual(TEXT("Another droid remains queued"), Link->Waiting.Num(), 1);
 	Link->CancelPassenger(Second); TestEqual(TEXT("Queued possession removes only its ticket"), Link->Waiting.Num(), 0);
+	AAIController* AI = World->SpawnActor<AAIController>();
+	AI->Possess(First);
+	UPathFollowingComponent* Path = AI->FindComponentByClass<UPathFollowingComponent>();
+	if (!TestNotNull(TEXT("Lift request path component"), Path)) { return false; }
+	const FVector Goal = First->GetActorLocation() + FVector(1000, 0, 0);
+	auto NewPath = [First, Goal]()
+	{
+		FNavPathSharedPtr Result = MakeShared<FNavigationPath, ESPMode::ThreadSafe>(TArray<FVector>{First->GetActorLocation(), Goal});
+		Result->MarkReady();
+		return Result;
+	};
+	const FAIRequestID OldRequest = Path->RequestMove(FAIMoveRequest(Goal), NewPath());
+	const FAIRequestID NewRequest = Path->RequestMove(FAIMoveRequest(Goal), NewPath());
+	Path->PauseMove(NewRequest);
+	if (!TestTrue(TEXT("Distinct live path requests created"), OldRequest.IsValid() && NewRequest.IsValid() && OldRequest.GetID() != NewRequest.GetID()) ||
+		!TestEqual(TEXT("New request starts paused"), Path->GetStatus(), EPathFollowingStatus::Paused)) { return false; }
+	Link->Passenger = First; Link->PassengerPath = Path; Link->PassengerRequest = OldRequest;
+	Link->CancelPassenger(First);
+	TestEqual(TEXT("Cancelling stale active ticket does not resume a newer path"), Path->GetStatus(), EPathFollowingStatus::Paused);
+	Ticket.Character = First; Ticket.Path = Path; Ticket.Request = OldRequest; Link->Waiting.Add(Ticket);
+	Link->CancelPassenger(First);
+	TestEqual(TEXT("Cancelling stale queued ticket does not resume a newer path"), Path->GetStatus(), EPathFollowingStatus::Paused);
+	TestEqual(TEXT("Newer path identity remains unchanged"), Path->GetCurrentRequestId().GetID(), NewRequest.GetID());
+	Link->Passenger = First; Link->PassengerPath = Path; Link->PassengerRequest = NewRequest;
+	Link->CancelPassenger(First);
+	TestEqual(TEXT("Cancelling the active current ticket resumes its path"), Path->GetStatus(), EPathFollowingStatus::Moving);
+	Path->PauseMove(NewRequest);
+	Ticket.Request = NewRequest; Link->Waiting.Add(Ticket); Link->CancelPassenger(First);
+	TestEqual(TEXT("Cancelling the queued current ticket resumes its path"), Path->GetStatus(), EPathFollowingStatus::Moving);
+	AAIController* SecondAI = World->SpawnActor<AAIController>();
+	SecondAI->Possess(Second);
+	UPathFollowingComponent* SecondPath = SecondAI->FindComponentByClass<UPathFollowingComponent>();
+	if (!TestNotNull(TEXT("Queued droid path component"), SecondPath)) { return false; }
+	const FVector SecondGoal = Second->GetActorLocation() + FVector(1000, 0, 0);
+	FNavPathSharedPtr SecondRoute = MakeShared<FNavigationPath, ESPMode::ThreadSafe>(TArray<FVector>{Second->GetActorLocation(), SecondGoal});
+	SecondRoute->MarkReady();
+	const FAIRequestID SecondRequest = SecondPath->RequestMove(FAIMoveRequest(SecondGoal), SecondRoute);
+	if (!TestTrue(TEXT("Queued droid has a live path"), SecondRequest.IsValid())) { return false; }
+	TestTrue(TEXT("Active droid enters smart link"), Link->GetSmartLinkComp()->OnLinkMoveStarted(Path, Goal));
+	TestTrue(TEXT("Second droid enters smart link"), Link->GetSmartLinkComp()->OnLinkMoveStarted(SecondPath, SecondGoal));
+	TestTrue(TEXT("Smart link records the active passenger and queues the second"), Link->Passenger == First && Link->Waiting.Num() == 1 && Link->Waiting[0].Character == Second);
+	TestTrue(TEXT("Both smart-link requests are paused"), Path->GetStatus() == EPathFollowingStatus::Paused && SecondPath->GetStatus() == EPathFollowingStatus::Paused);
+	Link->CancelPassenger(First);
+	TestTrue(TEXT("Cancelling one rider leaves the other queued and paused"), Link->Waiting.Num() == 1 && SecondPath->GetStatus() == EPathFollowingStatus::Paused);
+	Link->CancelPassenger(Second);
+	TestEqual(TEXT("Cancelling queued rider resumes its own request"), SecondPath->GetStatus(), EPathFollowingStatus::Moving);
+	SecondPath->AbortMove(*SecondAI, FPathFollowingResultFlags::OwnerFinished, SecondRequest);
+	Ticket.Character = First; Ticket.Path = Path; Ticket.Request = NewRequest;
+	Path->PauseMove(NewRequest);
+	Link->Passenger = First; Link->PassengerPath = Path; Link->PassengerRequest = NewRequest;
+	Link->Lift = Lift; Lift->Destroy(); Link->Tick(0);
+	TestTrue(TEXT("Missing lift clears active ticket"), Link->Passenger == nullptr);
+	TestEqual(TEXT("Missing lift releases paused path"), Path->GetStatus(), EPathFollowingStatus::Moving);
+	Path->PauseMove(NewRequest);
+	if (!Link->HasActorBegunPlay()) { Link->DispatchBeginPlay(); }
+	Link->Waiting.Add(Ticket); Link->Destroy();
+	TestEqual(TEXT("Destroying the link releases queued path"), Path->GetStatus(), EPathFollowingStatus::Moving);
+	Path->AbortMove(*AI, FPathFollowingResultFlags::OwnerFinished, NewRequest);
 	return true;
 }
 

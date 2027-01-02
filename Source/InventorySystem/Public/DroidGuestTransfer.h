@@ -41,6 +41,7 @@ struct INVENTORYSYSTEM_API FDroidCancellationReceipt
 class INVENTORYSYSTEM_API FDroidGuestTransferRules
 {
 public:
+	static bool ContainsDemolitionCharge(const FGeneratedDroidSave& Droid);
 	static bool ValidateDroid(const FGeneratedDroidSave& Droid, const class UItemCatalog& Catalog,
 		TSet<FGuid>& ItemIds, FString& Error);
 	static bool ValidateLedger(const TArray<FGeneratedDroidSave>& Active, const TArray<FDroidGuestTransfer>& Transfers,

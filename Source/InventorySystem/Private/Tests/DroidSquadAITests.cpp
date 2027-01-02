@@ -42,8 +42,9 @@ bool FDroidAIExecutionTest::RunTest(const FString& Parameters)
 	AGeneratedCampaignGameMode* Mode = World->GetAuthGameMode<AGeneratedCampaignGameMode>();
 	AGeneratedCampaignController* PC = World->SpawnActor<AGeneratedCampaignController>(); PC->SetAsLocalPlayerController();
 	World->BeginPlay();
-	for (int32 I = 0; I < 3000 && Mode->IsLoading(); ++I)
-	{ World->Tick(LEVELTICK_All, 1.f / 60); FPlatformProcess::SleepNoStats(.001f); }
+	World->Tick(LEVELTICK_All, 1.f / 60);
+	if (UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World)) { Navigation->Build(); }
+	Mode->Tick(1.f / 60);
 	if (!TestFalse(TEXT("Campaign navigation ready"), Mode->IsLoading()) || !TestEqual(TEXT("Four spawned droids"), Mode->Squad.Num(), 4)) { return false; }
 	AGeneratedCampaignPlayer* Droid = Mode->Squad[1];
 	const FVector Center = Mode->Builder->CurrentLevel->GetActorTransform().TransformPosition(FVector(Mode->Builder->CurrentLevel->Layout.Rooms[0].Center) + FVector(0, 0, 90));
@@ -92,6 +93,95 @@ bool FDroidAIExecutionTest::RunTest(const FString& Parameters)
 	if (!UDroidInstructions::SetProgram(Chip, Program, Error)) { AddError(Error); return false; }
 	Droid->Tick(.21f);
 	TestTrue(TEXT("Partially loaded weapon can execute reload"), CurrentWeapon.Instance.Ammo > 1);
+	Rule.Condition = EDroidCondition::HealthBelow; Rule.Action = EDroidAction::Supply; Rule.Threshold = 75; Program.Rules[0] = Rule;
+	if (!UDroidInstructions::SetProgram(Chip, Program, Error) || !Mode->EscapeCountdown.Arm(60, Error)) { AddError(Error); return false; }
+	Droid->HoldPosition = true; Droid->Rallying = true; Droid->Health = 50;
+	Droid->Bag->Inventory[0] = Supplies->InventoryItem;
+	AGeneratedCampaignPlayer* Leader = Cast<AGeneratedCampaignPlayer>(PC->GetPawn());
+	if (!TestNotNull(TEXT("Evacuation leader"), Leader)) { return false; }
+	Droid->SetActorLocation(Center + FVector(-400, 0, 0), false, nullptr, ETeleportType::TeleportPhysics);
+	Leader->SetActorLocation(Center + FVector(400, 0, 0), false, nullptr, ETeleportType::TeleportPhysics);
+	Droid->Tick(.21f);
+	TestTrue(TEXT("Evacuation overrides hold and program"), Droid->InstructionStatus.StartsWith(TEXT("Evacuating:")));
+	TestTrue(TEXT("Evacuation targets controlled leader"), Droid->AIPathGoal.Get() == Leader);
+	TestEqual(TEXT("Evacuation does not use supply rule"), Droid->Health, 50.f);
+	TestFalse(TEXT("Evacuation preserves supply"), Droid->Bag->Inventory[0].ID.IsNone());
+	TestTrue(TEXT("Evacuation preserves hold and rally settings"), Droid->HoldPosition && Droid->Rallying);
+	ALevelLiftLink* ActiveLift = World->SpawnActor<ALevelLiftLink>(Center, FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("Lift traversal fixture"), ActiveLift)) { return false; }
+	Mode->Builder->CurrentLevel->GameplayActors.Add(ActiveLift);
+	Droid->AIPathGoal.Reset(); Droid->NextAIMove = 0; ActiveLift->Passenger = Droid;
+	Droid->Tick(.21f);
+	TestTrue(TEXT("Evacuation does not issue movement while riding"), !Droid->AIPathGoal.IsValid() && ActiveLift->Passenger == Droid);
+	TestEqual(TEXT("Evacuation reports lift traversal"), Droid->InstructionStatus, FString(TEXT("Evacuating: using lift")));
+	Droid->HoldPosition = false; Droid->Rallying = false;
+	Leader->ToggleSquadHold();
+	TestTrue(TEXT("Hold command cannot cancel an evacuation passenger"), ActiveLift->Passenger == Droid);
+	TestTrue(TEXT("Hold command cannot alter stored orders during evacuation"), !Droid->HoldPosition && !Droid->Rallying);
+	Droid->HoldPosition = true;
+	Leader->RallySquad();
+	TestTrue(TEXT("Rally command cannot cancel an evacuation passenger"), ActiveLift->Passenger == Droid);
+	TestTrue(TEXT("Rally command cannot alter stored orders during evacuation"), Droid->HoldPosition && !Droid->Rallying);
+	Droid->Rallying = true;
+	ActiveLift->Passenger = nullptr;
+	FLevelLiftTicket Queued; Queued.Character = Droid; ActiveLift->Waiting.Add(Queued);
+	Droid->Tick(.21f);
+	TestTrue(TEXT("Evacuation does not issue movement while queued"), !Droid->AIPathGoal.IsValid() && ActiveLift->Waiting.Num() == 1);
+	Droid->HoldPosition = false;
+	Leader->ToggleSquadHold();
+	TestTrue(TEXT("Hold command cannot cancel an evacuation queue"), ActiveLift->Waiting.Num() == 1 && ActiveLift->Waiting[0].Character == Droid && !Droid->HoldPosition);
+	Droid->HoldPosition = true;
+	ActiveLift->Waiting.Empty(); ActiveLift->Passenger = Mode->Squad[3];
+	Mode->EscapeLiftApproaches.Add(ActiveLift, Mode->Squad[3]);
+	Droid->EscapeApproachWaiting = ActiveLift; Droid->EscapeApproachGoal = Leader; Droid->EscapeApproachPoint = Droid->GetActorLocation();
+	Droid->EscapeApproachLeaderPoint = Leader->GetActorLocation();
+	Droid->Tick(.21f);
+	TestEqual(TEXT("Follower waits for occupied lift approach"), Droid->InstructionStatus, FString(TEXT("Evacuating: waiting for lift approach")));
+	TestTrue(TEXT("Approach wait preserves hold and rally"), Droid->HoldPosition && Droid->Rallying);
+	ActiveLift->Passenger = nullptr;
+	Droid->Tick(.21f);
+	TestFalse(TEXT("Owner leaving its path releases approach wait"), Droid->EscapeApproachWaiting.IsValid());
+	TestFalse(TEXT("Owner leaving its path clears reservation"), Mode->EscapeLiftApproaches.Contains(ActiveLift));
+	ActiveLift->Passenger = Mode->Squad[3]; Mode->EscapeLiftApproaches.Add(ActiveLift, Mode->Squad[3]);
+	Droid->EscapeApproachWaiting = ActiveLift; Droid->EscapeApproachGoal = Leader; Droid->EscapeApproachLeaderPoint = Leader->GetActorLocation();
+	const FVector OriginalLeaderLocation = Leader->GetActorLocation();
+	Leader->SetActorLocation(Droid->GetActorLocation() + FVector(100, 0, 0), false, nullptr, ETeleportType::TeleportPhysics);
+	Droid->Tick(.21f);
+	TestFalse(TEXT("Leader movement releases stale approach wait"), Droid->EscapeApproachWaiting.IsValid());
+	Leader->SetActorLocation(Droid->GetActorLocation() + FVector(400, 0, 0), false, nullptr, ETeleportType::TeleportPhysics);
+	Droid->EscapeApproachWaiting = ActiveLift; Droid->EscapeApproachGoal = Leader; Droid->EscapeApproachLeaderPoint = Leader->GetActorLocation();
+	Droid->Tick(.21f);
+	TestEqual(TEXT("Follower still waits when leader is out of range"), Droid->InstructionStatus, FString(TEXT("Evacuating: waiting for lift approach")));
+	Leader->SetActorLocation(Droid->GetActorLocation() + FVector(200, 0, 0), false, nullptr, ETeleportType::TeleportPhysics);
+	Droid->Tick(.21f);
+	TestFalse(TEXT("Nearby leader releases approach wait without large movement"), Droid->EscapeApproachWaiting.IsValid());
+	Leader->SetActorLocation(OriginalLeaderLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	Droid->EscapeApproachWaiting = ActiveLift; Droid->EscapeApproachGoal = Leader; Droid->EscapeApproachLeaderPoint = OriginalLeaderLocation;
+	if (!TestTrue(TEXT("Change controlled leader during evacuation"), Mode->SwitchDroid(PC, 2))) { return false; }
+	Droid->Tick(.21f);
+	TestFalse(TEXT("Leader change releases stale approach wait"), Droid->EscapeApproachWaiting.IsValid());
+	TestTrue(TEXT("Evacuation immediately retargets new leader"), Droid->AIPathGoal.Get() == PC->GetPawn());
+	ActiveLift->Passenger = nullptr;
+	if (!TestTrue(TEXT("Restore controlled leader"), Mode->SwitchDroid(PC, 0))) { return false; }
+	Droid->Tick(.21f);
+	TestTrue(TEXT("Evacuation returns to current leader"), Droid->AIPathGoal.Get() == Leader);
+	const float LeaderHealth = Leader->Health; Leader->Health = 0;
+	Droid->Tick(.21f);
+	TestEqual(TEXT("Evacuation reports missing living leader"), Droid->InstructionStatus, FString(TEXT("Evacuating: no living leader")));
+	Leader->Health = LeaderHealth;
+	Droid->EscapeApproachWaiting = ActiveLift; Droid->EscapeApproachGoal = Leader;
+	Mode->EscapeCountdown = FBaseEscapeCountdown();
+	Droid->Tick(.21f);
+	TestFalse(TEXT("Approach wait clears when evacuation ends"), Droid->EscapeApproachWaiting.IsValid());
+	TestEqual(TEXT("Hold resumes after evacuation"), Droid->InstructionStatus, FString(TEXT("Holding")));
+	Droid->HoldPosition = false; ActiveLift->Waiting.Add(Queued);
+	Leader->ToggleSquadHold();
+	TestTrue(TEXT("Ordinary hold still cancels a queued lift ticket"), Droid->HoldPosition && ActiveLift->Waiting.IsEmpty());
+	Mode->Builder->CurrentLevel->GameplayActors.Remove(ActiveLift); ActiveLift->Destroy();
+	Droid->HoldPosition = false; Droid->Rallying = false;
+	Droid->Tick(.21f);
+	TestEqual(TEXT("Program resumes after evacuation"), Droid->Health, 75.f);
+	TestTrue(TEXT("Resumed supply rule consumes supply"), Droid->Bag->Inventory[0].ID.IsNone());
 	ALevelLiftLink* Link = World->SpawnActor<ALevelLiftLink>(Center, FRotator::ZeroRotator, Spawn);
 	Mode->Builder->CurrentLevel->GameplayActors.Add(Link);
 	FLevelLiftTicket Ticket; Ticket.Character = Mode->Squad[3]; Link->Waiting.Add(Ticket);

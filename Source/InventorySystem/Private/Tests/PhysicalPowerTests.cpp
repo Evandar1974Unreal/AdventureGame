@@ -2,6 +2,7 @@
 #include "BaseInventoryComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/AutomationTest.h"
+#include <limits>
 
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPhysicalPowerTest, "Adventure.DroidPower.Physical",
@@ -70,6 +71,61 @@ bool FPhysicalPowerTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Fractional fuel charges without rounding overdraw"), Items->Energy > 97.9f && Items->PowerEquipment[1].Instance.StoredFuel >= 0);
 	TestTrue(TEXT("Fractional charging conserves energy within float storage precision"), FMath::Abs(double(Items->Energy) + Items->PowerEquipment[1].Instance.StoredFuel - FractionalTotal) < .00001);
 
+	UItemEquipmentComponent* Source = NewObject<UItemEquipmentComponent>();
+	UItemEquipmentComponent* Target = NewObject<UItemEquipmentComponent>();
+	if (!TestTrue(TEXT("Initialize source battery"), Source->InitializePower(500, 60, false)) ||
+		!TestTrue(TEXT("Initialize target battery"), Target->InitializePower(501, 90, false))) { return false; }
+	const FGuid SourceId = Source->PowerEquipment[0].Instance.Identity, TargetId = Target->PowerEquipment[0].Instance.Identity;
+	float Transferred = 0;
+	TestTrue(TEXT("Droid transfer limited by target capacity"), Source->TransferToDroid(Target, 25, Transferred));
+	TestEqual(TEXT("Exact transferred energy"), Transferred, 10.f);
+	TestEqual(TEXT("Source charge reduced"), Source->Energy, 50.f);
+	TestEqual(TEXT("Target charge increased"), Target->Energy, 100.f);
+	TestTrue(TEXT("Exact battery identities and stored charges retained"), Source->PowerEquipment[0].Instance.Identity == SourceId && Target->PowerEquipment[0].Instance.Identity == TargetId &&
+		Source->PowerEquipment[0].Instance.StoredEnergy == 50 && Target->PowerEquipment[0].Instance.StoredEnergy == 100);
+	TestFalse(TEXT("Full target rejected"), Source->TransferToDroid(Target, 25, Transferred));
+	TestTrue(TEXT("Rejected transfer preserves charge"), Transferred == 0 && Source->Energy == 50 && Target->Energy == 100);
+	TestFalse(TEXT("Self transfer rejected"), Source->TransferToDroid(Source, 25, Transferred));
+	TestFalse(TEXT("Negative transfer rejected"), Source->TransferToDroid(Target, -1, Transferred));
+	TestFalse(TEXT("Nonfinite request rejected"), Source->TransferToDroid(Target, std::numeric_limits<float>::infinity(), Transferred));
+	Target->Energy = 101;
+	TestFalse(TEXT("Overfull target rejected"), Source->TransferToDroid(Target, 25, Transferred));
+	TestTrue(TEXT("Invalid target rejection retains source and target"), Source->Energy == 50 && Target->Energy == 101 && Transferred == 0);
+	Target->Energy = 0; Target->SyncPower(); Source->Energy = 0; Source->SyncPower();
+	TestFalse(TEXT("Empty source rejected"), Source->TransferToDroid(Target, 25, Transferred));
+	TestTrue(TEXT("Empty-source rejection preserves both batteries"), Source->Energy == 0 && Target->Energy == 0 && Transferred == 0);
+	Source->Energy = 40; Source->SyncPower(); Target->PowerEquipment[0].Instance.Identity = SourceId;
+	TestFalse(TEXT("Duplicate battery identities rejected"), Source->TransferToDroid(Target, 25, Transferred));
+	TestTrue(TEXT("Duplicate identity rejection preserves charge"), Source->Energy == 40 && Target->Energy == 0);
+	Target->PowerEquipment[0].Instance.Identity = TargetId;
+	Source->Energy = 96.45f; Target->Energy = 40.2f; Source->SyncPower(); Target->SyncPower();
+	const double BeforeFractionalTransfer = double(Source->Energy) + double(Target->Energy);
+	TestTrue(TEXT("Fractional batteries can transfer a smaller exactly representable amount"), Source->TransferToDroid(Target, 25, Transferred));
+	TestEqual(TEXT("Retry chooses the next bounded half amount"), Transferred, 12.5f);
+	TestEqual(TEXT("Fractional transfer conserves both stored floats exactly"), double(Source->Energy) + double(Target->Energy), BeforeFractionalTransfer);
+	TestTrue(TEXT("Fractional transfer syncs both battery instances"), Source->PowerEquipment[0].Instance.StoredEnergy == Source->Energy && Target->PowerEquipment[0].Instance.StoredEnergy == Target->Energy);
+	Source->Energy = std::numeric_limits<float>::infinity();
+	TestFalse(TEXT("Nonfinite source energy rejected"), Source->TransferToDroid(Target, 25, Transferred));
+	TestEqual(TEXT("Invalid source does not change target"), double(Target->Energy) + double(96.45f) - 12.5, BeforeFractionalTransfer);
+	const float Levels[] = {0.f, .001f, 5.3f, 25.000002f, 40.2f, 63.999996f, 96.45f, 99.999992f, 100.f};
+	for (float SourceBefore : Levels)
+	{
+		for (float TargetBefore : Levels)
+		{
+			Source->Energy = SourceBefore; Target->Energy = TargetBefore; Source->SyncPower(); Target->SyncPower();
+			const bool Moved = Source->TransferToDroid(Target, 25, Transferred);
+			const FString Label = FString::Printf(TEXT("source %.9g target %.9g"), SourceBefore, TargetBefore);
+			if (Moved)
+			{
+				TestTrue(*FString::Printf(TEXT("Transfer bounded: %s"), *Label), Transferred > 0 && Transferred <= 25 && Source->Energy >= 0 && Target->Energy <= 100);
+				TestTrue(*FString::Printf(TEXT("Transfer exact: %s"), *Label), double(SourceBefore) - double(Source->Energy) == double(Transferred) && double(Target->Energy) - double(TargetBefore) == double(Transferred));
+			}
+			else { TestTrue(*FString::Printf(TEXT("Rejected transfer unchanged: %s"), *Label), Transferred == 0 && Source->Energy == SourceBefore && Target->Energy == TargetBefore); }
+			TestTrue(*FString::Printf(TEXT("Stored charges agree: %s"), *Label), Source->PowerEquipment[0].Instance.StoredEnergy == Source->Energy && Target->PowerEquipment[0].Instance.StoredEnergy == Target->Energy);
+		}
+	}
+	Source->Energy = 40; Target->Energy = 0; Source->SyncPower(); Target->SyncPower();
+
 	UGeneratedCampaignSave* Save = NewObject<UGeneratedCampaignSave>(); Save->Schema = 6; Save->Sequence = 1;
 	Save->CampaignId = FGuid(4, 3, 2, 1); Save->LayoutHash = TEXT("1234567890123456789012345678901234567890");
 	Save->ItemCatalogHash = Catalog->Fingerprint(); Save->Inventory.SetNum(64);
@@ -81,6 +137,10 @@ bool FPhysicalPowerTest::RunTest(const FString& Parameters)
 		State.Inventory.SetNum(64); State.Equipment = Gear->Equipment; State.PowerEquipment = Gear->PowerEquipment; State.Energy = Gear->Energy;
 		Save->Squad.Add(State);
 	}
+	Target->PowerEquipment[0].Instance.Identity = TargetId;
+	if (!TestTrue(TEXT("Transfer before checkpoint"), Source->TransferToDroid(Target, 25, Transferred))) { return false; }
+	Save->Squad[0].PowerEquipment = Source->PowerEquipment; Save->Squad[0].Energy = Source->Energy;
+	Save->Squad[1].PowerEquipment = Target->PowerEquipment; Save->Squad[1].Energy = Target->Energy;
 	Save->Squad[0].Inventory[0] = Bag->Inventory[0]; Save->Inventory = Save->Squad[0].Inventory;
 	Save->PowerEquipment = Save->Squad[0].PowerEquipment; Save->Energy = Save->Squad[0].Energy;
 	if (!TestTrue(TEXT("Seal physical squad"), Save->Seal(Error)) || !TestTrue(TEXT("Validate physical squad"), Save->Validate(Error))) { AddError(Error); return false; }
@@ -89,6 +149,8 @@ bool FPhysicalPowerTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("Load power checkpoint"), Loaded) || !TestTrue(TEXT("Validate loaded power checkpoint"), Loaded->Validate(Error))) { AddError(Error); return false; }
 	TestEqual(TEXT("Fourth droid exact battery charge"), Loaded->Squad[3].PowerEquipment[0].Instance.StoredEnergy, 26.f);
 	TestEqual(TEXT("Fourth droid exact generator fuel"), Loaded->Squad[3].PowerEquipment[1].Instance.StoredFuel, 14.f);
+	TestTrue(TEXT("Transferred battery charges and identities survive checkpoint"), Loaded->Squad[0].PowerEquipment[0].Instance.Identity == SourceId &&
+		Loaded->Squad[1].PowerEquipment[0].Instance.Identity == TargetId && Loaded->Squad[0].Energy == 15 && Loaded->Squad[1].Energy == 25);
 	TestEqual(TEXT("Bag portable battery retains exact stored energy"), Loaded->Squad[0].Inventory[0].Instance.StoredEnergy, 73.f);
 	Loaded->Squad[0].Inventory[0].Instance.StoredEnergy += 1;
 	TestFalse(TEXT("Portable charge participates in checkpoint checksum"), Loaded->Validate(Error));

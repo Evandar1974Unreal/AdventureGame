@@ -192,7 +192,7 @@ bool FLevelRecipe::GetSeed(int32& OutSeed, FString& Error) const
 {
 	const int64 Value = (int64(Mission) - 1) * 11 + Base;
 	if (Mission < 1 || Base < 1 || Base > 11 || Value > MAX_int32 ||
-		GeneratorVersion != 1 || Attempt < 0 || Attempt >= 32)
+		(GeneratorVersion != 1 && GeneratorVersion != 2) || Attempt < 0 || Attempt >= 32)
 	{
 		Error = TEXT("Invalid mission/base, seed overflow, attempt, or generator version.");
 		return false;
@@ -238,6 +238,7 @@ FString FLevelLayout::Canonical() const
 	{
 		Text += FString::Printf(TEXT("R:%d:%s:%s:%d,%d:%d:%d\n"), R.Id, *R.Module.ToString(),
 			*Point(R.Center), R.HalfSize.X, R.HalfSize.Y, R.QuarterTurns, R.RequiredFlags);
+		if (Recipe.GeneratorVersion >= 2) { Text += FString::Printf(TEXT("ROLE:%d\n"), int32(R.Role)); }
 		for (const FLevelSocket& S : R.Sockets)
 		{
 			Text += FString::Printf(TEXT("S:%s:%d,%d:%d,%d:%s\n"), *S.Id.ToString(), S.Direction.X, S.Direction.Y,
@@ -283,6 +284,7 @@ bool FLevelArchitect::Generate(const FLevelRecipe& Recipe, const ULevelModuleCat
 			FLevelRoom Room;
 			Room.Id = I;
 			Room.Module = Module.Id;
+			if (Recipe.GeneratorVersion >= 2) { Room.Role = I == 0 ? ELevelRoomRole::Entrance : I == 3 ? ELevelRoomRole::Generator : ELevelRoomRole::Unassigned; }
 			Room.QuarterTurns = Topology.Below(4);
 			Room.HalfSize = (Room.QuarterTurns % 2) ? FIntPoint(Module.HalfSize.Y, Module.HalfSize.X) : Module.HalfSize;
 			Room.Sockets = Module.GetSockets();
@@ -420,6 +422,9 @@ bool FLevelArchitect::Validate(const FLevelLayout& Layout, FString& Error)
 	for (int32 I = 0; I < Layout.Rooms.Num(); ++I)
 	{
 		const FLevelRoom& R = Layout.Rooms[I];
+		const ELevelRoomRole ExpectedRole = Layout.Recipe.GeneratorVersion == 1 ? ELevelRoomRole::Unassigned :
+			I == 0 ? ELevelRoomRole::Entrance : I == 3 ? ELevelRoomRole::Generator : ELevelRoomRole::Unassigned;
+		if (R.Role != ExpectedRole) { return Fail(TEXT("Invalid versioned room role.")); }
 		if (R.Id != I || R.Module.IsNone() || R.HalfSize.X < 500 || R.HalfSize.Y < 500 ||
 			R.QuarterTurns < 0 || R.QuarterTurns > 3 || R.RequiredFlags < 0 || R.RequiredFlags > 15 || !ValidSockets(R.Sockets, R.HalfSize) ||
 			FMath::Abs(R.Center.X) + R.HalfSize.X > Layout.Recipe.Settings.Extent ||
@@ -485,6 +490,18 @@ bool FLevelArchitect::Validate(const FLevelLayout& Layout, FString& Error)
 			return Fail(TEXT("Invalid placement record."));
 		}
 	}
+	if (Layout.Recipe.GeneratorVersion >= 2)
+	{
+		int32 Sources = 0;
+		for (const FLevelPlacement& Placement : Layout.Placements)
+		{
+			if (Placement.Kind != ELevelFeature::Power || Placement.Variant != 0) { continue; }
+			++Sources;
+			if (Placement.GrantsFlags != 16 || Layout.Rooms[Placement.Room].Role != ELevelRoomRole::Generator)
+			{ return Fail(TEXT("Power source must belong to the generator room.")); }
+		}
+		if (Sources != 1) { return Fail(TEXT("Generator room must contain exactly one power source.")); }
+	}
 	TArray<FIntPoint> Queue;
 	TSet<int32> Seen;
 	Queue.Add(FIntPoint(0, 0));
@@ -524,13 +541,15 @@ bool FLevelArchitect::Validate(const FLevelLayout& Layout, FString& Error)
 }
 
 bool FLevelArchitect::ApproveMission(int32 Mission, const FLevelSettings& Settings, const ULevelModuleCatalog& Catalog,
-	TArray<FLevelLayout>& Out, FString& Error)
+	TArray<FLevelLayout>& Out, FString& Error, int32 GeneratorVersion)
 {
+	if (GeneratorVersion != 1 && GeneratorVersion != 2) { Error = TEXT("Unsupported generator version."); return false; }
 	TArray<FLevelLayout> Approved;
 	for (int32 Base = 1; Base <= 11; ++Base)
 	{
 		FLevelRecipe Recipe;
 		Recipe.Mission = Mission; Recipe.Base = Base; Recipe.Settings = Settings; Recipe.CatalogHash = Catalog.Fingerprint();
+		Recipe.GeneratorVersion = GeneratorVersion;
 		bool Good = false;
 		for (Recipe.Attempt = 0; Recipe.Attempt < 32; ++Recipe.Attempt)
 		{

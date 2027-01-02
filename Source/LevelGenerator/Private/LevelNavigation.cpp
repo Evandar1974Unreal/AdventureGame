@@ -4,6 +4,21 @@
 #include "NavLinkCustomComponent.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Navigation/PathFollowingComponent.h"
+
+namespace
+{
+	UPathFollowingComponent* LiftPath(const ACharacter* Character)
+	{
+		return Character && Character->GetController() ? Character->GetController()->FindComponentByClass<UPathFollowingComponent>() : nullptr;
+	}
+
+	bool LiftRequestCurrent(const ACharacter* Character, const UPathFollowingComponent* Path, FAIRequestID Request)
+	{
+		return !Request.IsValid() || (Path && LiftPath(Character) == Path &&
+			Path->GetCurrentRequestId().GetID() == Request.GetID() && Path->GetStatus() == EPathFollowingStatus::Paused);
+	}
+}
 
 void ULevelNavigationSystem::PostInitProperties()
 {
@@ -18,8 +33,9 @@ void ULevelNavigationSystem::PostInitProperties()
 	DefaultAgentName = Agent.Name;
 }
 
-ALevelNavigationData::ALevelNavigationData()
+void ALevelNavigationData::PostInitProperties()
 {
+	Super::PostInitProperties();
 	RuntimeGeneration = ERuntimeGenerationType::Dynamic;
 }
 
@@ -46,53 +62,90 @@ void ALevelLiftLink::Reached(AActor* Agent, const FVector& Point)
 		ResumePathFollowing(Agent);
 		return;
 	}
+	if (Passenger == Character || Waiting.ContainsByPredicate([Character](const FLevelLiftTicket& Ticket) { return Ticket.Character == Character; })) { return; }
+	FAIRequestID Request;
+	UPathFollowingComponent* Path = LiftPath(Character);
+	if (Path && Path->GetStatus() == EPathFollowingStatus::Moving)
+	{
+		Request = Path->GetCurrentRequestId();
+		Path->PauseMove(Request, EPathFollowingVelocityMode::Reset);
+	}
 	if (IsValid(Passenger))
 	{
-		if (Passenger != Character && !Waiting.ContainsByPredicate([Character](const FLevelLiftTicket& T) { return T.Character == Character; }))
-		{
-			FLevelLiftTicket Ticket;
-			Ticket.Character = Character; Ticket.Destination = Point;
-			Waiting.Add(Ticket);
-		}
+		FLevelLiftTicket Ticket;
+		Ticket.Character = Character; Ticket.Destination = Point; Ticket.Path = Path; Ticket.Request = Request;
+		Waiting.Add(Ticket);
 		return;
 	}
 	Passenger = Character;
+	PassengerPath = Path;
+	PassengerRequest = Request;
 	Destination = Point;
 	Phase = 0;
 }
 
+void ALevelLiftLink::ReleasePassenger(ACharacter* Character, UPathFollowingComponent* Path, FAIRequestID Request)
+{
+	if (!Request.IsValid()) { if (IsValid(Character)) { ResumePathFollowing(Character); } return; }
+	if (!IsValid(Path) || Path->GetCurrentRequestId().GetID() != Request.GetID() || Path->GetStatus() != EPathFollowingStatus::Paused) { return; }
+	Path->FinishUsingCustomLink(GetSmartLinkComp());
+	if (IsValid(Character) && LiftPath(Character) == Path) { Path->ResumeMove(Request); }
+	else { Path->AbortMove(*this, FPathFollowingResultFlags::OwnerFinished, Request); }
+}
+
 void ALevelLiftLink::CancelPassenger(ACharacter* Character)
 {
+	for (const FLevelLiftTicket& Ticket : Waiting)
+	{ if (Ticket.Character == Character) { ReleasePassenger(Character, Ticket.Path.Get(), Ticket.Request); } }
 	Waiting.RemoveAll([Character](const FLevelLiftTicket& Ticket) { return Ticket.Character == Character; });
 	if (Passenger == Character)
 	{
-		ResumePathFollowing(Character);
+		ReleasePassenger(Character, PassengerPath.Get(), PassengerRequest);
 		Passenger = nullptr;
+		PassengerPath.Reset();
+		PassengerRequest = FAIRequestID();
 		Phase = 0;
 	}
+}
+
+void ALevelLiftLink::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (IsValid(Passenger)) { ReleasePassenger(Passenger, PassengerPath.Get(), PassengerRequest); }
+	for (const FLevelLiftTicket& Ticket : Waiting) { ReleasePassenger(Ticket.Character, Ticket.Path.Get(), Ticket.Request); }
+	Passenger = nullptr; PassengerPath.Reset(); PassengerRequest = FAIRequestID(); Waiting.Empty();
+	Super::EndPlay(EndPlayReason);
 }
 
 void ALevelLiftLink::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	if (!IsValid(Lift)) { return; }
+	if (!IsValid(Lift))
+	{
+		if (IsValid(Passenger)) { CancelPassenger(Passenger); }
+		while (!Waiting.IsEmpty()) { CancelPassenger(Waiting[0].Character); }
+		SetSmartLinkEnabled(false);
+		return;
+	}
 	const AGeneratedLevel* Level = Cast<AGeneratedLevel>(GetOwner());
 	const bool Powered = Level && (Level->ProgressFlags & Lift->RequiredFlags) == Lift->RequiredFlags;
-	if (IsValid(Passenger) && !Passenger->GetActorEnableCollision())
+	if (IsValid(Passenger) && (!Passenger->GetActorEnableCollision() || !LiftRequestCurrent(Passenger, PassengerPath.Get(), PassengerRequest)))
 	{
-		ResumePathFollowing(Passenger);
+		ReleasePassenger(Passenger, PassengerPath.Get(), PassengerRequest);
 		Passenger = nullptr;
+		PassengerPath.Reset();
+		PassengerRequest = FAIRequestID();
 	}
 	while (!IsValid(Passenger) && !Waiting.IsEmpty())
 	{
 		const FLevelLiftTicket Ticket = Waiting[0];
 		Waiting.RemoveAt(0);
-		if (IsValid(Ticket.Character) && Ticket.Character->GetActorEnableCollision())
+		if (IsValid(Ticket.Character) && Ticket.Character->GetActorEnableCollision() && LiftRequestCurrent(Ticket.Character, Ticket.Path.Get(), Ticket.Request))
 		{
-			Passenger = Ticket.Character; Destination = Ticket.Destination; Phase = 0;
+			Passenger = Ticket.Character; PassengerPath = Ticket.Path; PassengerRequest = Ticket.Request; Destination = Ticket.Destination; Phase = 0;
 		}
+		else { ReleasePassenger(Ticket.Character, Ticket.Path.Get(), Ticket.Request); }
 	}
-	SetSmartLinkEnabled(Powered && !IsValid(Passenger));
+	SetSmartLinkEnabled(Powered);
 	if (!IsValid(Passenger) || !Powered) { return; }
 	const bool UpperDestination = Destination.Z > Lift->Bottom.Z + 100;
 	const float DestinationTravel = UpperDestination ? 1.0f : 0.0f;
@@ -104,9 +157,10 @@ void ALevelLiftLink::Tick(float DeltaSeconds)
 		if (!FMath::IsNearlyEqual(Lift->Travel, BoardingTravel, 0.01f)) { return; }
 		Phase = 1;
 	}
-	if (Phase == 1 && FVector::DistSquared2D(Passenger->GetActorLocation(), TargetPoint) < 2500)
+	if (Phase == 1 && FVector::DistSquared2D(Passenger->GetActorLocation(), TargetPoint) < 2500 &&
+		Passenger->GetCharacterMovement()->GetMovementBase() == Lift->Mesh)
 	{
-		Passenger->SetBase(Lift->Mesh);
+		Passenger->GetCharacterMovement()->StopMovementKeepPathing();
 		Lift->Target = DestinationTravel;
 		Phase = 2;
 	}
@@ -122,8 +176,11 @@ void ALevelLiftLink::Tick(float DeltaSeconds)
 		Passenger->AddMovementInput(Direction.GetSafeNormal());
 		if (Phase == 3 && Direction.SizeSquared() < 2500)
 		{
-			ResumePathFollowing(Passenger);
+			Passenger->GetCharacterMovement()->StopMovementKeepPathing();
+			ReleasePassenger(Passenger, PassengerPath.Get(), PassengerRequest);
 			Passenger = nullptr;
+			PassengerPath.Reset();
+			PassengerRequest = FAIRequestID();
 		}
 	}
 }

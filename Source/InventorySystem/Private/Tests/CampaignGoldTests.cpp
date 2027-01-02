@@ -58,6 +58,28 @@ bool FCampaignGoldSaveTest::RunTest(const FString& Parameters)
 	UGeneratedCampaignSave* ChestLoaded = Cast<UGeneratedCampaignSave>(UGameplayStatics::LoadGameFromMemory(ChestBytes));
 	if (!TestNotNull(TEXT("Deserialize chest checkpoint"), ChestLoaded) || !TestTrue(TEXT("Validate deserialized chest"), ChestLoaded->Validate(Error))) { AddError(Error); return false; }
 	TestEqual(TEXT("Chest item identity survives serialization"), ChestLoaded->Chests[0].Items[0].Instance.Identity, Chest.Items[0].Instance.Identity);
+	F_InventoryItem Charge;
+	if (!TestTrue(TEXT("Create exact demolition charge"), UItemisationLibrary::RollItem(UItemCatalog::CreateDemolitionDefault(GetTransientPackage()), TEXT("Utility.DemolitionCharge"), 444, 1, E_Quality::Q_Common, Charge, Error))) { AddError(Error); return false; }
+	ChestLoaded->Chests[0].Items[1] = Charge; ChestLoaded->Seal(Error);
+	TestFalse(TEXT("Schema 8 rejects new charge content"), ChestLoaded->Validate(Error));
+	ChestLoaded->Schema = 9; ChestLoaded->Seal(Error);
+	TestTrue(TEXT("Schema 9 accepts exact charge in chest"), ChestLoaded->Validate(Error));
+	TArray<uint8> ChargeBytes; TestTrue(TEXT("Serialize charge checkpoint"), UGameplayStatics::SaveGameToMemory(ChestLoaded, ChargeBytes));
+	UGeneratedCampaignSave* ChargeLoaded = Cast<UGeneratedCampaignSave>(UGameplayStatics::LoadGameFromMemory(ChargeBytes));
+	if (!TestNotNull(TEXT("Deserialize charge checkpoint"), ChargeLoaded) || !TestTrue(TEXT("Validate deserialized charge"), ChargeLoaded->Validate(Error))) { AddError(Error); return false; }
+	TestEqual(TEXT("Charge identity survives checkpoint"), ChargeLoaded->Chests[0].Items[1].Instance.Identity, Charge.Instance.Identity);
+	ChargeLoaded->Squad[0].Inventory[0] = Charge; ChargeLoaded->Seal(Error);
+	TestFalse(TEXT("Duplicate charge across bag and chest rejected"), ChargeLoaded->Validate(Error));
+	ChargeLoaded->Chests[0].Items[1] = F_InventoryItem(); ChargeLoaded->Seal(Error);
+	TestTrue(TEXT("Schema 9 accepts charge in squad bag"), ChargeLoaded->Validate(Error));
+	ChargeLoaded->Schema = 8; ChargeLoaded->Seal(Error);
+	TestFalse(TEXT("Schema 8 rejects charge in squad bag"), ChargeLoaded->Validate(Error));
+	ChargeLoaded->Squad[0].Inventory[0] = F_InventoryItem();
+	FGeneratedShopEntry ChargeEntry; ChargeEntry.Item = Charge; ChargeEntry.Price = FGeneratedEconomy::BuyPrice(Charge);
+	ChargeLoaded->ShopStock.Add(ChargeEntry); ChargeLoaded->Seal(Error);
+	TestFalse(TEXT("Schema 8 rejects charge in shop"), ChargeLoaded->Validate(Error));
+	ChargeLoaded->Schema = 9; ChargeLoaded->Seal(Error);
+	TestTrue(TEXT("Schema 9 accepts charge in shop"), ChargeLoaded->Validate(Error));
 	ChestLoaded->Chests[0].Items[1] = Chest.Items[0]; ChestLoaded->Seal(Error);
 	TestFalse(TEXT("Duplicate chest item identity rejected"), ChestLoaded->Validate(Error));
 	ChestLoaded->Chests[0].Items[1] = F_InventoryItem(); ChestLoaded->Chests[0].Items.Pop(); ChestLoaded->Seal(Error);

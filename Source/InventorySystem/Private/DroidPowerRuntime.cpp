@@ -98,6 +98,40 @@ bool UItemEquipmentComponent::TransferBattery(UBaseInventoryComponent* Bag, int3
 	UE_LOG(LogTemp, Display, TEXT("Battery transfer %.3f energy (internal %.3f -> %.3f)."), Actual, Before, Energy); return true;
 }
 
+bool UItemEquipmentComponent::TransferToDroid(UItemEquipmentComponent* Destination, float Requested, float& Transferred)
+{
+	Transferred = 0;
+	if (!Destination || Destination == this || !PhysicalPower || !Destination->PhysicalPower ||
+		!FMath::IsFinite(Requested) || Requested <= 0 || (GetOwner() && !GetOwner()->HasAuthority()) ||
+		(Destination->GetOwner() && !Destination->GetOwner()->HasAuthority()) || PowerEquipment.Num() != 2 || Destination->PowerEquipment.Num() != 2)
+	{ return Fail(TEXT("Droid charging requires two distinct physical batteries and a valid transfer amount.")); }
+	F_InventoryItem SourceBattery = PowerEquipment[0], TargetBattery = Destination->PowerEquipment[0];
+	SourceBattery.Instance.StoredEnergy = Energy; TargetBattery.Instance.StoredEnergy = Destination->Energy;
+	FString Error;
+	UItemCatalog* Catalog = UItemCatalog::CreateDefault(this);
+	if (UItemisationLibrary::PowerKind(SourceBattery) != 0 || UItemisationLibrary::PowerKind(TargetBattery) != 0 ||
+		SourceBattery.Instance.Identity == TargetBattery.Instance.Identity ||
+		!UItemisationLibrary::ValidateItem(SourceBattery, *Catalog, Error) || !UItemisationLibrary::ValidateItem(TargetBattery, *Catalog, Error))
+	{ return Fail(Error.IsEmpty() ? TEXT("Both droids need distinct valid installed batteries.") : Error); }
+	const float Amount = FMath::Min3(Requested, Energy, UItemisationLibrary::PowerCapacity(TargetBattery) - Destination->Energy);
+	if (Amount <= 0) { return Fail(TEXT("Source battery is empty or target battery is full.")); }
+	float Candidate = Amount;
+	for (int32 Attempt = 0; Attempt < 32 && Candidate > 0; ++Attempt, Candidate *= .5f)
+	{
+		float NextTarget = Destination->Energy + Candidate;
+		if (double(NextTarget) - double(Destination->Energy) > double(Candidate))
+		{ NextTarget = std::nextafter(NextTarget, Destination->Energy); }
+		const double Actual = double(NextTarget) - double(Destination->Energy);
+		const float NextSource = float(double(Energy) - Actual);
+		if (Actual <= 0 || Actual > double(Candidate) || double(float(Actual)) != Actual || NextSource < 0 || double(Energy) - double(NextSource) != Actual) { continue; }
+		Energy = NextSource; Destination->Energy = NextTarget;
+		SyncPower(); Destination->SyncPower();
+		Transferred = float(Actual); LastError.Empty(); Destination->LastError.Empty();
+		return true;
+	}
+	return Fail(TEXT("Battery transfer cannot be represented without losing or creating charge."));
+}
+
 bool UItemEquipmentComponent::LoadFuel(UBaseInventoryComponent* Bag, int32 Index)
 {
 	if (!PhysicalPower || !Bag || !Bag->Inventory.IsValidIndex(Index) || PowerEquipment.Num() != 2 || UItemisationLibrary::PowerKind(PowerEquipment[1]) != 1 ||

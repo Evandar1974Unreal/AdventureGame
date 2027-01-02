@@ -62,6 +62,13 @@ namespace
 	}
 }
 
+bool FDroidGuestTransferRules::ContainsDemolitionCharge(const FGeneratedDroidSave& Droid)
+{
+	return Droid.Inventory.ContainsByPredicate(UItemisationLibrary::IsDemolitionCharge) ||
+		Droid.Equipment.ContainsByPredicate(UItemisationLibrary::IsDemolitionCharge) ||
+		Droid.PowerEquipment.ContainsByPredicate(UItemisationLibrary::IsDemolitionCharge);
+}
+
 bool FDroidGuestTransferRules::ValidateDroid(const FGeneratedDroidSave& Droid, const UItemCatalog& Catalog,
 	TSet<FGuid>& ItemIds, FString& Error)
 {
@@ -108,6 +115,7 @@ bool FDroidGuestTransferRules::PrepareImport(const TArray<FGeneratedDroidSave>& 
 	Error.Empty(); TSet<FGuid> ItemIds, DroidIds;
 	if (!ValidateState(Active, Transfers, Receipts, WorldItems, Catalog, ItemIds, DroidIds, Error)) { return false; }
 	if (!Catalog.AcceptsFingerprint(GuestCatalogHash)) { Error = TEXT("Guest item catalog is incompatible."); return false; }
+	if (ContainsDemolitionCharge(Guest)) { Error = TEXT("Demolition charges are not supported in droid profiles."); return false; }
 	if (!ProfileId.IsValid() || !TransferId.IsValid() || !Active.IsValidIndex(Slot) || Guest.Health <= 0 || DroidIds.Contains(Guest.DroidId) ||
 		Transfers.ContainsByPredicate([&](const FDroidGuestTransfer& T) { return T.Slot == Slot || T.ProfileId == ProfileId || T.TransferId == TransferId; }) ||
 		Receipts.ContainsByPredicate([&](const FDroidReturnReceipt& R) { return R.TransferId == TransferId; }))
@@ -135,6 +143,7 @@ bool FDroidGuestTransferRules::PrepareReturn(const TArray<FGeneratedDroidSave>& 
 	const int32 Index = Transfers.IndexOfByPredicate([&](const FDroidGuestTransfer& T) { return T.TransferId == TransferId; });
 	if (Index == INDEX_NONE || Receipts.Num() >= 256) { Error = TEXT("Unknown transfer or receipt capacity reached."); return false; }
 	const FDroidGuestTransfer& Transfer = Transfers[Index];
+	if (ContainsDemolitionCharge(Active[Transfer.Slot])) { Error = TEXT("Remove demolition charges before returning a guest droid."); return false; }
 	FDroidReturnReceipt Receipt; Receipt.TransferId = Transfer.TransferId; Receipt.ProfileId = Transfer.ProfileId; Receipt.Returned = Active[Transfer.Slot];
 	TArray<FGeneratedDroidSave> NextActive = Active; NextActive[Transfer.Slot] = Transfer.Parked;
 	NextActive[Transfer.Slot].Transform = Active[Transfer.Slot].Transform;

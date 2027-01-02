@@ -15,6 +15,7 @@
 namespace
 {
 	constexpr int32 ItemVersion = 1;
+	const FName DemolitionChargeId(TEXT("Utility.DemolitionCharge"));
 	int32 PerkCount(E_Quality Quality)
 	{
 		const int32 Counts[] = {0, 0, 1, 2, 3, 2};
@@ -124,6 +125,20 @@ UItemCatalog* UItemCatalog::CreateDefault(UObject* Outer)
 			D.Icon = Art.Icon; D.Mesh = Art.Mesh; Catalog->Definitions.Add(D);
 		}
 	}
+	return Catalog;
+}
+
+UItemCatalog* UItemCatalog::CreateDemolitionDefault(UObject* Outer)
+{
+	UItemCatalog* Catalog = NewObject<UItemCatalog>(Outer);
+	Catalog->Version = 1;
+	FItemDefinition Charge;
+	Charge.Id = DemolitionChargeId; Charge.Name = FText::FromString(TEXT("Demolition Charge"));
+	Charge.Slot = E_EquipmentSlot::ES_Misc;
+	Charge.Pool = {EItemPerk::Capacity, EItemPerk::Recharge, EItemPerk::Sensor};
+	Charge.Icon = LoadObject<UTexture2D>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+	Charge.Mesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	Catalog->Definitions.Add(MoveTemp(Charge));
 	return Catalog;
 }
 
@@ -249,6 +264,8 @@ bool UItemisationLibrary::RollItem(UItemCatalog* Catalog, FName Definition, int6
 	}
 	const FItemDefinition* D = Catalog->Definitions.FindByPredicate([Definition](const FItemDefinition& Row) { return Row.Id == Definition; });
 	if (!D || Tier < D->UnlockTier) { Error = TEXT("Item definition is missing or not unlocked at this tier."); return false; }
+	if (Definition == DemolitionChargeId && (Catalog->Fingerprint() != UItemCatalog::CreateDemolitionDefault(GetTransientPackage())->Fingerprint() || Tier != 1 || Quality != E_Quality::Q_Common))
+	{ Error = TEXT("Demolition charges require their canonical definition, tier and quality."); return false; }
 	F_InventoryItem Out;
 	Out.ID = D->Id; Out.Icon = D->Icon; Out.WorldMesh = D->Mesh; Out.Name = FName(*D->Name.ToString()); Out.Quality = Quality;
 	Out.ItemType = E_ItemType::IT_Equipment; Out.EquipmentSlot = D->Slot; Out.EquipmentSlotType = E_EquipmentSlotType(D->Slot);
@@ -281,6 +298,7 @@ bool UItemisationLibrary::RollItem(UItemCatalog* Catalog, FName Definition, int6
 		}
 	}
 	I.Signature = Quality == E_Quality::Q_Legendary;
+	if (Out.ID == DemolitionChargeId) { Out.ItemType = E_ItemType::IT_Consumable; }
 	if (PowerKind(Out) >= 0)
 	{
 		Out.ItemType = E_ItemType::IT_Misc;
@@ -317,6 +335,7 @@ bool UItemisationLibrary::RollLoot(UItemCatalog* Catalog, const FLevelRecipe& Re
 FText UItemisationLibrary::DescribeItem(const F_InventoryItem& Item)
 {
 	if (!Item.Instance.Version) { return Item.Description; }
+	if (Item.ID == DemolitionChargeId) { return FText::FromString(TEXT("A demolition charge for the base generator.")); }
 	const FItemInstance& I = Item.Instance;
 	const TCHAR* Rarities[] = {TEXT("Poor"), TEXT("Common"), TEXT("Uncommon"), TEXT("Rare"), TEXT("Epic"), TEXT("Legendary")};
 	if (uint8(Item.Quality) > 5) { return FText::FromString(TEXT("Invalid rarity")); }
@@ -382,6 +401,7 @@ bool UItemisationLibrary::ValidateItem(const F_InventoryItem& Item, const UItemC
 {
 	if (!Item.Instance.Version)
 	{
+		if (IsDemolitionCharge(Item)) { Error = TEXT("Demolition charges require an exact item instance."); return false; }
 		if (!Item.Instance.Program.Rules.IsEmpty() || Item.Instance.Program.Version != 1) { Error = TEXT("Legacy items cannot carry chip programs."); return false; }
 		if (Item.Instance.StoredEnergy != 0 || Item.Instance.StoredFuel != 0) { Error = TEXT("Legacy items cannot carry power state."); return false; }
 		return true;
@@ -396,11 +416,15 @@ bool UItemisationLibrary::ValidateItem(const F_InventoryItem& Item, const UItemC
 		if (!UDroidInstructions::ValidateProgram(I.Program, I.Mark, Error)) { return false; }
 	}
 	else if (!I.Program.Rules.IsEmpty() || I.Program.Version != 1) { Error = TEXT("Only processor chips can carry instructions."); return false; }
-	if (I.Version != ItemVersion || !Catalog.AcceptsFingerprint(I.CatalogHash) || !I.Identity.IsValid() || I.Ammo < 0 || I.Ammo > I.MagazineSize || I.Reserve < 0 || I.Reserve > 10000 ||
-		Item.Amount != 1 || Item.bStackable || Item.Weapon || !FMath::IsFinite(Item.Damage) || !FMath::IsFinite(Item.Armor)) { Error = TEXT("Invalid or incompatible item instance."); return false; }
+	UItemCatalog* DemolitionCatalog = Item.ID == DemolitionChargeId ? UItemCatalog::CreateDemolitionDefault(GetTransientPackage()) : nullptr;
+	const bool IsDemolition = DemolitionCatalog && I.CatalogHash == DemolitionCatalog->Fingerprint() &&
+		Catalog.Fingerprint() == UItemCatalog::CreateDefault(GetTransientPackage())->Fingerprint();
+	if (I.Version != ItemVersion || (!IsDemolition && !Catalog.AcceptsFingerprint(I.CatalogHash)) || !I.Identity.IsValid() || I.Ammo < 0 || I.Ammo > I.MagazineSize || I.Reserve < 0 || I.Reserve > 10000 ||
+		(Item.ID == DemolitionChargeId && (!IsDemolition || I.Reserve != 0)) || Item.Amount != 1 || Item.bStackable || Item.Weapon || !FMath::IsFinite(Item.Damage) || !FMath::IsFinite(Item.Armor))
+	{ Error = TEXT("Invalid or incompatible item instance."); return false; }
 	F_InventoryItem Expected;
-	UItemCatalog* RollCatalog = const_cast<UItemCatalog*>(&Catalog);
-	if (I.CatalogHash != Catalog.Fingerprint())
+	UItemCatalog* RollCatalog = IsDemolition ? DemolitionCatalog : const_cast<UItemCatalog*>(&Catalog);
+	if (!IsDemolition && I.CatalogHash != Catalog.Fingerprint())
 	{
 		UItemCatalog* Version3 = UItemCatalog::CreateVersion3Default(GetTransientPackage());
 		UItemCatalog* Version2 = UItemCatalog::CreateVersion2Default(GetTransientPackage());
@@ -413,6 +437,12 @@ bool UItemisationLibrary::ValidateItem(const F_InventoryItem& Item, const UItemC
 		E.Pellets == I.Pellets && E.MagazineSize == I.MagazineSize && E.Perks.Num() == I.Perks.Num() && Expected.Damage == Item.Damage && Expected.Armor == Item.Armor && Expected.Strength == Item.Strength &&
 		Expected.Dexterity == Item.Dexterity && Expected.EquipmentSlot == Item.EquipmentSlot && Expected.EquipmentSlotType == Item.EquipmentSlotType && Expected.EquipmentType == Item.EquipmentType &&
 		Expected.ItemType == Item.ItemType && Expected.Icon == Item.Icon && Expected.WorldMesh == Item.WorldMesh;
+	if (IsDemolition)
+	{
+		Match = Match && Item.Name == Expected.Name && Item.MaxStackSize == Expected.MaxStackSize && Item.bIsDropable == Expected.bIsDropable &&
+			Item.Health == Expected.Health && Item.Duration == Expected.Duration && Item.EnergyDrain == Expected.EnergyDrain &&
+			Item.EnergyGeneration == Expected.EnergyGeneration && Item.EquipmentMesh == Expected.EquipmentMesh && Item.EquipmentMaterial == Expected.EquipmentMaterial;
+	}
 	for (int32 P = 0; Match && P < E.Perks.Num(); ++P) { Match = E.Perks[P].Kind == I.Perks[P].Kind && E.Perks[P].Value == I.Perks[P].Value; }
 	if (!Match) { Error = TEXT("Item rolls do not match their recorded recipe."); }
 	return Match;
@@ -474,6 +504,11 @@ bool UItemisationLibrary::CanStack(const F_InventoryItem& A, const F_InventoryIt
 {
 	return !A.Instance.Version && !B.Instance.Version && A.ItemType != E_ItemType::IT_Equipment && B.ItemType != E_ItemType::IT_Equipment &&
 		SameItem(A, B) && A.bStackable && B.bStackable && A.MaxStackSize == B.MaxStackSize && A.Quality == B.Quality;
+}
+
+bool UItemisationLibrary::IsDemolitionCharge(const F_InventoryItem& Item)
+{
+	return Item.ID == DemolitionChargeId;
 }
 
 UItemEquipmentComponent::UItemEquipmentComponent()
